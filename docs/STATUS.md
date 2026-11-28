@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-101](tasks/T-101-unified-note-document.md) · primera de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `changes_requested` |
-| Siguiente acción | Frontera implementer corrige los dos hallazgos de la ronda 1 en el PR #104 según el contrato de T-101 |
+| Estado | `in_review` |
+| Siguiente acción | Frontera reviewer independiente revisa las correcciones de T-101 en la ronda 2 de 2 del PR #104 |
 | Rama / PR | `codex/t-101-unified-note-document` desde `main` · [PR #104](https://github.com/MatiasNicolasAcevedo/devnotes/pull/104) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -35,9 +35,9 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera implementer de corrección de T-101 en MatiasNicolasAcevedo/devnotes, sesión nueva y mismo PR #104. Leé AGENTS.md, server/AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (D-10, AC-01, AC-02 y Documento de nota) y docs/tasks/T-101-unified-note-document.md.
-PRECONDICIÓN: gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,headRefOid,baseRefOid confirma OPEN y base 615c481c35e702cff494993d944e9f3b1ef5c49e. Tras git fetch origin main codex/t-101-unified-note-document, verificá que el HEAD remoto coincide con el PR y contiene adc933f1bf2b6b899c2d1356bdf26dc41c6ce720 y el contrato de corrección de la tarea. Si cambió el estado o la base, devolvé el paso vigente.
-ACCIÓN: agregá la regresión de 1.054.026 bytes que Diario acepta y Libres rechaza por el tope absoluto de 1 MiB. Reproducí el 413 con el E2E dirigido y corregí nginx con un margen finito limitado al POST de colección y al PUT de recurso de notas. Demostrá por nginx POST 201 y PUT 200 a 1.048.576 bytes, y POST/PUT 400 ProblemDetail a 1.048.577 bytes sin crear ni modificar una nota. Conservá los demás límites, el contrato HTTP y la política de proxy fuera de esas escrituras.
-GATE: tabla de aceptación de T-101, incluido bash scripts/e2e.sh --grep "free-notes: nginx document size boundary" --project desktop y verify-required verde sobre el HEAD publicado. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: checkpoint y HEAD del PR #104 con las correcciones, y prompt para la ronda 2 de revisión independiente, última del flujo.
+Frontera reviewer independiente de T-101 en MatiasNicolasAcevedo/devnotes, sesión nueva y distinta de la implementer, ronda 2 de 2. Leé AGENTS.md, server/AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (D-10, AC-01, AC-02 y Documento de nota) y docs/tasks/T-101-unified-note-document.md.
+PRECONDICIÓN: gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, listo, base 615c481c35e702cff494993d944e9f3b1ef5c49e y verify-required SUCCESS para el HEAD publicado. Tras git fetch origin main codex/t-101-unified-note-document, comprobá que el HEAD remoto coincide con headRefOid y que git diff --name-only e08d6801330c59c5cda4dfaeb0c2dbe1a19ca820 origin/codex/t-101-unified-note-document solo lista docs/STATUS.md y docs/tasks/T-101-unified-note-document.md. Si no se cumple, devolvé el estado vigente.
+ACCIÓN: revisá los dos hallazgos de la ronda 1 sobre el HEAD publicado. Comprobá que Diario acepta el fixture de 1.054.026 bytes y Libres lo rechaza por tamaño. Verificá los fixtures válidos y la política de proxy. Repetí la tabla de aceptación, incluido el E2E dirigido que prueba POST 201 y PUT 200 a 1.048.576 bytes, y POST/PUT 400 ProblemDetail a 1.048.577 bytes sin mutación en work y personal.
+GATE: diario y verify-required verde. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: veredicto. Si aprobás, hacé squash ligado al HEAD revisado y confirmá MERGED con gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Si quedan hallazgos, devolvé al dueño o a frontera con evidencia. Cerrá con el prompt vigente.
 ```

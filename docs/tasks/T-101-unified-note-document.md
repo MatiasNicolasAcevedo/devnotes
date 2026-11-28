@@ -1,6 +1,6 @@
 ---
 id: T-101
-status: changes_requested
+status: in_review
 priority: P1
 size: S
 milestone: M10
@@ -64,17 +64,20 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-2026-11-28 · Frontera planner de corrección · Codex (GPT-6, variante y esfuerzo sin exponer). Herramientas: PowerShell, Git y gh. El dueño confirmó el tope absoluto de 1 MiB para AC-02. El contrato incluye la regresión de Diario y la verificación pública de AC-01. Impacto previsto: alcance de compatibilidad del documento y tamaño de cuerpo admitido por nginx en las escrituras de notas. Esta sesión cambió documentación.
+2026-11-28 · Frontera implementer de corrección · Codex (GPT-6, variante y esfuerzo sin exponer). Herramientas: PowerShell, Git Bash, Git, gh, JDK 21, Maven Wrapper, Docker Desktop y Node 24. Base `615c481c35e702cff494993d944e9f3b1ef5c49e`. Fuentes de la corrección en `e08d6801330c59c5cda4dfaeb0c2dbe1a19ca820`. Impacto de comportamiento: por nginx, el POST de colección y el PUT de recurso admiten un cuerpo HTTP de hasta 1 MiB + 4 KiB en `work` y `personal`. Spring conserva el tope del documento y los contratos HTTP y de permisos. La sesión agregó pruebas, sin cambios en el esquema de almacenamiento ni en la UI.
 
 | Comando | Resultado |
 |---|---|
-| `gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,headRefOid,baseRefOid` | 0 con acceso de red. OPEN, HEAD `e69f0aff963ebdedc88f0eb8daeb03b6f1546c87`, base `615c481c35e702cff494993d944e9f3b1ef5c49e`. El primer intento en sandbox salió 1 por conexión a GitHub. |
-| `git fetch origin main codex/t-101-unified-note-document`, `git rev-parse HEAD origin/main origin/codex/t-101-unified-note-document` y `git merge-base --is-ancestor adc933f1bf2b6b899c2d1356bdf26dc41c6ce720 origin/codex/t-101-unified-note-document` | Todos 0. HEAD local y remoto coinciden con el PR, la base coincide con `origin/main` y el HEAD revisado es ancestro. Entre ese SHA y el HEAD solo cambian la tarea y STATUS. |
-| Consulta de `statusCheckRollup` con `gh pr view 104 --repo MatiasNicolasAcevedo/devnotes` | 0. `verify-required` SUCCESS para `e69f0af`. |
-| `node scripts/docs-check.mjs` y `git diff --check` | Docs-check salió 1 en la raíz por el `trailer/CLAUDE.md` preexistente y sin seguimiento. Salió 0 con los archivos versionados y este contrato en un árbol aislado. Diff check salió 0. |
-| `bash scripts/verify.sh --policy origin/main` | 0 con Git Bash, `policy=FULL`, `profile=APPLICATION`. Clasificación informativa. |
+| `gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,headRefOid,baseRefOid`, `git fetch origin main codex/t-101-unified-note-document`, `git rev-parse HEAD origin/main origin/codex/t-101-unified-note-document` y `git merge-base --is-ancestor adc933f1bf2b6b899c2d1356bdf26dc41c6ce720 origin/codex/t-101-unified-note-document` | 0 con acceso de red. Al inicio, OPEN con HEAD local y remoto `1f3a5868335e57dbd5266267eb0e288ca3b2466b`, base coincidente con `origin/main`, ancestro revisado y contrato de la ronda 1 presentes. La primera consulta a GitHub en sandbox salió 1 por conexión. |
+| `./mvnw -q test -Dtest='FreeNoteDocumentTest,DailyContentTest'` | 0. 164 unitarias, incluidas las 96 de Diario y el fixture de 1.054.026 bytes rechazado por Libres por el tope de 1 MiB. |
+| `./mvnw -q verify -Dit.test=FreeNoteApiIT -Djacoco.skip=true` | 0. 5 IT con PostgreSQL 18.6. El primer intento superó los 5 IT y salió 1 en Spotless. Se aplicó el formato y se repitió el comando. |
+| `npx vitest run src/features/free-notes/api.test.ts` y `npx tsc -b` | Ambos 0. 45 pruebas y typecheck. |
+| `bash scripts/e2e.sh --grep "free-notes: nginx document size boundary" --project desktop` | Con nginx original, exit 1, POST esperado 201 y observado 413. Se repitió el rojo con los UUID v7 que exige la API. Primer arranque de la corrección, exit 1: `nginx -t` mostró que la ubicación exacta no podía anidarse en la ubicación regex de la API. La ubicación interna regex pasó `nginx -t` con exit 0. Corrida final `starter-e2e-t101-final-c7b4d`, exit 0, 1 prueba en desktop. En `work` y `personal`: POST 201 y PUT 200 a 1.048.576 bytes. POST y PUT 400 ProblemDetail a 1.048.577 bytes con listado, título, documento y revisión preservados. Métodos cruzados, ruta vecina y cuerpo sobre el margen devolvieron 413. |
+| `node scripts/docs-check.mjs` y `git diff --check` | Docs-check salió 1 en la raíz por el `trailer/CLAUDE.md` preexistente y sin seguimiento. Salió 0 en el árbol aislado de archivos versionados. Diff check salió 0. |
+| `bash scripts/verify.sh --policy origin/main` | 0 con Git Bash, `policy=FULL`, `profile=STARTER`. Clasificación informativa. |
+| CI del PR #104 | Verificar `verify-required` sobre el HEAD del checkpoint con `gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json headRefOid,statusCheckRollup`. |
 
-Pendiente: sesión implementer de corrección en el PR #104 y luego ronda 2 de revisión independiente, última del flujo. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Pendiente: ronda 2 de revisión independiente en el PR #104, última del flujo. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Evidencia de la ronda 1
 
@@ -95,6 +98,8 @@ Pendiente: sesión implementer de corrección en el PR #104 y luego ronda 2 de r
 | Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
 | 2026-11-28 / `555e9d5` | Libres rechazaba el documento mixto y aplicaba límites de 60.000 puntos y 512 KiB. | Reglas compartidas con Diario y validadores unificados en servidor y cliente. | Unitarias Java y cliente e IT HTTP de AC-01/AC-02 verdes. |
+| 2026-11-28 / `e08d680` | Faltaba una regresión para el documento de Diario que supera el tope unificado. | Fixture de 2.000 párrafos con 4.000 textos de 25 U+0001 y 100.000 caracteres de href. | 1.054.026 bytes compactos verificados. Diario lo acepta y Libres lo rechaza por tamaño. |
+| 2026-11-28 / `e08d680` | El límite HTTP predeterminado de nginx cortaba el cuerpo aun cuando el documento cumplía 1 MiB. | Margen de 4 KiB en la ubicación interna de escrituras de notas, con el reenvío heredado de la API. | E2E rojo con 413 y luego verde al límite y a +1 byte en ambos espacios. |
 
 ## Prompts de salida
 
