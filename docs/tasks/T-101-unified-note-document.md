@@ -1,6 +1,6 @@
 ---
 id: T-101
-status: in_review
+status: changes_requested
 priority: P1
 size: S
 milestone: M10
@@ -57,23 +57,24 @@ Sin E2E: no cambia ningún flujo visible. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-2026-11-28 · Frontera implementer · Codex (GPT-6, variante y esfuerzo sin exponer). PowerShell, Git Bash, Git, gh, JDK 21, Maven Wrapper, Docker Desktop y Node 24. Base `615c481c35e702cff494993d944e9f3b1ef5c49e`. `gh pr view 103 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` (0) confirmó MERGED el 2026-11-28T17:10:15Z con ese oid. `git fetch origin main` (0) y `git merge-base --is-ancestor 615c481c35e702cff494993d944e9f3b1ef5c49e origin/main` (0).
-
-Inicio `eefd5e7`. Pruebas rojas `3df80426767f8fca91317a0473958a6ba90fe7aa`. Código y fuentes probadas `555e9d5ca427cb69bfde3a46a55d407dce4ff706`. El HEAD del [PR #104](https://github.com/MatiasNicolasAcevedo/devnotes/pull/104) es el commit documental inmediatamente posterior. El servidor y el cliente ahora aceptan el documento unificado. Esto amplía los formatos de la API y del JSON guardado; la estructura de la base, la autorización y la UI conservan su contrato.
+2026-11-28 · Frontera reviewer independiente · Codex (GPT-6, variante y esfuerzo sin exponer). Herramientas: PowerShell, Git Bash, Git, gh, JDK 21, Maven Wrapper, Docker Desktop y Node 24. Ronda 1: **CAMBIOS REQUERIDOS** para `adc933f1bf2b6b899c2d1356bdf26dc41c6ce720` sobre `615c481c35e702cff494993d944e9f3b1ef5c49e`. El padre `555e9d5ca427cb69bfde3a46a55d407dce4ff706` contiene las fuentes probadas por el implementer. Se revisó el cambio de formatos de API y almacenamiento, la delegación de Diario y el esquema del cliente. El diff no incluye migraciones, cambios de permisos ni cambios de interfaz.
 
 | Comando | Resultado |
 |---|---|
-| Antes del cambio, `./mvnw -q test -Dtest='FreeNoteDocumentTest,DailyContentTest'` | 1. Fallaron 14 casos de Libres; los 96 de Diario pasaron. |
-| Antes del cambio, `./mvnw -q verify -Dtest=DailyContentTest -Dit.test='FreeNoteApiIT#storesUnifiedDocumentsAndRejectsInvalidUpdatesWithoutChangingTheRow' -Djacoco.skip=true -Dspotless.skip=true` | 1. El documento mixto recibió 400 en lugar del 201 esperado. |
-| Antes del cambio, `npx vitest run src/features/free-notes/api.test.ts` | 1. Fallaron 5 casos del contrato nuevo. |
-| Tras extraer las reglas, `./mvnw -q test -Dtest=DailyContentTest` | 0. 96 casos. |
-| `./mvnw -q test -Dtest='FreeNoteDocumentTest,DailyContentTest'` | 0. 163 casos, incluidos los 96 de Diario. |
-| `./mvnw -q verify -Dit.test=FreeNoteApiIT -Djacoco.skip=true` | 0. 5 IT Failsafe en PostgreSQL 18.6. El POST mixto devuelve 201, el PUT con JSON de exactamente 1 MiB devuelve 200 y los negativos devuelven 400 con la fila intacta. |
-| `npx vitest run src/features/free-notes/api.test.ts` y `npx tsc -b` | 0 ambos. 45 pruebas del esquema y typecheck. |
-| `node scripts/docs-check.mjs` | 0 en un worktree limpio. El checkout habitual devuelve 1 por el `CLAUDE.md` bajo `trailer/`, carpeta preexistente ajena al diff. |
-| `git diff --check`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | 0. `policy=FULL`, `profile=APPLICATION`, clasificación informativa. |
+| `gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup` y `git fetch origin main codex/t-101-unified-note-document` | Ambos 0. OPEN, listo, HEAD y padre coincidentes. La [última corrida del HEAD](https://github.com/MatiasNicolasAcevedo/devnotes/actions/runs/46197894327) tiene verify-required SUCCESS. La anterior fue cancelada. |
+| `./mvnw -q test -Dtest='FreeNoteDocumentTest,DailyContentTest'` | 0. 163 pruebas, 96 de Diario sin cambios. Los fixtures cubiertos de Diario y Libres se conservan. |
+| `./mvnw -q verify -Dit.test=FreeNoteApiIT -Djacoco.skip=true` | 0. 5 IT con PostgreSQL 18.6. La API directa acepta el documento mixto y el de 1 MiB. Los negativos dan 400 y el GET conserva la fila anterior. |
+| `npx vitest run src/features/free-notes/api.test.ts` y `npx tsc -b` | Ambos 0. 45 pruebas y typecheck. |
+| `node scripts/docs-check.mjs`, `git diff --check`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | Todos 0 en el worktree aislado. `policy=FULL`, `profile=APPLICATION`, clasificación informativa. |
+| Sonda `jshell` con las clases compiladas del HEAD | 0. Un documento de 2.000 párrafos, 4.000 nodos de texto de 25 U+0001 y un href de 25 caracteres por nodo (`https://example.test/aaaa`) pasa Diario. Tiene 100.000 unidades UTF-16, 100.000 caracteres de href y 1.054.026 bytes compactos. Libres lo rechaza por el tope de 1 MiB. |
+| Sonda de `client/nginx.conf` en nginx 1.30.5, contenedor aislado sin red | 0 en la tercera invocación. El POST a `/api/spaces/work/free-notes` con documento de 1.048.576 bytes y cuerpo de 1.048.661 devolvió 413. El control de cuerpo pequeño atravesó el filtro de tamaño y llegó al intento de conexión al upstream deliberadamente ausente (502). Las primeras dos invocaciones no alcanzaron la prueba HTTP por arranque del contenedor y resolución IPv6, respectivamente. |
 
-Pendiente: revisión independiente y verificación de `verify-required` en el HEAD publicado. El límite de 1 MiB del documento está probado en la API directa. El nginx actual aplica su tope de 1 MiB al cuerpo HTTP entero. El título y la revisión pueden llevar una solicitud con un documento válido al límite a un 413 en el proxy. El contrato de T-101 circunscribe el cambio a los validadores y prueba la API directa. FULL/STARTER: DIFERIDO POR EL DUEÑO hasta después de T-108.
+**Condiciones de cierre de la primera ronda**
+
+1. AC-02 promete admitir todo documento de Diario. S-118 también fija un máximo absoluto de 1 MiB. El documento reproducido satisface los límites de Diario y supera el máximo por 5.450 bytes. Frontera debe resolver con el dueño si el tope acota la compatibilidad o si se admite la excepción. La corrección debe explicitar el alcance en S-118 y agregar la regresión con ese documento y el resultado acordado.
+2. AC-01 debe funcionar por la ruta pública. El límite de nginx opera sobre el cuerpo entero y corta antes de la validación de Spring. La corrección debe acotar el margen a las rutas de escritura de notas y demostrar por nginx el éxito de POST/PUT con el documento exacto de 1 MiB y el 400 ProblemDetail a +1 con fila intacta. Mantener el tope del documento conforme a la decisión de AC-02 y la política de proxy del resto de la API.
+
+Pendiente: decisión de AC-02 y corrección en el PR #104 antes de la segunda revisión. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
