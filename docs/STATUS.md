@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-101](tasks/T-101-unified-note-document.md) · primera de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_progress` |
-| Siguiente acción | Frontera implementer de T-101: el servidor acepta en las notas separadores, enlaces, referencias y negrita |
-| Rama / PR | `codex/t-101-unified-note-document` desde `main`; sin PR |
+| Estado | `in_review` |
+| Siguiente acción | Frontera reviewer independiente de T-101 |
+| Rama / PR | `codex/t-101-unified-note-document` desde `main` · [PR #104](https://github.com/MatiasNicolasAcevedo/devnotes/pull/104) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -35,5 +35,5 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera implementer de T-101 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, server/AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Documento de nota) y docs/tasks/T-101-unified-note-document.md. PRECONDICIÓN: gh pr view 103 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED con oid 615c481c35e702cff494993d944e9f3b1ef5c49e y git merge-base --is-ancestor 615c481c35e702cff494993d944e9f3b1ef5c49e origin/main sale 0. ACCIÓN: en codex/t-101-unified-note-document desde main, pasá T-101 a in_progress en el primer commit. Escribí primero las pruebas rojas de AC-01 y AC-02, extraé NoteInlineRules de DailyContent sin cambiar su comportamiento, ampliá FreeNoteDocument y el documentSchema del cliente con los límites de S-118, corré el gate diario de la tarea y publicá el PR. FULL/STARTER: DIFERIDO POR EL DUEÑO. SALIDA: PR publicado, checkpoint en la tarea y prompt del reviewer en STATUS.
+Frontera reviewer independiente de T-101 en MatiasNicolasAcevedo/devnotes, sesión nueva y distinta de la implementer. Leé AGENTS.md, server/AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Documento de nota) y docs/tasks/T-101-unified-note-document.md. PRECONDICIÓN: gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, listo, base 615c481c35e702cff494993d944e9f3b1ef5c49e y verify-required verde. Tras git fetch origin main codex/t-101-unified-note-document, headRefOid coincide con git rev-parse origin/codex/t-101-unified-note-document y el padre de ese HEAD es 555e9d5ca427cb69bfde3a46a55d407dce4ff706. Si no se cumple, devolvé el estado vigente. ACCIÓN: comprobá la compatibilidad con los documentos de Diario y Libres, los 400 sin cambios en la fila, la delegación de DailyContent y los límites de S-118. Evaluá el límite de nginx registrado en el checkpoint y repetí la tabla de aceptación. Si aprobás, seguí el protocolo de revisión, hacé squash ligado al HEAD revisado y confirmá MERGED con gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Máximo dos rondas. FULL/STARTER: DIFERIDO POR EL DUEÑO. SALIDA: veredicto y prompt vigente.
 ```

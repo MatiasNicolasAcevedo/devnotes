@@ -1,6 +1,6 @@
 ---
 id: T-101
-status: in_progress
+status: in_review
 priority: P1
 size: S
 milestone: M10
@@ -9,13 +9,13 @@ depends_on: [T-099]
 branch: codex/t-101-unified-note-document
 role: implementer
 executor: frontier
-pr: null
+pr: 104
 ---
 # T-101 · Las notas aceptan separadores, enlaces, referencias y negrita
 
 ## Objetivo
 
-Primera tarea de [S-118](../specs/S-118-notes-tabs.md). El servidor acepta en las notas (`free_note`) el documento unificado: todo lo que hoy aceptan Libres más los separadores, enlaces y referencias de Diario. Así, el editor único de T-103 puede guardar cualquier formato y la migración de T-104 copia los documentos de Diario sin transformarlos. El dueño todavía no ve cambios en la interfaz. Siguiente tarea: [T-102](T-102-note-versions-api.md), habilitada por el MERGED de esta.
+Primera tarea de [S-118](../specs/S-118-notes-tabs.md). El servidor acepta en las notas (`free_note`) el documento unificado: todo lo que hoy aceptan Libres más los separadores, enlaces y referencias de Diario. Así, el editor único de T-103 puede guardar los formatos de ambos editores. El dueño todavía no ve cambios en la interfaz. Siguiente tarea: [T-102](T-102-note-versions-api.md), habilitada por el MERGED de esta.
 
 ## Alcance y decisiones resueltas
 
@@ -57,13 +57,29 @@ Sin E2E: no cambia ningún flujo visible. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-2026-11-28 · Frontera implementer · Codex (GPT-6, variante y esfuerzo sin exponer). Base `615c481c35e702cff494993d944e9f3b1ef5c49e`. `gh pr view 103 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` (0): MERGED el 2026-11-28T17:10:15Z con ese oid. `git fetch origin main` (0) y `git merge-base --is-ancestor 615c481c35e702cff494993d944e9f3b1ef5c49e origin/main` (0). Pendiente: pruebas rojas, validadores, gate diario y PR. Impacto previsto: formatos admitidos por la API y su cliente; sin cambios de permisos, estructura de datos ni UI. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+2026-11-28 · Frontera implementer · Codex (GPT-6, variante y esfuerzo sin exponer). PowerShell, Git Bash, Git, gh, JDK 21, Maven Wrapper, Docker Desktop y Node 24. Base `615c481c35e702cff494993d944e9f3b1ef5c49e`. `gh pr view 103 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` (0) confirmó MERGED el 2026-11-28T17:10:15Z con ese oid. `git fetch origin main` (0) y `git merge-base --is-ancestor 615c481c35e702cff494993d944e9f3b1ef5c49e origin/main` (0).
+
+Inicio `eefd5e7`. Pruebas rojas `3df80426767f8fca91317a0473958a6ba90fe7aa`. Código y fuentes probadas `555e9d5ca427cb69bfde3a46a55d407dce4ff706`. El HEAD del [PR #104](https://github.com/MatiasNicolasAcevedo/devnotes/pull/104) es el commit documental inmediatamente posterior. El servidor y el cliente ahora aceptan el documento unificado. Esto amplía los formatos de la API y del JSON guardado; la estructura de la base, la autorización y la UI conservan su contrato.
+
+| Comando | Resultado |
+|---|---|
+| Antes del cambio, `./mvnw -q test -Dtest='FreeNoteDocumentTest,DailyContentTest'` | 1. Fallaron 14 casos de Libres; los 96 de Diario pasaron. |
+| Antes del cambio, `./mvnw -q verify -Dtest=DailyContentTest -Dit.test='FreeNoteApiIT#storesUnifiedDocumentsAndRejectsInvalidUpdatesWithoutChangingTheRow' -Djacoco.skip=true -Dspotless.skip=true` | 1. El documento mixto recibió 400 en lugar del 201 esperado. |
+| Antes del cambio, `npx vitest run src/features/free-notes/api.test.ts` | 1. Fallaron 5 casos del contrato nuevo. |
+| Tras extraer las reglas, `./mvnw -q test -Dtest=DailyContentTest` | 0. 96 casos. |
+| `./mvnw -q test -Dtest='FreeNoteDocumentTest,DailyContentTest'` | 0. 163 casos, incluidos los 96 de Diario. |
+| `./mvnw -q verify -Dit.test=FreeNoteApiIT -Djacoco.skip=true` | 0. 5 IT Failsafe en PostgreSQL 18.6. El POST mixto devuelve 201, el PUT con JSON de exactamente 1 MiB devuelve 200 y los negativos devuelven 400 con la fila intacta. |
+| `npx vitest run src/features/free-notes/api.test.ts` y `npx tsc -b` | 0 ambos. 45 pruebas del esquema y typecheck. |
+| `node scripts/docs-check.mjs` | 0 en un worktree limpio. El checkout habitual devuelve 1 por el `CLAUDE.md` bajo `trailer/`, carpeta preexistente ajena al diff. |
+| `git diff --check`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | 0. `policy=FULL`, `profile=APPLICATION`, clasificación informativa. |
+
+Pendiente: revisión independiente y verificación de `verify-required` en el HEAD publicado. El límite de 1 MiB del documento está probado en la API directa. El nginx actual aplica su tope de 1 MiB al cuerpo HTTP entero. El título y la revisión pueden llevar una solicitud con un documento válido al límite a un 413 en el proxy. El contrato de T-101 circunscribe el cambio a los validadores y prueba la API directa. FULL/STARTER: DIFERIDO POR EL DUEÑO hasta después de T-108.
 
 ## Correcciones significativas
 
 | Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-11-28 / `555e9d5` | Libres rechazaba el documento mixto y aplicaba límites de 60.000 puntos y 512 KiB. | Reglas compartidas con Diario y validadores unificados en servidor y cliente. | Unitarias Java y cliente e IT HTTP de AC-01/AC-02 verdes. |
 
 ## Prompts de salida
 
