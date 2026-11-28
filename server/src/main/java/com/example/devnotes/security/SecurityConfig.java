@@ -115,6 +115,16 @@ public class SecurityConfig {
                                     "/api/spaces/{space}/free-notes",
                                     "/api/spaces/{space}/free-notes/{id}")
                             .authenticated()
+                            .requestMatchers(
+                                    HttpMethod.GET,
+                                    "/api/spaces/{space}/note-versions",
+                                    "/api/spaces/{space}/note-versions/{versionId}")
+                            .authenticated()
+                            .requestMatchers(
+                                    HttpMethod.POST,
+                                    "/api/spaces/{space}/free-notes/{id}/versions",
+                                    "/api/spaces/{space}/note-versions/{versionId}/restore")
+                            .authenticated()
                             .requestMatchers(HttpMethod.POST, "/api/spaces/{space}/free-notes")
                             .authenticated()
                             .requestMatchers(HttpMethod.PUT, "/api/spaces/{space}/free-notes/{id}")

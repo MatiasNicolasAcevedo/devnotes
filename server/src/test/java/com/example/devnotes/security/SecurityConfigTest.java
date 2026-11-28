@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.devnotes.daily.application.CopyPreviousDailyNoteService;
+import com.example.devnotes.freenote.version.NoteVersionService;
 import com.example.devnotes.identity.IdentityService;
 import com.example.devnotes.ocr.OcrExtractionService;
 import java.net.URI;
@@ -79,6 +80,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private com.example.devnotes.freenote.application.FreeNoteService freeNotes;
+
+    @MockitoBean
+    private NoteVersionService noteVersions;
 
     @Autowired
     private MockMvc mockMvc;
