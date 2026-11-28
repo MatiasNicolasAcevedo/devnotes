@@ -1,6 +1,6 @@
 ---
 id: T-102
-status: draft
+status: in_progress
 priority: P1
 size: M
 milestone: M10
@@ -59,7 +59,7 @@ Sin E2E: no hay flujo visible. V11 se cubre en el integrado final de S-118, desp
 
 ## Checkpoint vigente
 
-Sin iniciar. Espera el MERGED de T-101.
+2026-11-28 · Frontera implementer · Codex (GPT-6, variante y esfuerzo sin exponer). Base 6741e0b5e46a3d568ecb253aadee53117614be15. Consulta de PR #104, fetch y verificación de ancestro con exit 0. Pendientes la API privada por dueño y espacio, V11, retención, IT y publicación. Sin cambios de UI. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
