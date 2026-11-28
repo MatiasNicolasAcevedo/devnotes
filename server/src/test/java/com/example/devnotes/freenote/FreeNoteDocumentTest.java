@@ -9,12 +9,78 @@ import com.example.devnotes.freenote.application.FreeNoteService;
 import com.example.devnotes.freenote.domain.FreeNoteDocument;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class FreeNoteDocumentTest {
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String REFERENCE = """
+            {"type":"reference","attrs":{"id":"01900000-0000-7000-8000-000000000101"}}
+            """;
+
+    static JsonNode unifiedDocument() throws Exception {
+        var formatted = """
+                {"type":"text","text":"Detalle","marks":[
+                  {"type":"bold"},{"type":"link","attrs":{"href":"https://example.test/path"}}]}
+                """;
+        return readBlocks("""
+                {"type":"heading","attrs":{"level":3},"content":[%1$s]},
+                {"type":"paragraph","content":[%1$s,%2$s]},
+                {"type":"separator","attrs":{"width":75}},
+                {"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[%2$s]}]}]},
+                {"type":"orderedList","attrs":{"start":2},"content":[{"type":"listItem","content":[{"type":"paragraph","content":[%1$s]}]}]},
+                {"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true},"content":[{"type":"paragraph"}]}]},
+                {"type":"codeBlock","attrs":{"language":"sql"},"content":[{"type":"text","text":"SELECT 1"}]}
+                """.formatted(formatted, REFERENCE));
+    }
+
+    @Test
+    void preservesTheUnifiedDocument() throws Exception {
+        var unified = unifiedDocument();
+        assertThat(FreeNoteDocument.read(FreeNoteDocument.validate(unified))).isEqualTo(unified);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {25, 50, 75, 100})
+    void acceptsDailyFixturesWithoutTransformingThem(int width) throws Exception {
+        var daily = readBlocks("""
+                {"type":"paragraph","content":[
+                  {"type":"text","text":"1279","marks":[{"type":"link","attrs":{"href":"https://jira.ejemplo.test/browse/ABC-1279"}}]},
+                  %s,{"type":"text","text":"empty marks","marks":[]}]},
+                {"type":"separator","attrs":{"width":%d}},
+                {"type":"paragraph"},
+                {"type":"paragraph","content":[]}
+                """.formatted(REFERENCE, width));
+        assertThat(DailyContent.validate(daily).getTree()).isEqualTo(daily);
+        assertThat(FreeNoteDocument.read(FreeNoteDocument.validate(daily))).isEqualTo(daily);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"""
+        {"type":"unknown"}
+        """, """
+        {"type":"separator","attrs":{"width":30}}
+        """, """
+        {"type":"heading","attrs":{"level":2},"content":[{"type":"reference","attrs":{"id":"01900000-0000-7000-8000-000000000101"}}]}
+        """, """
+        {"type":"orderedList","attrs":{"start":0},"content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}
+        """, """
+        {"type":"orderedList","attrs":{"start":1.5},"content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}
+        """})
+    void rejectsInvalidUnifiedBlocks(String block) throws Exception {
+        var invalid = readBlocks(block);
+        assertThatIllegalArgumentException().isThrownBy(() -> FreeNoteDocument.validate(invalid));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"javascript:alert(1)", "/relative", "https://user@example.test", "https:///path"})
+    void rejectsInvalidLinks(String href) {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> FreeNoteDocument.validate(links(href, 1, "")))
+                .withMessageContaining("Link URL");
+    }
 
     @Test
     void preservesTextAndEmptyParagraphsWithStableObjectKeyOrder() throws Exception {
@@ -43,8 +109,7 @@ class FreeNoteDocumentTest {
                 "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"attrs\":{}}]}",
                 "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"paragraph\"}]}]}",
                 "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":2}]}]}",
-                "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"\"}]}]}",
-                "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"a\",\"marks\":[]}]}]}"
+                "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"\"}]}]}"
             })
     void rejectsUnknownOrMalformedNodes(String input) throws Exception {
         JsonNode invalid = JSON.readTree(input);
@@ -119,8 +184,6 @@ class FreeNoteDocumentTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"""
-        {"type":"orderedList","attrs":{"start":2},"content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}
-        """, """
         {"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":"true"},"content":[{"type":"paragraph"}]}]}
         """, """
         {"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true,"extra":0},"content":[{"type":"paragraph"}]}]}
@@ -141,9 +204,10 @@ class FreeNoteDocumentTest {
 
     @Test
     void enforcesCodePointLimitAcrossTextNodesAndRejectsInvalidUnicode() {
-        FreeNoteDocument.validate(document("🧪".repeat(59_999), "🧪"));
+        FreeNoteDocument.validate(document("🧪".repeat(99_999), "🧪"));
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> FreeNoteDocument.validate(document("🧪".repeat(60_000), "a")));
+                .isThrownBy(() -> FreeNoteDocument.validate(document("🧪".repeat(100_000), "a")))
+                .withMessageContaining("100000 code points");
         assertThatIllegalArgumentException().isThrownBy(() -> FreeNoteDocument.validate(document("\u0000")));
         assertThatIllegalArgumentException().isThrownBy(() -> FreeNoteDocument.validate(document("\ud800")));
     }
@@ -182,23 +246,81 @@ class FreeNoteDocumentTest {
 
     @Test
     void enforcesCompactUtf8ByteLimitIndependentlyOfTextLength() {
-        String paragraph = "{\"type\":\"paragraph\"},";
-        int limit = 512 * 1024;
+        var exact = documentAtByteLimit(0);
+        assertThat(FreeNoteDocument.validate(exact).getBytes(StandardCharsets.UTF_8)).hasSize(1024 * 1024);
+        var excessive = documentAtByteLimit(1);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> FreeNoteDocument.validate(excessive))
+                .withMessageContaining("1 MiB");
+    }
+
+    static JsonNode documentAtByteLimit(int extraBytes) {
+        var doc = JSON.createObjectNode().put("type", "doc");
+        var inline = doc.putArray("content").addObject().put("type", "paragraph").putArray("content");
+        for (int index = 0; index < 34_000; index++) {
+            inline.addObject().put("type", "text").put("text", "🧪");
+        }
+        var tail = inline.addObject().put("type", "text").put("text", "");
+        int bytes = doc.toString().getBytes(StandardCharsets.UTF_8).length;
+        tail.put("text", "a".repeat(1024 * 1024 - bytes + extraBytes));
+        return doc;
+    }
+
+    @Test
+    void enforcesTheTopLevelBlockLimit() {
+        FreeNoteDocument.validate(paragraphs(2000));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> FreeNoteDocument.validate(paragraphs(2001)))
+                .withMessageContaining("2000 blocks");
+    }
+
+    static JsonNode paragraphs(int size) {
         var doc = JSON.createObjectNode().put("type", "doc");
         var content = doc.putArray("content");
-        int paragraphs = (limit - 100) / paragraph.length();
-        for (int index = 0; index < paragraphs; index++) {
+        for (int index = 0; index < size; index++) {
             content.addObject().put("type", "paragraph");
         }
-        int remaining = limit - FreeNoteDocument.validate(doc).length();
-        assertThat(remaining).isLessThan(130);
-        while (remaining >= paragraph.length()) {
-            content.addObject().put("type", "paragraph");
-            remaining -= paragraph.length();
+        return doc;
+    }
+
+    @Test
+    void enforcesTheReferenceLimitAcrossBlocks() throws Exception {
+        FreeNoteDocument.validate(references(100));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> FreeNoteDocument.validate(references(101)))
+                .withMessageContaining("Too many reference atoms");
+    }
+
+    static JsonNode references(int count) throws Exception {
+        String paragraph = "{\"type\":\"paragraph\",\"content\":[" + REFERENCE + "]}";
+        return readBlocks(String.join(",", java.util.Collections.nCopies(count, paragraph)));
+    }
+
+    @Test
+    void enforcesIndividualAndSharedHrefLimits() {
+        String href = "https://example.test/" + "a".repeat(2027);
+        String tail = "https://example.test/" + "b".repeat(1675);
+        FreeNoteDocument.validate(links(href, 48, tail));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> FreeNoteDocument.validate(links(href + "a", 1, "")))
+                .withMessageContaining("Link URL exceeds maximum length");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> FreeNoteDocument.validate(links(href, 48, tail + "b")))
+                .withMessageContaining("Link URLs exceed maximum total length");
+    }
+
+    static JsonNode links(String repeated, int count, String tail) {
+        var doc = JSON.createObjectNode().put("type", "doc");
+        var inline = doc.putArray("content").addObject().put("type", "paragraph").putArray("content");
+        for (int index = 0; index < count; index++) {
+            inline.addObject().put("type", "text").put("text", "link")
+                    .putArray("marks").addObject().put("type", "link").putObject("attrs").put("href", repeated);
         }
-        assertThat(FreeNoteDocument.validate(doc).length()).isLessThanOrEqualTo(limit);
-        content.addObject().put("type", "paragraph");
-        assertThatIllegalArgumentException().isThrownBy(() -> FreeNoteDocument.validate(doc));
+        if (!tail.isEmpty()) {
+            inline.addObject().put("type", "text").put("text", "link")
+                    .putArray("marks").addObject().put("type", "link").putObject("attrs").put("href", tail);
+        }
+        return doc;
     }
 
     @Test

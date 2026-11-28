@@ -158,6 +158,37 @@ class FreeNoteApiIT {
     }
 
     @Test
+    void storesUnifiedDocumentsAndRejectsInvalidUpdatesWithoutChangingTheRow() throws Exception {
+        var actor = login();
+        var document = JSON.readTree(FreeNoteDocumentTest.unifiedDocument().toString());
+        var saved = json(write(actor, WORK, "POST", JSON.writeValueAsString(
+                Map.of("attemptId", id(), "title", "Unificada", "document", document))), 201);
+        assertThat(saved.path("document")).isEqualTo(document);
+        String path = WORK + "/" + saved.path("id").asString();
+        String href = "https://example.test/" + "a".repeat(2027);
+        for (var invalid : List.of(
+                document.toString().replace("\"separator\"", "\"unknown\""),
+                document.toString().replace("\"bold\"", "\"italic\""),
+                document.toString().replace("https://example.test/path", "javascript:alert(1)"),
+                document.toString().replace("\"width\":75", "\"width\":30"),
+                document.toString().replace("\"type\":\"paragraph\",\"content\":[{\"type\":\"reference\"",
+                        "\"type\":\"heading\",\"attrs\":{\"level\":1},\"content\":[{\"type\":\"reference\""),
+                document.toString().replace("\"text\":\"SELECT 1\"", "\"text\":\"SELECT 1\",\"marks\":[{\"type\":\"bold\"}]"),
+                FreeNoteDocumentTest.paragraphs(2001).toString(),
+                FreeNoteDocumentTest.document("🧪".repeat(100_001)).toString(),
+                FreeNoteDocumentTest.references(101).toString(),
+                FreeNoteDocumentTest.links(href + "a", 1, "").toString(),
+                FreeNoteDocumentTest.links(href, 48, "https://example.test/" + "b".repeat(1676)).toString(),
+                FreeNoteDocumentTest.documentAtByteLimit(1).toString())) {
+            assertThat(invalid).isNotEqualTo(document.toString());
+            String payload = JSON.writeValueAsString(Map.of(
+                    "expectedRevision", 1, "title", "Cambio rechazado", "document", JSON.readTree(invalid)));
+            json(write(actor, path, "PUT", payload), 400);
+            assertThat(json(actor.get(path), 200)).isEqualTo(saved);
+        }
+    }
+
+    @Test
     void pagesAtTwentyAndRejectsCursorFromAnotherAccountOrSpace() throws Exception {
         var actor = login();
         var other = login();
