@@ -6,7 +6,7 @@ Acción actual en [STATUS](STATUS.md); estado y evidencia en cada tarea. Este í
 
 | Tarea | Resultado | Entrada |
 |---|---|---|
-| [T-101](tasks/T-101-unified-note-document.md) | Las notas aceptan separadores, enlaces, referencias y negrita | [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`) |
+| [T-102](tasks/T-102-note-versions-api.md) | API de versiones con retención de 15 días | [T-101](tasks/T-101-unified-note-document.md#cierre-y-siguiente-tarea) done tras [PR #104](https://github.com/MatiasNicolasAcevedo/devnotes/pull/104) MERGED (squash `6741e0b`) |
 
 ## Siguientes · Notas en pestañas (S-118, I9 / M10)
 

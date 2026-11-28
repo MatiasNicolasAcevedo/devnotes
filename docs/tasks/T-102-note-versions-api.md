@@ -1,6 +1,6 @@
 ---
 id: T-102
-status: in_progress
+status: in_review
 priority: P1
 size: M
 milestone: M10
@@ -9,7 +9,7 @@ depends_on: [T-101]
 branch: codex/t-102-note-versions-api
 role: implementer
 executor: frontier
-pr: null
+pr: 105
 ---
 # T-102 · API de versiones de notas con retención de 15 días
 
@@ -59,13 +59,28 @@ Sin E2E: no hay flujo visible. V11 se cubre en el integrado final de S-118, desp
 
 ## Checkpoint vigente
 
-2026-11-28 · Frontera implementer · Codex (GPT-6, variante y esfuerzo sin exponer). Base 6741e0b5e46a3d568ecb253aadee53117614be15. Consulta de PR #104, fetch y verificación de ancestro con exit 0. Pendientes la API privada por dueño y espacio, V11, retención, IT y publicación. Sin cambios de UI. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+2026-11-28 · Frontera implementer · Codex (GPT-6, variante y esfuerzo sin exponer). Herramientas: PowerShell, Git Bash, Git, gh, JDK 21, Maven Wrapper, Docker Desktop y Node 24. [PR #105](https://github.com/MatiasNicolasAcevedo/devnotes/pull/105). Base `6741e0b5e46a3d568ecb253aadee53117614be15`, conciliación e inicio en `2935706` y fuentes probadas en `3042e54aa4942806f8340e0806633e4581a1b2ad`. El gate corrió en un worktree aislado para preservar la carpeta local `trailer/`.
+
+V11 agrega `note_version` en PostgreSQL. Las cuatro rutas se limitan al dueño de sesión y al espacio. Las escrituras requieren CSRF y validan revisión bajo bloqueo de la nota. Se guarda una copia del documento persistido, se evita duplicar la última copia y se conserva el documento actual antes de restaurar cuando difiere. El barrido programado y la limpieza al guardar aplican la ventana de 15 días, con la última versión protegida y tope de 30 por nota. Si el reloj coincide o retrocede, la siguiente copia de la misma nota avanza un microsegundo sobre la última. T-104 y T-105 consumirán la API desde la interfaz.
+
+| Comando | Exit y evidencia |
+|---|---|
+| `gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main` y `git merge-base --is-ancestor $mergeOid origin/main` | 0 con acceso de red. PR #104 MERGED el 2026-11-28T23:26:13Z con squash `6741e0b5e46a3d568ecb253aadee53117614be15`, alcanzable desde `origin/main`. La primera consulta local salió 1 por conexión. |
+| `mvnw.cmd -q verify -Dit.test=NoteVersionApiIT,NoteVersionRetentionIT -Djacoco.skip=true` antes de implementar | 1 esperado. Los cinco casos de la primera corrida llegaron a PostgreSQL 18.6 y recibieron 403 al guardar la primera versión, con la ruta aún ausente. |
+| `./mvnw -q verify -Dit.test=NoteVersionApiIT -Djacoco.skip=true` | 0, cuatro IT. Cubre copia, deduplicación, revisión, sesión/CSRF, aislamiento y cursor, restauración con respaldo y restauraciones concurrentes. Verifica la cascada al borrar. |
+| `./mvnw -q verify -Dit.test=NoteVersionRetentionIT -Djacoco.skip=true` | 0, dos IT. Reloj fijo, borde de 15 días, exclusión antes del borrado, última antigua protegida, tarea programada registrada y ejecutada, limpieza al guardar y borrado de la más vieja al guardar la 31.ª. |
+| `./mvnw -q verify -Dit.test=FreeNoteApiIT -Djacoco.skip=true` | 0, cinco IT de regresión de Libres. |
+| `./mvnw -q test -Dtest=NoteVersionServiceTest` | 0, tres unitarias de preview Unicode, igualdad JSON y cursor. |
+| `node scripts/docs-check.mjs`, `git diff --check`, `git diff --check origin/main...HEAD`, `bash scripts/verify.sh --policy origin/main` | 0 en el worktree aislado. `policy=FULL`, `profile=APPLICATION`, clasificación informativa. El docs-check en el checkout principal detectó un CLAUDE.md en `trailer/`. |
+
+Pendiente: revisión independiente y veredicto sobre el HEAD publicado. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
 | Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-11-28 / `3042e54` | T-054 usa un programador propio. Spring no tenía scheduling por anotación habilitado. | Un único `@EnableScheduling` registra `NoteVersionRetention` con demoras de 2 minutos y 1 hora. | `NoteVersionRetentionIT`, exit 0. Comprueba el registro de la tarea y ejecuta su limpieza. |
+| 2026-11-28 / `3042e54` | El slice general de seguridad cargaba el nuevo controlador y no tenía un bean de servicio. El primer `verify` salió 1 antes de Failsafe. | Incorporado el doble del servicio en ese slice siguiendo su patrón. El IT de la API conserva HTTP, sesión, CSRF y PostgreSQL reales. | Los tres `verify` dirigidos salen 0 e incluyen los unitarios de seguridad. |
 
 ## Prompts de salida
 

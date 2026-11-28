@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-102](tasks/T-102-note-versions-api.md) · segunda de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_progress` |
-| Siguiente acción | Frontera implementer implementa y verifica la API de versiones |
-| Rama / PR | `codex/t-102-note-versions-api` desde `main` |
+| Estado | `in_review` |
+| Siguiente acción | Frontera reviewer independiente revisa la API, V11 y el gate del PR #105 |
+| Rama / PR | `codex/t-102-note-versions-api` desde `main` · [PR #105](https://github.com/MatiasNicolasAcevedo/devnotes/pull/105) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -35,9 +35,9 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera implementer de T-102 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, server/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Versiones) y docs/tasks/T-102-note-versions-api.md.
-PRECONDICIÓN: gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED con fecha y mergeCommit.oid. Guardá mergeCommit.oid en $mergeOid. Tras git fetch origin main, git merge-base --is-ancestor $mergeOid origin/main sale 0. Si no se cumple, devolvé el estado vigente.
-ACCIÓN: en codex/t-102-note-versions-api desde main, conciliá T-101 como done y pasá T-102 a in_progress en el primer commit. Implementá V11, la API de versiones, la retención y las pruebas de AC-03 a AC-06.
+Frontera reviewer independiente de T-102 en MatiasNicolasAcevedo/devnotes, sesión nueva y distinta de la implementer. Leé AGENTS.md, server/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Versiones) y docs/tasks/T-102-note-versions-api.md.
+PRECONDICIÓN: ejecutá git fetch origin main codex/t-102-note-versions-api y gh pr view 105 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup. Guardá headRefOid en $headOid. Confirmá OPEN, isDraft=false, verify-required SUCCESS, base 6741e0b5e46a3d568ecb253aadee53117614be15 y que headRefOid sea el SHA de git rev-parse origin/codex/t-102-note-versions-api. Comprobá con git diff --name-only 3042e54aa4942806f8340e0806633e4581a1b2ad $headOid que después del commit probado solo cambiaron BACKLOG, STATUS y la tarea T-102. Si no se cumple, devolvé el estado vigente.
+ACCIÓN: revisá V11 (UUID v7 y cascada), el aislamiento por dueño y espacio, CSRF, conflicto de revisión, F-07/F-08/F-09, exclusión y limpieza de vencidas, el registro del scheduling y la transacción de restore. Repetí los dirigidos de la tabla. Si aprobás, hacé el squash ligado al HEAD revisado y confirmá MERGED con gh pr view 105 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Máximo dos rondas.
 GATE: diario. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: PR publicado, checkpoint en la tarea y prompt del reviewer en STATUS.
+SALIDA: veredicto y prompt vigente completo.
 ```
