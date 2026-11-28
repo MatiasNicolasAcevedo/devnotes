@@ -2,6 +2,91 @@ import { randomUUID } from 'node:crypto';
 import type { Browser, Page } from '@playwright/test';
 import { control, csrfHeaders, expect, login, readiness, test } from './fixtures';
 
+test('free-notes: nginx document size boundary', async ({ page, identity }) => {
+  await login(page, identity);
+  const headers = { ...await csrfHeaders(page), 'content-type': 'application/json' };
+  const limit = 1024 * 1024;
+  const documentAtSize = (bytes: number, marker: string) => {
+    const tail = { type: 'text', text: marker };
+    const content = Array.from({ length: 34_000 }, () => ({ type: 'text', text: '🧪' }));
+    const document = { type: 'doc', content: [{ type: 'paragraph', content: [...content, tail] }] };
+    tail.text += 'a'.repeat(bytes - Buffer.byteLength(JSON.stringify(document)));
+    expect(Buffer.byteLength(JSON.stringify(document))).toBe(bytes);
+    return document;
+  };
+  const createdDocument = documentAtSize(limit, 'create');
+  const updatedDocument = documentAtSize(limit, 'update');
+  const excessiveDocument = documentAtSize(limit + 1, 'reject');
+  const creationAttempt = '01900000-0000-7000-8000-000000000101';
+  const rejectedAttempt = '01900000-0000-7000-8000-000000000102';
+  const body = (fields: object) => {
+    const data = JSON.stringify(fields);
+    expect(Buffer.byteLength(data)).toBeGreaterThan(limit);
+    return { headers, data };
+  };
+
+  for (const space of ['work', 'personal']) {
+    await test.step(space, async () => {
+      const collection = `/api/spaces/${space}/free-notes`;
+      const createdTitle = 'T-101 creación ficticia ' + '"\\'.repeat(68);
+      const created = await page.request.post(collection, body({
+        attemptId: creationAttempt, title: createdTitle, document: createdDocument,
+      }));
+      expect(created.status(), 'POST at the document limit').toBe(201);
+      const resource = created.headers().location;
+      expect(resource).toMatch(new RegExp(`^${collection}/[0-9a-f-]+$`));
+      const read = async () => {
+        const response = await page.request.get(resource);
+        expect(response.status()).toBe(200);
+        return response.json();
+      };
+      const list = async () => {
+        const response = await page.request.get(collection);
+        expect(response.status()).toBe(200);
+        return response.json();
+      };
+      expect(await read()).toMatchObject({ title: createdTitle, document: createdDocument, revision: 1 });
+
+      const updatedTitle = 'T-101 actualización ficticia';
+      const updated = await page.request.put(resource, body({
+        expectedRevision: 1, title: updatedTitle, document: updatedDocument,
+      }));
+      expect(updated.status(), 'PUT at the document limit').toBe(200);
+      expect(await read()).toMatchObject({ title: updatedTitle, document: updatedDocument, revision: 2 });
+
+      const beforeRejectedPost = await list();
+      const invalidNote = { title: 'T-101 cambio rechazado', document: excessiveDocument };
+      const rejectedPost = await page.request.post(collection, body({ attemptId: rejectedAttempt, ...invalidNote }));
+      expect(rejectedPost.status(), 'POST one byte over the document limit').toBe(400);
+      expect(rejectedPost.headers()['content-type']).toMatch(/^application\/problem\+json\b/);
+      expect(await rejectedPost.json()).toMatchObject({ status: 400, detail: 'Solicitud inválida.' });
+      expect(await list()).toEqual(beforeRejectedPost);
+
+      const rejectedPut = await page.request.put(resource, body({ expectedRevision: 2, ...invalidNote }));
+      expect(rejectedPut.status(), 'PUT one byte over the document limit').toBe(400);
+      expect(rejectedPut.headers()['content-type']).toMatch(/^application\/problem\+json\b/);
+      expect(await rejectedPut.json()).toMatchObject({ status: 400, detail: 'Solicitud inválida.' });
+      expect(await read()).toMatchObject({ title: updatedTitle, document: updatedDocument, revision: 2 });
+
+      const outsideWrites = [
+        { method: 'PUT', path: collection },
+        { method: 'POST', path: resource },
+        { method: 'PUT', path: `${resource}/versions` },
+      ];
+      for (const { method, path } of outsideWrites) {
+        const response = await page.request.fetch(path, { method, ...body(invalidNote) });
+        expect(response.status(), `${method} ${path} keeps the default nginx limit`).toBe(413);
+      }
+
+      const oversizedBody = JSON.stringify({ attemptId: rejectedAttempt, ...invalidNote });
+      const aboveProxyLimit = await page.request.post(collection, {
+        headers, data: oversizedBody.padEnd(limit + 4 * 1024 + 1),
+      });
+      expect(aboveProxyLimit.status(), 'POST above the nginx body limit').toBe(413);
+    });
+  }
+});
+
 async function checkFreeNoteRestore(
   page: Page, browser: Browser, sourceUser: string, title: string,
   checkNote: (restored: Page) => Promise<void>,

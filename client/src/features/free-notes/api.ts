@@ -3,6 +3,13 @@ import { http, type RequestOptions } from '../../services/http'
 import type { Space } from '../spaces/space'
 import { codeLanguages } from './codeLanguages'
 
+const maxBlocks = 2000
+const maxTextPoints = 100_000
+const maxReferences = 100
+const maxHrefLength = 2048
+const maxHrefTotal = 100_000
+const maxJsonBytes = 1024 * 1024
+
 const storableText = z.string().refine((text) => {
   for (const character of text) {
     const code = character.codePointAt(0) ?? 0
@@ -12,13 +19,69 @@ const storableText = z.string().refine((text) => {
 })
 const text = { type: z.literal('text'), text: storableText.min(1) }
 const plainTextContent = z.array(z.strictObject(text))
-const textContent = z.array(
+
+const dottedIpv4 = /^\d+(?:\.\d+){3}$/
+
+function isHttpHref(href: string) {
+  const parts = /^https?:\/\/([^/?#]+)(\/[^?#]*)?(\?[^#]*)?(#[^#]*)?$/i.exec(href)
+  if (!parts || /[\p{Cc}\p{Z}"<>\\^`{|}]/u.test(href)) return false
+  const [, authority, path = '', query = '', fragment = ''] = parts
+  if (
+    path.includes('[') ||
+    path.includes(']') ||
+    /%(?![\da-f]{2})/i.test(path + query + fragment)
+  ) {
+    return false
+  }
+  const hostAndPort = /^(\[[\da-f:.]+(?:%[\w.]+)?\]|[a-z\d.-]+)(?::(\d*))?$/i.exec(authority)
+  if (!hostAndPort || Number(hostAndPort[2] || 0) > 2_147_483_647) return false
+  const host = hostAndPort[1]
+  if (host.startsWith('[')) {
+    // WHATWG URLs omit URI scope IDs and require embedded IPv4 without leading zeros.
+    const address = host
+      .replace(/%[^\]]+/, '')
+      .replace(/\d+(?:\.\d+){3}(?=\])/, (ipv4) => ipv4.split('.').map(Number).join('.'))
+    return URL.canParse('http://' + address + '/')
+  }
+  if (dottedIpv4.test(host)) {
+    return host.split('.').every((part) => Number(part) <= 255)
+  }
+  const labels = host.replace(/\.$/, '').split('.')
+  return (
+    labels.every((label) => /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i.test(label)) &&
+    (labels.length === 1 || /^[a-z]/i.test(labels[labels.length - 1]))
+  )
+}
+
+const mark = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('bold') }),
   z.strictObject({
-    ...text,
-    marks: z.tuple([z.strictObject({ type: z.literal('bold') })]).optional(),
+    type: z.literal('link'),
+    attrs: z.strictObject({
+      href: storableText
+        .max(maxHrefLength)
+        .refine(isHttpHref, 'Ingresá un enlace HTTP o HTTPS válido.'),
+    }),
   }),
-)
-const paragraph = z.strictObject({ type: z.literal('paragraph'), content: textContent.optional() })
+])
+const markedText = z.strictObject({
+  ...text,
+  marks: z
+    .array(mark)
+    .max(2)
+    .refine((marks) => new Set(marks.map(({ type }) => type)).size === marks.length)
+    .optional(),
+})
+const reference = z.strictObject({
+  type: z.literal('reference'),
+  attrs: z.strictObject({
+    id: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+  }),
+})
+const paragraph = z.strictObject({
+  type: z.literal('paragraph'),
+  content: z.array(z.discriminatedUnion('type', [markedText, reference])).optional(),
+})
 const itemParagraph = z.tuple([paragraph])
 const listItem = z.strictObject({ type: z.literal('listItem'), content: itemParagraph })
 const taskItem = z.strictObject({
@@ -31,7 +94,7 @@ const block = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('heading'),
     attrs: z.strictObject({ level: z.literal([1, 2, 3]) }),
-    content: textContent.optional(),
+    content: z.array(markedText).optional(),
   }),
   z.strictObject({
     type: z.literal('codeBlock'),
@@ -41,29 +104,50 @@ const block = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('bulletList'), content: z.array(listItem).min(1) }),
   z.strictObject({
     type: z.literal('orderedList'),
-    attrs: z.strictObject({ start: z.literal(1) }).optional(),
+    attrs: z.strictObject({ start: z.number().min(1).refine(Number.isInteger) }).optional(),
     content: z.array(listItem).min(1),
   }),
   z.strictObject({ type: z.literal('taskList'), content: z.array(taskItem).min(1) }),
+  z.strictObject({
+    type: z.literal('separator'),
+    attrs: z.strictObject({ width: z.literal([25, 50, 75, 100]) }),
+  }),
 ])
 const documentSchema = z
   .strictObject({
     type: z.literal('doc'),
-    content: z.array(block).min(1),
+    content: z.array(block).min(1).max(maxBlocks),
   })
   .refine((document) => {
-    let length = 0
+    let textPoints = 0
+    let references = 0
+    let hrefLength = 0
     for (const block of document.content) {
+      if (block.type === 'separator') continue
       const textBlocks =
         block.type === 'paragraph' || block.type === 'heading' || block.type === 'codeBlock'
           ? [block]
           : block.content.map((item) => item.content[0])
       for (const textBlock of textBlocks) {
-        for (const node of textBlock.content ?? []) length += Array.from(node.text).length
+        for (const node of textBlock.content ?? []) {
+          if (node.type === 'reference') {
+            references++
+            continue
+          }
+          textPoints += Array.from(node.text).length
+          if ('marks' in node) {
+            for (const mark of node.marks ?? []) {
+              if (mark.type === 'link') hrefLength += mark.attrs.href.length
+            }
+          }
+        }
       }
     }
     return (
-      length <= 60_000 && new TextEncoder().encode(JSON.stringify(document)).length <= 512 * 1024
+      textPoints <= maxTextPoints &&
+      references <= maxReferences &&
+      hrefLength <= maxHrefTotal &&
+      new TextEncoder().encode(JSON.stringify(document)).length <= maxJsonBytes
     )
   }, 'El contenido supera el tamaño permitido.')
 
