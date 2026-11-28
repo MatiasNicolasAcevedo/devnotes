@@ -57,6 +57,33 @@ class FreeNoteDocumentTest {
         assertThat(FreeNoteDocument.read(FreeNoteDocument.validate(daily))).isEqualTo(daily);
     }
 
+    @Test
+    void rejectsADailyDocumentAboveTheUnifiedByteLimit() throws Exception {
+        var text = JSON.createObjectNode()
+                .put("type", "text")
+                .put("text", Character.toString(1).repeat(25));
+        text.putArray("marks")
+                .addObject()
+                .put("type", "link")
+                .putObject("attrs")
+                .put("href", "https://example.test/aaaa");
+        var daily = JSON.createObjectNode().put("type", "doc");
+        var blocks = daily.putArray("content");
+        for (int index = 0; index < 2_000; index++) {
+            blocks.addObject()
+                    .put("type", "paragraph")
+                    .putArray("content")
+                    .add(text)
+                    .add(text);
+        }
+
+        assertThat(JSON.writeValueAsBytes(daily)).hasSize(1_054_026);
+        assertThat(DailyContent.validate(daily).getTree()).isEqualTo(daily);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> FreeNoteDocument.validate(daily))
+                .withMessageContaining("1 MiB");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"""
         {"type":"unknown"}
