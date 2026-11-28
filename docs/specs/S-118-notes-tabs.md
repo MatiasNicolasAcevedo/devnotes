@@ -50,6 +50,7 @@ Referencias: [S-101](S-101-daily-notes.md), [S-103](S-103-separators.md), [S-104
 | D-07 | «Guardar versión» para toda nota. Historial general de todas las notas. Retención de 15 días; la última versión de cada nota se conserva siempre |
 | D-08 | Exportar e importar llevan solo el contenido actual de cada nota |
 | D-09 | Escritorio y teléfono se diseñan y prueban por separado (maquetas 03 a 07) |
+| D-10 | El documento unificado tiene un tope absoluto de 1 MiB, también para los documentos válidos de Diario |
 
 ### Decisiones de frontera (propuestas en este contrato, el dueño puede cambiarlas antes de cada tarea)
 
@@ -57,7 +58,7 @@ Referencias: [S-101](S-101-daily-notes.md), [S-103](S-103-separators.md), [S-104
 |---|---|---|
 | F-01 | El modelo de nota es el actual `free_note` (título, documento JSONB, revisión, espacio). La API conserva la ruta `/api/spaces/{space}/free-notes`; en la interfaz se llaman «notas» | Evita una migración de tabla y de API. El nombre interno no se ve |
 | F-02 | Sin migración ni recuperación de datos. Las notas diarias y sus versiones se descartan; T-108 elimina `daily_note` y `daily_version` con V12. Las notas libres existentes siguen siendo notas sin cambios | Confirmado por el dueño el 2026-11-28: la base no tiene datos productivos y se recrea vacía al cerrar S-118 ([AUTONOMY](../AUTONOMY.md#modo-y-decisiones-vigentes)) |
-| F-03 | El documento de nota es la unión de los dos formatos actuales; todo documento de Diario o de Libres es válido sin transformarlo | El editor único guarda cualquier formato sin conversiones |
+| F-03 | El documento de nota admite las estructuras de Diario y de Libres sin transformarlas, dentro de los límites del documento unificado | El editor único comparte los formatos y aplica el tope absoluto de D-10 |
 | F-04 | Guardado automático para todas las notas, con el debounce de Diario (700 ms) y sus estados. El título también se guarda solo | El dueño pide escribir en todas como en Diario |
 | F-05 | Las pestañas abiertas, su orden y la activa se guardan en `localStorage`, por espacio, en cada dispositivo. Clave `devnotes.notes.tabs.v1.<space>`; se borra al cerrar sesión | Cada dispositivo es una ventana distinta, como un editor. No hace falta API |
 | F-06 | Hasta 20 pestañas abiertas. Al abrir la 21.ª se cierra la menos usada, que no es la activa, y se anuncia en la región viva | Límite de memoria y de ancho |
@@ -71,8 +72,8 @@ Referencias: [S-101](S-101-daily-notes.md), [S-103](S-103-separators.md), [S-104
 
 | ID | Dado / cuando / entonces | Nivel de prueba | Archivo de test | Tarea |
 |---|---|---|---|---|
-| AC-01 | Dado un documento con separador, enlace, referencia, negrita, títulos, listas, casillas y código, cuando se guarda una nota, entonces se acepta; un nodo o marca desconocidos, un href no HTTP(S) o un exceso de límites devuelven 400 sin cambios | unit + IT | `FreeNoteDocumentTest`, `FreeNoteApiIT` | T-101 |
-| AC-02 | Todo documento válido de Diario (fixtures de `DailyContentTest`) y de Libres es válido como nota sin transformarlo | unit | `FreeNoteDocumentTest` | T-101 |
+| AC-01 | Un documento que combina separadores, enlaces, referencias, negrita, títulos, listas, casillas y código se guarda. Un nodo o marca desconocidos, un href no HTTP(S) o un exceso de límites devuelven 400 sin cambios. Por nginx, POST y PUT admiten exactamente 1 MiB de documento y devuelven 400 ProblemDetail a 1 MiB + 1 sin crear ni modificar notas | unit + IT + E2E | `FreeNoteDocumentTest`, `FreeNoteApiIT`, `free-notes.spec.ts` | T-101 |
+| AC-02 | Un documento válido de Diario o de Libres que cumple los límites unificados es válido como nota sin transformarlo. El fixture de Diario de 1.054.026 bytes documentado en T-101 se acepta en Diario y se rechaza como nota unificada por tamaño | unit | `FreeNoteDocumentTest`, `DailyContentTest` | T-101 |
 | AC-03 | Guardar versión crea una copia independiente; con el mismo documento que la última, responde sin crear otra; con una revisión vieja, 409 | IT | `NoteVersionApiIT` | T-102 |
 | AC-04 | La lista muestra solo versiones del dueño y del espacio; otro dueño o espacio recibe 404 en el detalle y en restaurar | IT | `NoteVersionApiIT` | T-102 |
 | AC-05 | Una versión con más de 15 días que no es la última de su nota desaparece de la lista y la limpieza la borra; la última de cada nota se conserva aunque sea vieja; la 31.ª versión borra la más vieja | IT | `NoteVersionRetentionIT` | T-102 |
@@ -96,7 +97,8 @@ Todas las rutas exigen sesión y CSRF en las escrituras. `{space}` es `work` o `
 
 - Bloques de primer nivel: `paragraph`, `heading` (`level` 1–3), `bulletList`, `orderedList` (`start` ≥ 1), `taskList` (`checked` booleano), `codeBlock` (`language` `json`, `sql` o `text`) y `separator` (`width` 25, 50, 75 o 100).
 - En línea, dentro de párrafos, títulos e ítems de lista: `text`, con marcas `bold` y `link` (`href` HTTP o HTTPS absoluto de hasta 2.048 caracteres, con las mismas reglas de `DailyContent`), y el átomo `reference` con los atributos actuales de Diario, solo en párrafos e ítems de lista. El código solo admite texto sin marcas.
-- Límites: hasta 2.000 bloques de primer nivel, 100.000 puntos de código de texto, 100 referencias, 100.000 caracteres sumando los href y 1 MiB de JSON. Son los mayores de los dos formatos actuales.
+- Límites: hasta 2.000 bloques de primer nivel, 100.000 puntos de código de texto, 100 referencias, 100.000 caracteres sumando los href y 1.048.576 bytes de JSON compacto del documento en UTF-8. Spring aplica este tope absoluto al campo `document`.
+- nginx admite un margen finito sobre el tope del documento para el cuerpo HTTP de POST de colección y PUT de recurso de `/api/spaces/{space}/free-notes`. El margen cubre el envoltorio JSON válido y permite que Spring responda 400 `ProblemDetail` con un documento de 1.048.577 bytes. Las demás solicitudes conservan su política de proxy.
 - Las reglas de enlaces y referencias se extraen de `DailyContent` a una clase compartida del paquete `freenote.domain`; `DailyContent` las reutiliza mientras exista.
 
 ### Versiones (T-102)
