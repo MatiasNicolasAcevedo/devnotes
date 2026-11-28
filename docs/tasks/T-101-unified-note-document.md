@@ -1,6 +1,6 @@
 ---
 id: T-101
-status: in_review
+status: mergeable
 priority: P1
 size: S
 milestone: M10
@@ -64,20 +64,19 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-2026-11-28 · Frontera implementer de corrección · Codex (GPT-6, variante y esfuerzo sin exponer). Herramientas: PowerShell, Git Bash, Git, gh, JDK 21, Maven Wrapper, Docker Desktop y Node 24. Base `615c481c35e702cff494993d944e9f3b1ef5c49e`. Fuentes de la corrección en `e08d6801330c59c5cda4dfaeb0c2dbe1a19ca820`. Impacto de comportamiento: por nginx, el POST de colección y el PUT de recurso admiten un cuerpo HTTP de hasta 1 MiB + 4 KiB en `work` y `personal`. Spring conserva el tope del documento y los contratos HTTP y de permisos. La sesión agregó pruebas, sin cambios en el esquema de almacenamiento ni en la UI.
+2026-11-28 · Frontera reviewer independiente, ronda 2 de 2 · Codex (GPT-6, variante y esfuerzo sin exponer). Herramientas: PowerShell, Git Bash, Git, gh, JDK 21, Maven Wrapper, Docker Desktop y Node 24. Revisión sobre `8b77bd1e180e5222a815eb7b10b716298e55a896` y base `615c481c35e702cff494993d944e9f3b1ef5c49e`. Fuentes probadas iguales a `e08d6801330c59c5cda4dfaeb0c2dbe1a19ca820`. Sin hallazgos pendientes. Se verificó el formato de API/JSONB y la política de cuerpo de nginx. La corrección conserva sesión, CSRF, origen, datos fuera de la nota y aspecto de la UI. Esta sesión solo modifica la documentación de cierre.
 
-| Comando | Resultado |
+| Comando o revisión | Resultado |
 |---|---|
-| `gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,headRefOid,baseRefOid`, `git fetch origin main codex/t-101-unified-note-document`, `git rev-parse HEAD origin/main origin/codex/t-101-unified-note-document` y `git merge-base --is-ancestor adc933f1bf2b6b899c2d1356bdf26dc41c6ce720 origin/codex/t-101-unified-note-document` | 0 con acceso de red. Al inicio, OPEN con HEAD local y remoto `1f3a5868335e57dbd5266267eb0e288ca3b2466b`, base coincidente con `origin/main`, ancestro revisado y contrato de la ronda 1 presentes. La primera consulta a GitHub en sandbox salió 1 por conexión. |
-| `./mvnw -q test -Dtest='FreeNoteDocumentTest,DailyContentTest'` | 0. 164 unitarias, incluidas las 96 de Diario y el fixture de 1.054.026 bytes rechazado por Libres por el tope de 1 MiB. |
-| `./mvnw -q verify -Dit.test=FreeNoteApiIT -Djacoco.skip=true` | 0. 5 IT con PostgreSQL 18.6. El primer intento superó los 5 IT y salió 1 en Spotless. Se aplicó el formato y se repitió el comando. |
+| `gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup`, `git fetch origin main codex/t-101-unified-note-document` y `git diff --name-only e08d6801330c59c5cda4dfaeb0c2dbe1a19ca820 origin/codex/t-101-unified-note-document` | 0 con acceso de red. PR abierto y listo, HEAD y base coincidentes, `verify-required` SUCCESS. El diff desde las fuentes probadas solo lista STATUS y T-101. La primera consulta a GitHub en sandbox salió 1 por conexión. La consulta GraphQL de conversaciones salió 0 y no devolvió hilos. |
+| `./mvnw -q test -Dtest='FreeNoteDocumentTest,DailyContentTest'` | 0. 164 unitarias (68 de Libres y 96 de Diario). Los fixtures válidos de ambos formatos se conservan. Diario acepta el fixture de 1.054.026 bytes y Libres lo rechaza por el tope de 1 MiB. |
+| `./mvnw -q verify -Dit.test=FreeNoteApiIT -Djacoco.skip=true` | 0. Cinco IT con PostgreSQL 18.6. El documento mixto se guarda y los negativos HTTP devuelven 400 sin modificar la nota. |
+| `bash scripts/e2e.sh --grep "free-notes: nginx document size boundary" --project desktop` | 0. Un caso desktop en `starter-e2e-t101-r2-8b77bd1`. En `work` y `personal`, POST 201 y PUT 200 con documentos de 1.048.576 bytes. A 1.048.577, ambos devuelven 400 ProblemDetail, con listado, título, documento y revisión intactos. Los métodos cruzados, la ruta vecina y el exceso del tope de nginx dieron 413. |
+| Revisión de `client/nginx.conf` | El límite de cuerpo de 1 MiB + 4 KiB se aplica al POST de colección y al PUT de recurso UUID v7 de ambos espacios. El margen cubre el título escapado de hasta 160 puntos de código y los campos del envoltorio. La ubicación interna hereda la lista de cabeceras de la API. |
 | `npx vitest run src/features/free-notes/api.test.ts` y `npx tsc -b` | Ambos 0. 45 pruebas y typecheck. |
-| `bash scripts/e2e.sh --grep "free-notes: nginx document size boundary" --project desktop` | Con nginx original, exit 1, POST esperado 201 y observado 413. Se repitió el rojo con los UUID v7 que exige la API. Primer arranque de la corrección, exit 1: `nginx -t` mostró que la ubicación exacta no podía anidarse en la ubicación regex de la API. La ubicación interna regex pasó `nginx -t` con exit 0. Corrida final `starter-e2e-t101-final-c7b4d`, exit 0, 1 prueba en desktop. En `work` y `personal`: POST 201 y PUT 200 a 1.048.576 bytes. POST y PUT 400 ProblemDetail a 1.048.577 bytes con listado, título, documento y revisión preservados. Métodos cruzados, ruta vecina y cuerpo sobre el margen devolvieron 413. |
-| `node scripts/docs-check.mjs` y `git diff --check` | Docs-check salió 1 en la raíz por el `trailer/CLAUDE.md` preexistente y sin seguimiento. Salió 0 en el árbol aislado de archivos versionados. Diff check salió 0. |
-| `bash scripts/verify.sh --policy origin/main` | 0 con Git Bash, `policy=FULL`, `profile=STARTER`. Clasificación informativa. |
-| CI del PR #104 | Verificar `verify-required` sobre el HEAD del checkpoint con `gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json headRefOid,statusCheckRollup`. |
+| `node scripts/docs-check.mjs`, `git diff --check`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | 0 en el worktree aislado. Git Bash en sandbox salió `-1073741502`; se repitió fuera del sandbox. `policy=FULL`, `profile=STARTER`, clasificación informativa. |
 
-Pendiente: ronda 2 de revisión independiente en el PR #104, última del flujo. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Pendiente al publicar este checkpoint: verificar los dos únicos cambios documentales y `verify-required` en el nuevo HEAD, publicar el veredicto y confirmar MERGED por consulta explícita. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Evidencia de la ronda 1
 
