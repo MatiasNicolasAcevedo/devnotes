@@ -1,6 +1,6 @@
 ---
 id: T-101
-status: ready
+status: in_progress
 priority: P1
 size: S
 milestone: M10
@@ -57,7 +57,7 @@ Sin E2E: no cambia ningún flujo visible. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Sin iniciar. Contrato preparado por frontera planner el 2026-11-28 sobre `origin/main` `bfd76c2`.
+2026-11-28 · Frontera implementer · Codex (GPT-6, variante y esfuerzo sin exponer). Base `615c481c35e702cff494993d944e9f3b1ef5c49e`. `gh pr view 103 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` (0): MERGED el 2026-11-28T17:10:15Z con ese oid. `git fetch origin main` (0) y `git merge-base --is-ancestor 615c481c35e702cff494993d944e9f3b1ef5c49e origin/main` (0). Pendiente: pruebas rojas, validadores, gate diario y PR. Impacto previsto: formatos admitidos por la API y su cliente; sin cambios de permisos, estructura de datos ni UI. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 

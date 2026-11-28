@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-101](tasks/T-101-unified-note-document.md) · primera de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `ready` |
+| Estado | `in_progress` |
 | Siguiente acción | Frontera implementer de T-101: el servidor acepta en las notas separadores, enlaces, referencias y negrita |
 | Rama / PR | `codex/t-101-unified-note-document` desde `main`; sin PR |
 
@@ -35,5 +35,5 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera implementer de T-101 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, server/AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Documento de nota) y docs/tasks/T-101-unified-note-document.md. PRECONDICIÓN: gh pr view codex/s-118-plan-adjust --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED y git merge-base --is-ancestor con ese oid y origin/main sale 0. ACCIÓN: en codex/t-101-unified-note-document desde main, pasá T-101 a in_progress en el primer commit. Escribí primero las pruebas rojas de AC-01 y AC-02, extraé NoteInlineRules de DailyContent sin cambiar su comportamiento, ampliá FreeNoteDocument y el documentSchema del cliente con los límites de S-118, corré el gate diario de la tarea y publicá el PR. FULL/STARTER: DIFERIDO POR EL DUEÑO. SALIDA: PR publicado, checkpoint en la tarea y prompt del reviewer en STATUS.
+Frontera implementer de T-101 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, server/AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Documento de nota) y docs/tasks/T-101-unified-note-document.md. PRECONDICIÓN: gh pr view 103 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED con oid 615c481c35e702cff494993d944e9f3b1ef5c49e y git merge-base --is-ancestor 615c481c35e702cff494993d944e9f3b1ef5c49e origin/main sale 0. ACCIÓN: en codex/t-101-unified-note-document desde main, pasá T-101 a in_progress en el primer commit. Escribí primero las pruebas rojas de AC-01 y AC-02, extraé NoteInlineRules de DailyContent sin cambiar su comportamiento, ampliá FreeNoteDocument y el documentSchema del cliente con los límites de S-118, corré el gate diario de la tarea y publicá el PR. FULL/STARTER: DIFERIDO POR EL DUEÑO. SALIDA: PR publicado, checkpoint en la tarea y prompt del reviewer en STATUS.
 ```
