@@ -4,18 +4,24 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.cfg.JsonNodeFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
 
 /** The ProseMirror document accepted by the free-note storage and codec. */
 public final class FreeNoteDocument {
-    private static final int MAX_TEXT_POINTS = 60_000;
-    private static final int MAX_JSON_BYTES = 512 * 1024;
+    private static final int MAX_BLOCKS = 2000;
+    private static final int MAX_TEXT_POINTS = 100_000;
+    private static final int MAX_REFERENCES = 100;
+    private static final int MAX_HREF_TOTAL = 100_000;
+    private static final int MAX_JSON_BYTES = 1024 * 1024;
     private static final Set<String> BLOCK_FIELDS = Set.of("type", "content");
     private static final Set<String> ATTRIBUTED_BLOCK_FIELDS = Set.of("type", "content", "attrs");
+    private static final Set<String> ATOM_FIELDS = Set.of("type", "attrs");
     private static final Set<String> TEXT_FIELDS = Set.of("type", "text");
     private static final Set<String> MARKED_TEXT_FIELDS = Set.of("type", "text", "marks");
     private static final Set<String> MARK_FIELDS = Set.of("type");
+    private static final Set<Integer> SEPARATOR_WIDTHS = Set.of(25, 50, 75, 100);
     private static final Set<String> CODE_LANGUAGES = Set.of("json", "sql", "text");
     private static final JsonMapper MAPPER =
             JsonMapper.builder().enable(JsonNodeFeature.WRITE_PROPERTIES_SORTED).build();
@@ -24,24 +30,27 @@ public final class FreeNoteDocument {
 
     public static String validate(JsonNode document) {
         requireNode(document, "doc", BLOCK_FIELDS);
-        long textPoints = 0;
-        for (JsonNode block : requireContent(document)) {
-            textPoints += switch (block.path("type").asText()) {
-                case "bulletList" -> listPoints(block, "bulletList", "listItem");
-                case "orderedList" -> listPoints(block, "orderedList", "listItem");
-                case "taskList" -> listPoints(block, "taskList", "taskItem");
-                case "codeBlock" -> codePoints(block);
-                case "heading" -> headingPoints(block);
-                default -> paragraphPoints(block);
-            };
-            if (textPoints > MAX_TEXT_POINTS) {
-                throw new IllegalArgumentException("Free note text exceeds 60000 code points");
+        JsonNode blocks = requireContent(document);
+        if (blocks.size() > MAX_BLOCKS) {
+            throw new IllegalArgumentException("Free note document exceeds " + MAX_BLOCKS + " blocks");
+        }
+        var limits = new DocumentLimits();
+        for (JsonNode block : blocks) {
+            switch (block.path("type").asText()) {
+                case "paragraph" -> validateParagraph(block, limits);
+                case "bulletList" -> validateList(block, "bulletList", "listItem", limits);
+                case "orderedList" -> validateList(block, "orderedList", "listItem", limits);
+                case "taskList" -> validateList(block, "taskList", "taskItem", limits);
+                case "codeBlock" -> validateCode(block, limits);
+                case "heading" -> validateHeading(block, limits);
+                case "separator" -> validateSeparator(block);
+                default -> throw new IllegalArgumentException("Unsupported node in free note document");
             }
         }
         try {
             String encoded = MAPPER.writeValueAsString(document);
             if (encoded.getBytes(StandardCharsets.UTF_8).length > MAX_JSON_BYTES) {
-                throw new IllegalArgumentException("Free note document exceeds 512 KiB");
+                throw new IllegalArgumentException("Free note document exceeds 1 MiB");
             }
             return encoded;
         } catch (JsonProcessingException e) {
@@ -49,16 +58,17 @@ public final class FreeNoteDocument {
         }
     }
 
-    private static long listPoints(JsonNode list, String type, String itemType) {
+    private static void validateList(JsonNode list, String type, String itemType, DocumentLimits limits) {
         boolean ordered = "orderedList".equals(type);
         requireNode(list, type, ordered ? ATTRIBUTED_BLOCK_FIELDS : BLOCK_FIELDS);
         if (ordered && list.has("attrs")) {
             JsonNode start = requireAttribute(list, "start");
-            if (!start.isNumber() || start.decimalValue().compareTo(java.math.BigDecimal.ONE) != 0) {
-                throw new IllegalArgumentException("Ordered free note lists must start at 1");
+            if (!start.isNumber()
+                    || start.decimalValue().compareTo(BigDecimal.ONE) < 0
+                    || start.decimalValue().stripTrailingZeros().scale() > 0) {
+                throw new IllegalArgumentException("Ordered free note lists require a positive integer start");
             }
         }
-        long points = 0;
         boolean task = "taskItem".equals(itemType);
         for (JsonNode item : requireContent(list)) {
             requireNode(item, itemType, task ? ATTRIBUTED_BLOCK_FIELDS : BLOCK_FIELDS);
@@ -69,63 +79,121 @@ public final class FreeNoteDocument {
             if (content.size() != 1) {
                 throw new IllegalArgumentException("A free note list item must contain exactly one paragraph");
             }
-            points += paragraphPoints(content.get(0));
+            validateParagraph(content.get(0), limits);
         }
-        return points;
     }
 
-    private static long paragraphPoints(JsonNode paragraph) {
+    private static void validateParagraph(JsonNode paragraph, DocumentLimits limits) {
         requireNode(paragraph, "paragraph", BLOCK_FIELDS);
-        return textPoints(paragraph, true);
+        validateInline(paragraph, MARKED_TEXT_FIELDS, true, limits);
     }
 
-    private static long headingPoints(JsonNode heading) {
+    private static void validateHeading(JsonNode heading, DocumentLimits limits) {
         requireNode(heading, "heading", ATTRIBUTED_BLOCK_FIELDS);
         JsonNode level = requireAttribute(heading, "level");
         if (!level.isNumber()
-                || level.decimalValue().compareTo(java.math.BigDecimal.ONE) < 0
-                || level.decimalValue().compareTo(java.math.BigDecimal.valueOf(3)) > 0
+                || level.decimalValue().compareTo(BigDecimal.ONE) < 0
+                || level.decimalValue().compareTo(BigDecimal.valueOf(3)) > 0
                 || level.decimalValue().stripTrailingZeros().scale() > 0) {
             throw new IllegalArgumentException("Free note headings require a level from 1 to 3");
         }
-        return textPoints(heading, true);
+        validateInline(heading, MARKED_TEXT_FIELDS, false, limits);
     }
 
-    private static long codePoints(JsonNode block) {
+    private static void validateCode(JsonNode block, DocumentLimits limits) {
         requireNode(block, "codeBlock", ATTRIBUTED_BLOCK_FIELDS);
         JsonNode language = requireAttribute(block, "language");
         if (!language.isTextual() || !CODE_LANGUAGES.contains(language.textValue())) {
             throw new IllegalArgumentException("Unsupported free note code block language");
         }
-        return textPoints(block, false);
+        validateInline(block, TEXT_FIELDS, false, limits);
     }
 
-    private static long textPoints(JsonNode block, boolean allowBold) {
+    private static void validateSeparator(JsonNode separator) {
+        requireNode(separator, "separator", ATOM_FIELDS);
+        JsonNode width = requireAttribute(separator, "width");
+        if (!width.isNumber()
+                || !SEPARATOR_WIDTHS.contains(width.intValue())
+                || width.decimalValue().compareTo(BigDecimal.valueOf(width.intValue())) != 0) {
+            throw new IllegalArgumentException("Separator width must be 25, 50, 75, or 100");
+        }
+    }
+
+    private static void validateInline(
+            JsonNode block, Set<String> textFields, boolean allowReferences, DocumentLimits limits) {
         JsonNode content = block.get("content");
         if (content == null) {
-            return 0;
+            return;
         }
         if (!content.isArray()) {
             throw new IllegalArgumentException("Text block content must be an array");
         }
-        long points = 0;
         for (JsonNode node : content) {
-            requireNode(node, "text", allowBold ? MARKED_TEXT_FIELDS : TEXT_FIELDS);
+            if (allowReferences && "reference".equals(node.path("type").textValue())) {
+                NoteInlineRules.validateReference(node, IllegalArgumentException::new);
+                limits.addReference();
+                continue;
+            }
+            requireNode(node, "text", textFields);
             if (node.has("marks")) {
-                JsonNode marks = node.get("marks");
-                if (!marks.isArray() || marks.size() != 1) {
-                    throw new IllegalArgumentException("Free note text supports only a single bold mark");
-                }
-                requireNode(marks.get(0), "bold", MARK_FIELDS);
+                validateMarks(node.get("marks"), limits);
             }
             String text = node.path("text").textValue();
             if (text == null || text.isEmpty()) {
                 throw new IllegalArgumentException("Text nodes must contain a nonempty string");
             }
             requireStorableUnicode(text);
-            points += text.codePointCount(0, text.length());
+            limits.addText(text);
         }
-        return points;
+    }
+
+    private static void validateMarks(JsonNode marks, DocumentLimits limits) {
+        if (!marks.isArray() || marks.size() > 2) {
+            throw new IllegalArgumentException("Free note text supports at most one bold and one link mark");
+        }
+        String previous = null;
+        for (JsonNode mark : marks) {
+            String type = mark.path("type").asText();
+            if (type.equals(previous)) {
+                throw new IllegalArgumentException("Duplicate mark in free note text");
+            }
+            switch (type) {
+                case "bold" -> requireNode(mark, "bold", MARK_FIELDS);
+                case "link" -> {
+                    int length = NoteInlineRules.validateLink(mark, IllegalArgumentException::new);
+                    requireStorableUnicode(mark.path("attrs").path("href").textValue());
+                    limits.addHref(length);
+                }
+                default -> throw new IllegalArgumentException("Unsupported mark in free note text");
+            }
+            previous = type;
+        }
+    }
+
+    private static final class DocumentLimits {
+        private int textPoints;
+        private int references;
+        private int hrefLength;
+
+        void addText(String text) {
+            textPoints += text.codePointCount(0, text.length());
+            if (textPoints > MAX_TEXT_POINTS) {
+                throw new IllegalArgumentException("Free note text exceeds " + MAX_TEXT_POINTS + " code points");
+            }
+        }
+
+        void addReference() {
+            if (++references > MAX_REFERENCES) {
+                throw new IllegalArgumentException("Too many reference atoms");
+            }
+        }
+
+        void addHref(int length) {
+            hrefLength += length;
+            if (hrefLength > MAX_HREF_TOTAL) {
+                throw new IllegalArgumentException("Link URLs exceed maximum total length");
+            }
+        }
     }
 
     private static JsonNode requireContent(JsonNode node) {

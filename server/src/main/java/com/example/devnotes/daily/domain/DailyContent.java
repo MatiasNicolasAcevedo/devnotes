@@ -1,9 +1,8 @@
 package com.example.devnotes.daily.domain;
 
+import com.example.devnotes.freenote.domain.NoteInlineRules;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.Iterator;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -20,7 +19,6 @@ public final class DailyContent {
     private static final int MAX_TEXT_NODES = 4000;
     private static final int MAX_TEXT_TOTAL = 100_000;
     private static final int MAX_TEXT_PER_NODE = 100_000;
-    private static final int MAX_HREF_LENGTH = 2048;
     private static final int MAX_HREF_TOTAL = 100_000;
     private static final int MAX_REFERENCES = 100;
     private static final Set<Integer> VALID_WIDTHS = Set.of(25, 50, 75, 100);
@@ -72,7 +70,7 @@ public final class DailyContent {
                                 if (referenceCount > MAX_REFERENCES) {
                                     throw new DailyContentException("Too many reference atoms");
                                 }
-                                validateReference(node);
+                                NoteInlineRules.validateReference(node, DailyContentException::new);
                             } else {
                                 String text = node.path("text").asText(null);
                                 if (text != null) {
@@ -228,123 +226,7 @@ public final class DailyContent {
         if (!"link".equals(markType)) {
             throw new DailyContentException("Only link marks are allowed");
         }
-        // Validate no extra keys in mark
-        Iterator<String> markKeys = mark.fieldNames();
-        while (markKeys.hasNext()) {
-            String key = markKeys.next();
-            if (!"type".equals(key) && !"attrs".equals(key)) {
-                throw new DailyContentException("Unexpected field in mark");
-            }
-        }
-        // Validate attrs
-        JsonNode attrs = mark.get("attrs");
-        if (attrs == null || !attrs.isObject()) {
-            throw new DailyContentException("Link must have attrs object");
-        }
-        Iterator<String> attrKeys = attrs.fieldNames();
-        while (attrKeys.hasNext()) {
-            String key = attrKeys.next();
-            if (!"href".equals(key)) {
-                throw new DailyContentException("Unexpected attribute in link");
-            }
-        }
-        JsonNode hrefNode = attrs.get("href");
-        if (hrefNode == null || !hrefNode.isTextual()) {
-            throw new DailyContentException("Link href must be a string");
-        }
-        String href = hrefNode.asText();
-        if (href.length() > MAX_HREF_LENGTH) {
-            throw new DailyContentException("Link URL exceeds maximum length");
-        }
-        validateHref(href);
-        return href.length();
-    }
-
-    private static void validateHref(String href) {
-        URI uri;
-        try {
-            uri = new URI(href);
-        } catch (URISyntaxException e) {
-            throw new DailyContentException("Link URL is not valid");
-        }
-        String scheme = uri.getScheme();
-        if (scheme == null || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
-            throw new DailyContentException("Link URL must use HTTP or HTTPS");
-        }
-        String host = uri.getHost();
-        if (host == null || host.isEmpty()) {
-            throw new DailyContentException("Link URL must have a host");
-        }
-        if (uri.getUserInfo() != null) {
-            throw new DailyContentException("Link URL must not contain credentials");
-        }
-        for (int i = 0; i < href.length(); i++) {
-            char c = href.charAt(i);
-            if (c <= 0x1F || c == 0x7F || c == ' ') {
-                throw new DailyContentException("Link URL must not contain spaces or control characters");
-            }
-        }
-    }
-
-    private static void validateReference(JsonNode node) {
-        // Only "type" and "attrs" allowed
-        Iterator<String> keys = node.fieldNames();
-        while (keys.hasNext()) {
-            String key = keys.next();
-            if (!"type".equals(key) && !"attrs".equals(key)) {
-                throw new DailyContentException("Unexpected field in reference atom");
-            }
-        }
-        // attrs must be present and an object
-        JsonNode attrs = node.get("attrs");
-        if (attrs == null || !attrs.isObject()) {
-            throw new DailyContentException("Reference must have attrs object");
-        }
-        // attrs must have exactly one key: "id"
-        Iterator<String> attrKeys = attrs.fieldNames();
-        while (attrKeys.hasNext()) {
-            String key = attrKeys.next();
-            if (!"id".equals(key)) {
-                throw new DailyContentException("Unexpected attribute in reference");
-            }
-        }
-        // id must be a canonical lowercase UUID
-        JsonNode idNode = attrs.get("id");
-        if (idNode == null || !idNode.isTextual()) {
-            throw new DailyContentException("Reference id must be a string");
-        }
-        String id = idNode.asText();
-        if (!isValidCanonicalUuid(id)) {
-            throw new DailyContentException("Reference id must be a valid UUID");
-        }
-        // Reference must not have content or marks
-        if (node.has("content")) {
-            throw new DailyContentException("Reference must not have content");
-        }
-        if (node.has("marks")) {
-            throw new DailyContentException("Reference must not have marks");
-        }
-    }
-
-    private static boolean isValidCanonicalUuid(String id) {
-        if (id.length() != 36) {
-            return false;
-        }
-        // Check format: 8-4-4-4-12 hex digits with dashes
-        if (id.charAt(8) != '-' || id.charAt(13) != '-' || id.charAt(18) != '-' || id.charAt(23) != '-') {
-            return false;
-        }
-        // Check all other chars are lowercase hex
-        for (int i = 0; i < id.length(); i++) {
-            if (i == 8 || i == 13 || i == 18 || i == 23) {
-                continue; // dashes are already checked
-            }
-            char c = id.charAt(i);
-            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
-                return false;
-            }
-        }
-        return true;
+        return NoteInlineRules.validateLink(mark, DailyContentException::new);
     }
 
     private static void validateSeparator(JsonNode block) {

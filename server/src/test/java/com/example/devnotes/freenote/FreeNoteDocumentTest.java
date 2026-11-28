@@ -75,11 +75,27 @@ class FreeNoteDocumentTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"javascript:alert(1)", "/relative", "https://user@example.test", "https:///path"})
+    @ValueSource(
+            strings = {
+                "javascript:alert(1)",
+                "/relative",
+                "https://user@example.test",
+                "https://@example.test",
+                "https:///path",
+                "https://example.test/a%zz",
+                "https://bad_host.test"
+            })
     void rejectsInvalidLinks(String href) {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> FreeNoteDocument.validate(links(href, 1, "")))
                 .withMessageContaining("Link URL");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"HTTP://example.test:99999/año", "https://[::ffff:001.2.3.4]/", "https://[fe80::1%eth0]/"})
+    void preservesValidLinksWithoutNormalizingThem(String href) {
+        var document = links(href, 1, "");
+        assertThat(FreeNoteDocument.read(FreeNoteDocument.validate(document))).isEqualTo(document);
     }
 
     @Test
@@ -247,7 +263,8 @@ class FreeNoteDocumentTest {
     @Test
     void enforcesCompactUtf8ByteLimitIndependentlyOfTextLength() {
         var exact = documentAtByteLimit(0);
-        assertThat(FreeNoteDocument.validate(exact).getBytes(StandardCharsets.UTF_8)).hasSize(1024 * 1024);
+        assertThat(FreeNoteDocument.validate(exact).getBytes(StandardCharsets.UTF_8))
+                .hasSize(1024 * 1024);
         var excessive = documentAtByteLimit(1);
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> FreeNoteDocument.validate(excessive))
@@ -256,7 +273,8 @@ class FreeNoteDocumentTest {
 
     static JsonNode documentAtByteLimit(int extraBytes) {
         var doc = JSON.createObjectNode().put("type", "doc");
-        var inline = doc.putArray("content").addObject().put("type", "paragraph").putArray("content");
+        var inline =
+                doc.putArray("content").addObject().put("type", "paragraph").putArray("content");
         for (int index = 0; index < 34_000; index++) {
             inline.addObject().put("type", "text").put("text", "🧪");
         }
@@ -311,14 +329,27 @@ class FreeNoteDocumentTest {
 
     static JsonNode links(String repeated, int count, String tail) {
         var doc = JSON.createObjectNode().put("type", "doc");
-        var inline = doc.putArray("content").addObject().put("type", "paragraph").putArray("content");
+        var inline =
+                doc.putArray("content").addObject().put("type", "paragraph").putArray("content");
         for (int index = 0; index < count; index++) {
-            inline.addObject().put("type", "text").put("text", "link")
-                    .putArray("marks").addObject().put("type", "link").putObject("attrs").put("href", repeated);
+            inline.addObject()
+                    .put("type", "text")
+                    .put("text", "link")
+                    .putArray("marks")
+                    .addObject()
+                    .put("type", "link")
+                    .putObject("attrs")
+                    .put("href", repeated);
         }
         if (!tail.isEmpty()) {
-            inline.addObject().put("type", "text").put("text", "link")
-                    .putArray("marks").addObject().put("type", "link").putObject("attrs").put("href", tail);
+            inline.addObject()
+                    .put("type", "text")
+                    .put("text", "link")
+                    .putArray("marks")
+                    .addObject()
+                    .put("type", "link")
+                    .putObject("attrs")
+                    .put("href", tail);
         }
         return doc;
     }

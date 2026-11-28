@@ -36,23 +36,46 @@ describe('free note document', () => {
       separator,
       richParagraph,
       { ...heading, content: [linked] },
-      { type: 'orderedList', attrs: { start: 2 }, content: [{ ...listItem, content: [richParagraph] }] },
+      {
+        type: 'orderedList',
+        attrs: { start: 2 },
+        content: [{ ...listItem, content: [richParagraph] }],
+      },
       { type: 'taskList', content: [taskItem] },
       codeBlock,
     ]
     expect(parse(...content)).toMatchObject({ success: true, data: { document: { content } } })
   })
 
-  it.each(['javascript:alert(1)', '/relative', 'https://user@example.test', 'https:///path'])(
-    'rejects invalid link %s',
-    (href) => expect(parse({ ...paragraph, content: [linkedText(href)] }).success).toBe(false),
+  it.each([
+    'javascript:alert(1)',
+    '/relative',
+    'https://user@example.test',
+    'https://@example.test',
+    'https:///path',
+    'https://example.test/a%zz',
+    'https://bad_host.test',
+  ])('rejects invalid link %s', (href) =>
+    expect(parse({ ...paragraph, content: [linkedText(href)] }).success).toBe(false),
   )
+
+  it.each([
+    'HTTP://example.test:99999/año',
+    'https://[::ffff:001.2.3.4]/',
+    'https://[fe80::1%eth0]/',
+  ])('preserves the link %s as stored', (href) => {
+    const block = { ...paragraph, content: [linkedText(href)] }
+    expect(parse(block)).toMatchObject({ success: true, data: { document: { content: [block] } } })
+  })
 
   it.each([
     { ...separator, attrs: { width: 30 } },
     { ...heading, content: [reference] },
     { ...codeBlock, content: [linkedText('https://example.test')] },
-    { ...paragraph, content: [{ ...reference, attrs: { id: reference.attrs.id.toUpperCase() + 'A' } }] },
+    {
+      ...paragraph,
+      content: [{ ...reference, attrs: { id: reference.attrs.id.toUpperCase() + 'A' } }],
+    },
   ])('rejects invalid unified content %j', (block) => {
     expect(parse(block).success).toBe(false)
   })
@@ -150,7 +173,9 @@ describe('free note document', () => {
 
     const references = Array.from({ length: 100 }, () => reference)
     expect(parse({ ...paragraph, content: references }).success).toBe(true)
-    expect(parse({ ...paragraph, content: references }, { ...paragraph, content: [reference] }).success).toBe(false)
+    expect(
+      parse({ ...paragraph, content: references }, { ...paragraph, content: [reference] }).success,
+    ).toBe(false)
 
     const prefix = 'https://example.test/'
     const href = prefix.padEnd(2048, 'a')
