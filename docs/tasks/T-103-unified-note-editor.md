@@ -1,6 +1,6 @@
 ---
 id: T-103
-status: in_review
+status: changes_requested
 priority: P1
 size: M
 milestone: M10
@@ -62,23 +62,29 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-2026-11-29 · Frontera implementer de corrección en Codex (GPT-6, versión y esfuerzo no expuestos). [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106), segunda ronda pendiente. La consulta inicial de GitHub y `git ls-remote` confirmaron OPEN, listo, HEAD `6e63357f9e9e1e2ba54d79d80d18a7e907318e3a` y base `727f6ab4b01863b66ee657f4fd9ff3c682f7a227`. El HEAD inicial agregó el [checkpoint de la primera revisión](https://github.com/MatiasNicolasAcevedo/devnotes/blob/6e63357f9e9e1e2ba54d79d80d18a7e907318e3a/docs/tasks/T-103-unified-note-editor.md#checkpoint-vigente) y la actualización de STATUS sobre `0aa40d4579491ea6cba0ffd941f7294494a03044`.
+2026-11-29 · Frontera reviewer independiente, segunda y última ronda, en Codex (GPT-6, esfuerzo no expuesto). **Cambios requeridos** en el [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106). HEAD revisado `f1a80d804457aca4ab48554627624012d13fe803`, base `727f6ab4b01863b66ee657f4fd9ff3c682f7a227`. El checkpoint del implementer queda en `f1a80d8`.
 
-Fuentes corregidas en `ebfe1652542464afafa50ac723803be3c01d290d`. En Diario y Libres, Enter convierte únicamente un párrafo de texto sin marcas cuyo contenido coincide con uno de los cuatro comandos. El impacto de producto se limita a la edición y al contenido que se conserva. El ajuste de restauración solo cambia la preparación del OIDC ficticio de los tres casos XLSX.
+El conversor solo acepta un párrafo con un nodo de texto sin marcas, selección colapsada al final y uno de los cuatro comandos del `Map`. Las pruebas de Diario y Libres cubren 25, 50, 75 y 100 %. El OIDC ficticio se prepara una vez por caso XLSX y usa las mismas claves para las dos identidades en contextos de navegador distintos. Se conservan la comprobación de usuarios distintos, la vista previa v4 de cuenta vacía, la importación y las aserciones de contenido, con 30 s por caso y cero reintentos.
+
+El orden de los íconos, los atajos, los estados activos, el selector de lenguaje y el contador de la UI corresponden a la spec y la maqueta 01. La revisión identificó un defecto en el portapapeles del editor de Libres y un resultado intermitente tras recargar. El diff conserva la API, los permisos y el esquema de datos.
+
+### Hallazgos que bloquean el merge
+
+1. **P2 · «Copiar nota» pierde la referencia y anuncia éxito.** En `client/src/features/notes/editor/NoteToolbar.tsx:220`, `editor.getText` no aporta texto para el átomo `reference`. Con una nota que solo contiene una referencia resuelta y visible, el botón llama a `writeText('')` y muestra «Copiado». Cierra cuando la copia representa la referencia y usa un reemplazo explícito cuando no se resuelve, con una prueba de componente roja antes y verde después.
+
+2. **Gate diario incompleto · La comprobación de la referencia tras recargar es intermitente.** En `e2e/tests/notes-editor.spec.ts:64`, el caso agotó los 10 s esperando el botón «Ver vista previa de Referencia T-103». El volcado de accesibilidad al fallo sí mostró el botón dentro de Contenido. El caso ya había fallado en ese punto en la primera revisión y luego pasó al repetirlo. El reintento aislado agotó antes el plazo de 30 s esperando el campo URL tras Ctrl+K (línea 29). La causa sigue abierta. Cierra con diagnóstico y filtro completo verde, conservando la aserción, plazos y reintentos.
 
 | Comando | Exit y evidencia |
 |---|---|
-| `gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid` y `git ls-remote origin refs/heads/codex/t-103-unified-note-editor refs/heads/main` | 0 y 0 con red autorizada. La primera consulta sin red salió 1. |
-| En client/: `npx vitest run src/features/notes/editor/NoteEditor.test.tsx` antes del arreglo | 1, dos rojos y siete verdes. La referencia se reemplazó por un separador de 100 % y `constructor` produjo un ancho inválido. Los cuatro anchos y el negativo con negrita ya pasaban. |
-| En client/: `npx vitest run --maxWorkers=1 src/features/notes/editor/NoteEditor.test.tsx src/features/free-notes/FreeNotesPage.test.tsx src/features/daily/editor/DailyEditor.test.tsx src/features/daily/editor/separator.test.ts` y `npx tsc -b` | 0 y 0, 55 pruebas. La primera corrida paralela dio 54/55: venció a 10 s el caso de cambio de espacio de Libres y React Router informó `Invalid blocker state transition`. La corrida en serie pasó con el plazo y las aserciones vigentes. |
-| Typecheck adicional de `e2e/tests/fixtures.ts` y `e2e/tests/free-notes.spec.ts` en e2e/: `../client/node_modules/.bin/tsc.cmd --ignoreConfig --noEmit --strict --target es2022 --module esnext --moduleResolution bundler --skipLibCheck --typeRoots ../client/node_modules/@types --types node tests/fixtures.ts tests/free-notes.spec.ts` | 0. |
-| E2E de diagnóstico, antes del ajuste de OIDC: `STARTER_E2E_PROJECT=starter-e2e-t103-fix106 bash scripts/e2e.sh --grep 'notes editor:\|free-notes:\|CA-03:' --project desktop` | 0, 10/10 sobre las fuentes de `9b25d2d`, con CA-03 y las tres restauraciones verdes. Listas tardó 27,048 s sobre 30 s. Docker registró 16 s desde el segundo reinicio del backend hasta `healthy`. Cleanup por label propio. |
-| E2E con OIDC interactivo: `STARTER_E2E_PROJECT=starter-e2e-t103-fix106-final bash scripts/e2e.sh --grep 'notes editor:\|free-notes:' --project desktop` | 1, 8/9 sobre las fuentes de `b082522`. Código y títulos/negrita restauraron en 7,038 y 5,779 s. Listas se detuvo a los 3,632 s: la copia parcial contenía el texto y el HTML traía cero casillas. Cleanup por label propio. |
-| E2E de cierre: `STARTER_E2E_PROJECT=starter-e2e-t103-fix106-gate bash scripts/e2e.sh --grep 'notes editor:\|free-notes:' --project desktop` | 0, 9/9 sobre `ebfe165` con API, PostgreSQL 18 y OIDC ficticio. Restauraron listas en 7,414 s, código en 6,550 s y títulos/negrita en 5,405 s. Informe saneado en `e2e/artifacts/starter-e2e-t103-fix106-gate/sanitized/index.html`; cleanup por label propio. |
-| `node scripts/docs-check.mjs`, `git diff --check 727f6ab4..HEAD` y `bash scripts/verify.sh --policy origin/main` | 0, 0 y 0. Docs-check en worktree aislado porque el árbol principal contiene el directorio no rastreado `trailer/` y su `CLAUDE.md` provoca exit 1. Perfil informativo `policy=FULL`, `profile=APPLICATION`. |
-| `verify-required` | Verificar en el [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106/checks) sobre el HEAD de publicación, que agrega solo este checkpoint y STATUS a `ebfe165`. |
+| `gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup`, `git ls-remote origin refs/heads/codex/t-103-unified-note-editor refs/heads/main` y `git show --format='%H %P' --name-only HEAD` | 0 con red autorizada. PR OPEN, listo y `verify-required` SUCCESS. HEAD/base y rama remota coincidentes. Padre `ebfe1652542464afafa50ac723803be3c01d290d` y solo la tarea y STATUS en el commit. Las primeras consultas sin red salieron 1. |
+| En client/: `npx vitest run --maxWorkers=1 src/features/notes/editor/NoteEditor.test.tsx` con el conversor anterior (`6e63357`) en el worktree | 1. Dos rojos y siete verdes. `---` descartó la referencia al crear el separador de 100 % y `constructor` generó un ancho de tipo función. Se restauró el archivo del HEAD antes del gate verde. |
+| En client/: `npx vitest run --maxWorkers=1 src/features/notes/editor/NoteEditor.test.tsx src/features/free-notes/FreeNotesPage.test.tsx src/features/daily/editor/DailyEditor.test.tsx src/features/daily/editor/separator.test.ts` y `npx tsc -b` | 0 y 0. 55 pruebas, con los cuatro anchos y negativos. |
+| En client/: `npx vitest run --maxWorkers=1 src/features/notes/editor/NoteEditor.reviewer-copy.test.tsx -t 'copia texto no vacío'` | 1. Prueba temporal con referencia resuelta, click real de componente, observación de `writeText` con argumento `''` y confirmación visible «Copiado». Se retiró el archivo temporal. |
+| `STARTER_E2E_PROJECT=starter-e2e-t103-review-r2 bash scripts/e2e.sh --grep 'notes editor:\|free-notes:' --project desktop` | 1, 8/9. XLSX de listas 7,058 s, código 7,732 s y títulos/negrita 4,313 s. Caso del editor 15,587 s, con 10 s agotados en la referencia. Informe saneado local en `e2e/artifacts/starter-e2e-t103-review-r2/sanitized/index.html`. |
+| `STARTER_E2E_PROJECT=starter-e2e-t103-review-r2-editor bash scripts/e2e.sh --grep 'notes editor:' --project desktop` | 1, 0/1. El caso aislado agotó 30 s en `notes-editor.spec.ts:29`, esperando el campo URL tras Ctrl+K. Este intento no llegó a la recarga. Informe saneado local en `e2e/artifacts/starter-e2e-t103-review-r2-editor/sanitized/index.html`. |
+| `node scripts/docs-check.mjs`, `git diff --check 727f6ab4..HEAD` y `bash scripts/verify.sh --policy origin/main` | 0, 0 y 0 en worktree aislado. Perfil informativo `policy=FULL`, `profile=APPLICATION`. |
 
-Pendiente el veredicto de la segunda y última revisión independiente. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Pendiente decisión de frontera o del dueño sobre una corrección excepcional y quién valida los dos pendientes. La consulta por label exacto confirmó cero contenedores, redes y volúmenes en ambos proyectos. El PR queda abierto y T-104 sigue pendiente. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
