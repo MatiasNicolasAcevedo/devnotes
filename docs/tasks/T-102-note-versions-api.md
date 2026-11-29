@@ -1,6 +1,6 @@
 ---
 id: T-102
-status: draft
+status: mergeable
 priority: P1
 size: M
 milestone: M10
@@ -9,7 +9,7 @@ depends_on: [T-101]
 branch: codex/t-102-note-versions-api
 role: implementer
 executor: frontier
-pr: null
+pr: 105
 ---
 # T-102 · API de versiones de notas con retención de 15 días
 
@@ -59,13 +59,27 @@ Sin E2E: no hay flujo visible. V11 se cubre en el integrado final de S-118, desp
 
 ## Checkpoint vigente
 
-Sin iniciar. Espera el MERGED de T-101.
+2026-11-28 · Frontera reviewer independiente, ronda 1 de 2 · Codex (GPT-6, variante y esfuerzo sin exponer). Herramientas: PowerShell, Git Bash, Git, gh, Java 21, Maven Wrapper, Docker Desktop y Node 24. Revisé el [PR #105](https://github.com/MatiasNicolasAcevedo/devnotes/pull/105) en worktree aislado sobre `9237c621f7f307f8c9752a29a863f587909bcbc4` y base `6741e0b5e46a3d568ecb253aadee53117614be15`. El diff desde `3042e54aa4942806f8340e0806633e4581a1b2ad` contiene solo BACKLOG, STATUS y esta tarea.
+
+V11 es aditiva, valida UUID v7 y borra versiones en cascada. La API usa la identidad local de la sesión y limita las consultas por dueño y espacio. Los POST requieren CSRF y devuelven 409 con revisión desactualizada. El guardado copia el documento persistido y deduplica por igualdad JSON. La lista y el detalle excluyen versiones vencidas antes del barrido, protegen la última versión y el guardado mantiene el tope de 30. Hay un único `@EnableScheduling`. Restaurar bloquea la nota, vuelve a comprobar la vigencia del destino, preserva el documento actual si difiere de la última versión y sube la revisión en la misma transacción. La API y V11 afectan al servidor y sus datos. El diff carece de cambios de UI.
+
+| Comando | Exit y evidencia |
+|---|---|
+| `git fetch origin main codex/t-102-note-versions-api`, `gh pr view 105 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup` y `git diff --name-only 3042e54aa4942806f8340e0806633e4581a1b2ad $headOid` | 0. OPEN, listo, HEAD y base cotejados con los refs remotos. `verify-required` SUCCESS en el último run de ese SHA. La consulta inicial a la API salió 1 por conexión en el sandbox y se completó con acceso de red. |
+| `./mvnw -q verify -Dit.test=NoteVersionApiIT -Djacoco.skip=true` | 0, cuatro IT en PostgreSQL 18.6. Incluye CSRF, dueño y espacio, dos restores concurrentes y cascada. |
+| `./mvnw -q verify -Dit.test=NoteVersionRetentionIT -Djacoco.skip=true` | 0, dos IT. Incluye registro y ejecución del barrido, corte de 15 días y tope de 30. |
+| `./mvnw -q test -Dtest=NoteVersionServiceTest` | 0, tres unitarias de preview, igualdad JSON y cursor. |
+| `./mvnw -q verify -Dit.test=FreeNoteApiIT -Djacoco.skip=true` | 0, cinco IT de regresión de Libres. |
+| `node scripts/docs-check.mjs`, `git diff --check`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | 0. Clasificación informativa `policy=FULL`, `profile=APPLICATION`. |
+
+Sin hallazgos bloqueantes ni conversaciones de revisión pendientes. Pendiente del cierre en la PR: CI verde del commit documental, veredicto ligado al SHA y confirmación explícita de MERGED. V11 queda en el integrado de cierre de S-118 después de T-108. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
 | Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-11-28 / `3042e54` | T-054 usa un programador propio. Spring no tenía scheduling por anotación habilitado. | Un único `@EnableScheduling` registra `NoteVersionRetention` con demoras de 2 minutos y 1 hora. | `NoteVersionRetentionIT`, exit 0. Comprueba el registro de la tarea y ejecuta su limpieza. |
+| 2026-11-28 / `3042e54` | El slice general de seguridad cargaba el nuevo controlador y no tenía un bean de servicio. El primer `verify` salió 1 antes de Failsafe. | Incorporado el doble del servicio en ese slice siguiendo su patrón. El IT de la API conserva HTTP, sesión, CSRF y PostgreSQL reales. | Los tres `verify` dirigidos salen 0 e incluyen los unitarios de seguridad. |
 
 ## Prompts de salida
 

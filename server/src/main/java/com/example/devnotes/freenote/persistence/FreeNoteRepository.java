@@ -45,6 +45,13 @@ public class FreeNoteRepository {
                 .optional();
     }
 
+    public Optional<StoredNote> findForUpdate(UUID ownerId, PrivateSpace space, UUID id) {
+        return scoped("SELECT " + NOTE_COLUMNS + " FROM free_note WHERE " + ITEM + " FOR UPDATE", ownerId, space)
+                .param("id", id)
+                .query(FreeNoteRepository::note)
+                .optional();
+    }
+
     public Optional<Long> lockRevision(UUID ownerId, PrivateSpace space, UUID id) {
         return scoped("SELECT revision FROM free_note WHERE " + ITEM + " FOR UPDATE", ownerId, space)
                 .param("id", id)

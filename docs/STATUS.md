@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Tarea y contrato | [T-101](tasks/T-101-unified-note-document.md) · primera de [S-118](specs/S-118-notes-tabs.md) |
+| Tarea y contrato | [T-102](tasks/T-102-note-versions-api.md) · segunda de [S-118](specs/S-118-notes-tabs.md) |
 | Estado | `mergeable` |
-| Siguiente acción | Frontera reviewer confirma el CI del commit documental y hace el squash del PR #104 |
-| Rama / PR | `codex/t-101-unified-note-document` desde `main` · [PR #104](https://github.com/MatiasNicolasAcevedo/devnotes/pull/104) |
+| Siguiente acción | Frontera reviewer publica el veredicto tras el CI del cierre documental y hace el squash del PR #105 |
+| Rama / PR | `codex/t-102-note-versions-api` desde `main` · [PR #105](https://github.com/MatiasNicolasAcevedo/devnotes/pull/105) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -35,9 +35,9 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera implementer de T-102 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, server/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Versiones) y docs/tasks/T-102-note-versions-api.md.
-PRECONDICIÓN: gh pr view 104 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED con fecha y mergeCommit.oid. Guardá mergeCommit.oid en $mergeOid. Tras git fetch origin main, git merge-base --is-ancestor $mergeOid origin/main sale 0. Si no se cumple, devolvé el estado vigente.
-ACCIÓN: en codex/t-102-note-versions-api desde main, conciliá T-101 como done y pasá T-102 a in_progress en el primer commit. Implementá V11, la API de versiones, la retención y las pruebas de AC-03 a AC-06.
-GATE: diario. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Frontera implementer de T-103 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Editor único), media/design/notes-tabs/README.md y docs/tasks/T-103-unified-note-editor.md.
+PRECONDICIÓN: gh pr view 105 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED con fecha y mergeCommit.oid. Guardá mergeCommit.oid en $mergeOid. Tras git fetch origin main, git merge-base --is-ancestor $mergeOid origin/main sale 0. Si no se cumple, devolvé el estado vigente.
+ACCIÓN: en codex/t-103-unified-note-editor desde main, conciliá T-102 como done y pasá T-103 a in_progress en el primer commit. Construí NoteEditor con la barra de íconos y usalo en Libres.
+GATE: diario con E2E filtrado por «notes editor:» en desktop. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 SALIDA: PR publicado, checkpoint en la tarea y prompt del reviewer en STATUS.
 ```
