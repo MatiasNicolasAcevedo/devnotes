@@ -2,15 +2,15 @@ import { mergeAttributes, Node } from '@tiptap/core'
 import type { EditorState, Transaction } from '@tiptap/pm/state'
 
 /** Comandos de teclado que producen separadores y su ancho correspondiente. */
-export const SEPARATOR_COMMANDS: Record<string, 25 | 50 | 75 | 100> = {
-  '--25': 25,
-  '--50': 50,
-  '--75': 75,
-  '---': 100,
-}
+const SEPARATOR_COMMANDS = new Map<string, 25 | 50 | 75 | 100>([
+  ['--25', 25],
+  ['--50', 50],
+  ['--75', 75],
+  ['---', 100],
+])
 
 /**
- * Intenta convertir el paragraph actual en un separador si su texto es un comando exacto.
+ * Convierte un párrafo que contiene solo un comando exacto de texto sin marcas.
  * Retorna true si se realizó la conversión, false de lo contrario.
  */
 export function tryConvertToSeparator(
@@ -27,20 +27,11 @@ export function tryConvertToSeparator(
   const paragraph = $from.parent
   if ($from.depth !== 1 || paragraph.type.name !== 'paragraph') return false
 
-  const text = paragraph.textBetween(0, paragraph.content.size, '', '')
-  const width = SEPARATOR_COMMANDS[text]
-  if (width === undefined) return false
-
-  // Cursor debe estar al final
   if ($from.parentOffset < paragraph.content.size) return false
-
-  // No convertir si hay marcas
-  if (paragraph.content.size > 0) {
-    const hasMarks = paragraph.content.content.some((node) => {
-      return node.type.name === 'text' && node.marks && node.marks.length > 0
-    })
-    if (hasMarks) return false
-  }
+  const command = paragraph.firstChild
+  if (paragraph.childCount !== 1 || !command?.isText || command.marks.length > 0) return false
+  const width = SEPARATOR_COMMANDS.get(command.textContent)
+  if (width === undefined) return false
 
   const pos = $from.before()
   const sepNode = state.schema.nodes.separator.create({ width })

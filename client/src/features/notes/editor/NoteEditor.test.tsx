@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { Editor, JSONContent } from '@tiptap/react'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { AuthSessionProvider } from '../../auth/AuthSessionProvider'
@@ -7,6 +8,14 @@ import { installAuthBackend } from '../../../test/msw/authBackend'
 import { server } from '../../../test/msw/server'
 import { renderWithProviders } from '../../../test/render'
 import { NoteEditor } from './NoteEditor'
+
+const reference = {
+  id: '01900000-0000-7000-8000-000000000001',
+  title: 'Referencia ficticia',
+  description: '',
+  createdAt: '2026-11-28T00:00:00Z',
+  updatedAt: '2026-11-28T00:00:00Z',
+}
 
 beforeAll(() => {
   Object.defineProperties(Range.prototype, {
@@ -27,6 +36,57 @@ function renderEditor(props?: React.ComponentProps<typeof NoteEditor>) {
     </AuthSessionProvider>,
   )
 }
+
+async function pressEnterAtParagraphEnd(content: JSONContent[]) {
+  const onEditorReady = vi.fn<(editor: Editor | null) => void>()
+  const paragraph = { type: 'paragraph', content }
+  renderEditor({ onEditorReady, initialContent: { type: 'doc', content: [paragraph] } })
+  const textbox = await screen.findByRole('textbox', { name: 'Contenido' })
+  const editor = await waitFor(() => {
+    const instance = onEditorReady.mock.lastCall?.[0]
+    if (!instance) throw new Error('Editor no disponible')
+    return instance
+  })
+  act(() => {
+    textbox.focus()
+    editor.commands.setTextSelection(editor.state.doc.child(0).content.size + 1)
+  })
+  fireEvent.keyDown(textbox, { key: 'Enter' })
+  return editor.getJSON()
+}
+
+it.each([
+  {
+    name: 'una referencia seguida de tres guiones',
+    content: [
+      { type: 'reference', attrs: { id: reference.id } },
+      { type: 'text', text: '---' },
+    ],
+  },
+  { name: 'constructor', content: [{ type: 'text', text: 'constructor' }] },
+  {
+    name: 'un comando en negrita',
+    content: [{ type: 'text', text: '---', marks: [{ type: 'bold' }] }],
+  },
+])('conserva $name al pulsar Enter al final del párrafo', async ({ content }) => {
+  server.use(http.get('/api/v1/reference-items/:id', () => HttpResponse.json(reference)))
+  expect(await pressEnterAtParagraphEnd(content)).toEqual({
+    type: 'doc',
+    content: [{ type: 'paragraph', content }, { type: 'paragraph' }],
+  })
+})
+
+it.each([
+  ['--25', 25],
+  ['--50', 50],
+  ['--75', 75],
+  ['---', 100],
+])('convierte %s en un separador de ancho %i al pulsar Enter', async (command, width) => {
+  expect(await pressEnterAtParagraphEnd([{ type: 'text', text: command }])).toEqual({
+    type: 'doc',
+    content: [{ type: 'separator', attrs: { width } }, { type: 'paragraph' }],
+  })
+})
 
 it('expone el formato activo y permite cambiar un bloque con el teclado', async () => {
   const { user } = renderEditor()
@@ -54,13 +114,6 @@ it('expone el formato activo y permite cambiar un bloque con el teclado', async 
 
 it('normaliza un enlace e inserta una referencia desde la barra', async () => {
   const text = 'Guía'
-  const reference = {
-    id: '01900000-0000-7000-8000-000000000001',
-    title: 'Referencia ficticia',
-    description: '',
-    createdAt: '2026-11-28T00:00:00Z',
-    updatedAt: '2026-11-28T00:00:00Z',
-  }
   server.use(
     http.get('/api/v1/reference-items', () =>
       HttpResponse.json({
