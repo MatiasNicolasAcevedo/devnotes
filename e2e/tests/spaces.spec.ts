@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { Page, Request } from '@playwright/test';
-import { readVersion, saveVersion, writeWork } from './daily-helpers';
+import { createTab, notesResource, saveAcknowledged } from './notes-tabs-helpers';
 import { accountButton, control, csrfHeaders, expect, interactiveLogin, keyboardActivate, layout, login, logout, readiness, test } from './fixtures';
 import { fakeMicrophone, prepareVoiceContext, trackStates } from '../fixtures/voice-fixture';
 
@@ -39,7 +39,7 @@ function response(page: Page, path: string, method: string, space?: Space) {
 }
 
 function editor(page: Page) {
-  return page.getByRole('textbox', { name: 'Editor de nota diaria' });
+  return page.getByRole('textbox', { name: 'Contenido' });
 }
 
 function voiceText(page: Page) {
@@ -55,9 +55,29 @@ async function switchSpace(page: Page, from: Space, to: Space) {
   await page.getByRole('menuitemradio', { name: names[to], exact: true }).click();
 }
 
-async function openNote(page: Page, space: Space) {
-  await page.goto(scoped('/notes/' + date, space));
-  await expect(editor(page)).toHaveAttribute('contenteditable', 'true');
+async function openNotes(page: Page, space: Space) {
+  await page.goto(scoped('/notes', space));
+  await expect(selector(page, space)).toBeVisible();
+}
+
+async function writeTab(page: Page, text: string) {
+  const saved = saveAcknowledged(page);
+  await editor(page).fill(text);
+  const result = await saved;
+  expect(result.status()).toBe(200);
+  const note = await result.json();
+  expect(note.document).toEqual(noteContent(text));
+  return note;
+}
+
+async function saveTabVersion(page: Page) {
+  const saved = response(page, notesResource(page) + '/versions', 'POST');
+  await page.getByRole('button', { name: 'Guardar versión', exact: true }).click();
+  const result = await saved;
+  expect(result.status()).toBe(201);
+  const version = await result.json();
+  expect(version.sourceRevision).toBeGreaterThan(0);
+  return version;
 }
 
 async function json(page: Page, path: string) {
@@ -131,54 +151,49 @@ async function loginForTwoActors(page: Page, identity: string) {
   return interactiveLogin(page, identity);
 }
 
-test('spaces: SP-01/SP-04/SP-10 same day, independent snapshots and legacy API', async ({ page, identity }) => {
+test('spaces: SP-01/SP-04/SP-10 independent notes, snapshots and legacy API', async ({ page, identity }) => {
   await login(page, identity);
-  const writes: Request[] = [];
-  page.on('request', request => {
-    if (matches(request, daily + '/' + date, 'PUT') || matches(request, daily + '/' + date + '/version', 'POST')) {
-      writes.push(request);
-    }
-  });
-
+  const paths = {} as Record<Space, string>;
   for (const space of spaces) {
-    await openNote(page, space);
-    await expect(editor(page)).toHaveText('');
+    await openNotes(page, space);
+    await expect(page.getByText('Todavía no hay notas')).toBeVisible();
     expect((await counts(page, space)).dailyNotes).toBe(0);
-    expect(writes).toHaveLength(space === 'work' ? 0 : 2);
-    await writeWork(page, date, 'Copia de ' + names[space]);
-    await saveVersion(page, date);
+    await createTab(page, 'Mismo título');
+    paths[space] = notesResource(page);
+    expect(paths[space]).toMatch(new RegExp('^/api/spaces/' + space + '/free-notes/'));
+    await writeTab(page, 'Copia de ' + names[space]);
+    expect((await saveTabVersion(page)).document).toEqual(noteContent('Copia de ' + names[space]));
   }
-  await writeWork(page, date, 'Personal actualizado');
-  await saveVersion(page, date, true);
-  await writeWork(page, date, 'Borrador Personal posterior');
-  expect(writes.map(request => new URL(request.url()).searchParams.getAll('space')))
-    .toEqual([['work'], ['work'], ['personal'], ['personal'], ['personal'], ['personal'], ['personal']]);
-
+  await writeTab(page, 'Personal actualizado');
+  expect((await saveTabVersion(page)).document).toEqual(noteContent('Personal actualizado'));
+  await writeTab(page, 'Borrador Personal posterior');
   await page.reload();
   await expect(editor(page)).toHaveText('Borrador Personal posterior');
   await switchSpace(page, 'personal', 'work');
-  await expect(page).toHaveURL(origin + scoped('/notes/' + date, 'work'));
+  await expect(page).toHaveURL(origin + scoped('/notes', 'work'));
   await page.reload();
   await expect(editor(page)).toHaveText('Copia de Trabajo');
+  expect((await json(page, paths.work)).document).toEqual(noteContent('Copia de Trabajo'));
+  expect((await json(page, paths.personal)).document).toEqual(noteContent('Borrador Personal posterior'));
+  expect((await page.request.get(paths.work.replace('/work/', '/personal/'))).status()).toBe(404);
+
+  // Las rutas antiguas siguen disponibles para clientes API hasta la tarea que las retira.
+  expect((await putNote(page, 'work', 'Cliente anterior')).status()).toBe(200);
   const legacy = await json(page, daily + '/' + date);
   expect(legacy).toEqual(await json(page, scoped(daily + '/' + date, 'work')));
   const headers = await csrfHeaders(page);
-  expect((await page.request.put(daily + '/' + date, {
-    headers, data: { content: noteContent('Cliente anterior'), expectedRevision: legacy.revision },
-  })).status()).toBe(200);
-  expect((await json(page, scoped(daily + '/' + date, 'personal'))).content)
-    .toEqual(noteContent('Borrador Personal posterior'));
-  await readVersion(page, date, 'Copia de Trabajo');
-  await switchSpace(page, 'work', 'personal');
-  await expect(page).toHaveURL(origin + scoped('/history/' + date, 'personal'));
-  await expect(page.getByRole('textbox', { name: 'Versión de solo lectura' })).toHaveText('Personal actualizado');
+  const previous = await page.request.post(scoped(daily + '/' + date + '/version', 'work'), {
+    headers, data: { expectedRevision: legacy.revision },
+  });
+  expect(previous.status()).toBe(200);
   expect(await json(page, versions + '/' + date)).toEqual(await json(page, scoped(versions + '/' + date, 'work')));
   for (const bad of ['space=', 'space=WORK', 'space=work&space=personal']) {
     expect((await page.request.put(daily + '/' + date + '?' + bad, {
-      headers, data: { content: noteContent('Cambio inválido'), expectedRevision: legacy.revision + 1 },
+      headers, data: { content: noteContent('Cambio inválido'), expectedRevision: legacy.revision },
     })).status()).toBe(400);
   }
   expect((await json(page, scoped(daily + '/' + date, 'work'))).content).toEqual(noteContent('Cliente anterior'));
+  expect((await page.request.get(scoped(daily + '/' + date, 'personal'))).status()).toBe(404);
 });
 
 test('spaces: SP-03/SP-04/SP-10 reference picker, voice and second actor stay isolated', async ({ page, browser, identity }) => {
@@ -192,23 +207,28 @@ test('spaces: SP-03/SP-04/SP-10 reference picker, voice and second actor stay is
   const personalRef = await createItem(page, refs, 'personal', { title: 'Runbook Personal', description: 'Solo Personal' });
   const workVoice = await createItem(page, voice, 'work', { text: 'Voz de Trabajo' });
   const personalVoice = await createItem(page, voice, 'personal', { text: 'Voz de Personal' });
-  await openNote(page, 'personal');
+  await openNotes(page, 'personal');
+  await createTab(page, 'Referencias ficticias');
+  const personalNote = notesResource(page);
   await editor(page).click();
   await page.keyboard.type('@Runbook');
   const picker = page.locator('[data-reference-picker]');
   await expect(picker.getByRole('button', { name: /Runbook Personal/ })).toBeVisible();
   await expect(picker.getByRole('button', { name: /Runbook Trabajo/ })).toHaveCount(0);
-  const saved = response(page, daily + '/' + date, 'PUT', 'personal');
+  const saved = saveAcknowledged(page);
   await picker.getByRole('button', { name: /Runbook Personal/ }).click();
   expect((await saved).status()).toBe(200);
   await expect(editor(page).locator('[data-reference-id]')).toHaveText('@Runbook Personal');
 
-  const stored = await json(page, scoped(daily + '/' + date, 'personal'));
-  expect((await putNote(page, 'personal', 'Átomos en Personal', stored.revision, [personalRef.id, workRef.id])).status()).toBe(200);
+  const stored = await json(page, personalNote);
+  expect((await page.request.put(personalNote, {
+    headers: await csrfHeaders(page),
+    data: { title: stored.title, expectedRevision: stored.revision, document: noteContent('Átomos en Personal', personalRef.id, workRef.id) },
+  })).status()).toBe(200);
   await page.reload();
   await expect(editor(page).locator('[data-reference-id]').nth(0)).toHaveText('@Runbook Personal');
   await expect(editor(page).locator('[data-reference-id]').nth(1)).toHaveText('Referencia no disponible');
-  await saveVersion(page, date);
+  await saveTabVersion(page);
   await page.getByRole('link', { name: 'Referencias', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Runbook Personal' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Runbook Trabajo' })).toHaveCount(0);
@@ -259,7 +279,7 @@ test('spaces: SP-03/SP-04/SP-10 reference picker, voice and second actor stay is
       }
     }
     await other.goto(scoped('/history/' + date, 'personal'));
-    await expect(other.getByText(/No hay una versión guardada/)).toBeVisible();
+    await expect(other).toHaveURL(origin + scoped('/history', 'personal'));
     const absent = await other.request.get(scoped(daily + '/' + date, 'personal'));
     expect(absent.status()).toBe(404);
     expect(await absent.json()).not.toHaveProperty('content');
@@ -277,7 +297,8 @@ test('spaces: SP-03/SP-04/SP-10 reference picker, voice and second actor stay is
     await page.getByRole('button', { name: 'Eliminar Runbook Personal editado' }).click();
     await page.getByRole('button', { name: 'Confirmar eliminación' }).click();
     expect((await deletedRef).status()).toBe(204);
-    expect(await counts(page, 'personal')).toEqual({ ...none, dailyNotes: 1, dailyVersions: 1 });
+    expect(await counts(page, 'personal')).toEqual(none);
+    expect((await json(page, '/api/spaces/personal/note-versions')).items).toHaveLength(1);
     expect(await json(page, scoped(refs + '/' + workRef.id, 'work'))).toEqual(workRef);
     expect(await json(page, scoped(voice + '/' + workVoice.id, 'work'))).toEqual(workVoice);
     expect((await page.request.post(scoped(refs, 'personal'), { data: { title: 'Sin CSRF', description: '' } })).status()).toBe(403);
@@ -288,49 +309,63 @@ test('spaces: SP-03/SP-04/SP-10 reference picker, voice and second actor stay is
   }
 });
 
-test('spaces: SP-05 daily flush waits for the real acknowledgement and a stale write stays in origin', async ({ page, identity }) => {
+test('spaces: SP-05 autosave waits for the real acknowledgement and a stale write stays in origin', async ({ page, identity }) => {
   await login(page, identity);
-  await openNote(page, 'work');
+  await openNotes(page, 'personal');
+  await createTab(page, 'Borrador Personal');
+  const personal = notesResource(page);
+  await openNotes(page, 'work');
+  await createTab(page, 'Borrador Trabajo');
+  const work = notesResource(page);
+  const workUrl = page.url();
   const destinationReads: Request[] = [];
   page.on('request', request => {
-    if (matches(request, daily + '/' + date, 'GET', 'personal')) destinationReads.push(request);
+    if (matches(request, personal, 'GET')) destinationReads.push(request);
   });
   const cdp = await page.context().newCDPSession(page);
   let paused: { requestId: string; responseStatusCode?: number } | undefined;
   await cdp.send('Fetch.enable', {
-    patterns: [{ urlPattern: origin + daily + '/' + date + '*', requestStage: 'Response' }],
+    patterns: [{ urlPattern: origin + work, requestStage: 'Response' }],
   });
   cdp.on('Fetch.requestPaused', event => { paused = event; });
   try {
-    const saved = response(page, daily + '/' + date, 'PUT', 'work');
+    const saved = saveAcknowledged(page);
     await editor(page).fill('Trabajo antes del ACK');
     await switchSpace(page, 'work', 'personal');
     await expect.poll(() => paused?.responseStatusCode).toBe(200);
     await expect(selector(page, 'work')).toBeVisible();
-    await expect(page).toHaveURL(origin + scoped('/notes/' + date, 'work'));
+    await expect(page).toHaveURL(workUrl);
     await expect(editor(page)).toHaveText('Trabajo antes del ACK');
     expect(destinationReads).toHaveLength(0);
     await cdp.send('Fetch.disable');
     expect((await saved).status()).toBe(200);
-    await expect(page).toHaveURL(origin + scoped('/notes/' + date, 'personal'));
+    await expect(page).toHaveURL(origin + scoped('/notes', 'personal'));
     await expect(editor(page)).toHaveText('');
     await expect.poll(() => destinationReads.length).toBeGreaterThan(0);
   } finally {
     await cdp.detach();
   }
 
-  await writeWork(page, date, 'Personal confirmado');
-  expect((await putNote(page, 'personal', 'Edición simultánea de Personal', 1)).status()).toBe(200);
-  const rejected = response(page, daily + '/' + date, 'PUT', 'personal');
+  const personalSaved = page.waitForResponse(result => matches(result.request(), personal, 'PUT'));
+  await editor(page).fill('Personal confirmado');
+  expect((await personalSaved).status()).toBe(200);
+  const stored = await json(page, personal);
+  expect((await page.request.put(personal, {
+    headers: await csrfHeaders(page),
+    data: { title: stored.title, expectedRevision: stored.revision, document: noteContent('Edición simultánea de Personal') },
+  })).status()).toBe(200);
+  const rejected = response(page, personal, 'PUT');
   await editor(page).fill('Borrador Personal sin perder');
   await switchSpace(page, 'personal', 'work');
   expect((await rejected).status()).toBe(409);
-  await expect(page.getByText(/El borrador se conserva en Personal/)).toBeVisible();
+  await page.getByRole('alertdialog', { name: 'Hay cambios sin guardar' }).getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByText('La nota cambió en otro dispositivo')).toBeVisible();
   await expect(selector(page, 'personal')).toBeVisible();
-  await expect(page).toHaveURL(origin + scoped('/notes/' + date, 'personal'));
+  await expect(page).toHaveURL(origin + scoped('/notes', 'personal'));
   await expect(editor(page)).toHaveText('Borrador Personal sin perder');
-  expect((await json(page, scoped(daily + '/' + date, 'personal'))).content).toEqual(noteContent('Edición simultánea de Personal'));
-  expect((await json(page, scoped(daily + '/' + date, 'work'))).content).toEqual(noteContent('Trabajo antes del ACK'));
+  expect((await json(page, personal)).document).toEqual(noteContent('Edición simultánea de Personal'));
+  expect((await json(page, work)).document).toEqual(noteContent('Trabajo antes del ACK'));
+  page.on('dialog', dialog => dialog.accept());
 });
 
 test('spaces: SP-05 cancel, discard and save voice drafts before switching', async ({ page, identity }) => {
@@ -365,7 +400,7 @@ test('spaces: SP-05 cancel, discard and save voice drafts before switching', asy
 test('spaces: SP-06/SP-07 responsive navigation, history, tabs and logout preference', async ({ page, context, identity, isMobile }, testInfo) => {
   const owner = await login(page, identity);
   const preference = 'devnotes:last-space:' + owner;
-  await openNote(page, 'work');
+  await openNotes(page, 'work');
   const nav = page.getByRole('navigation', { name: 'Navegación principal' });
   const banner = page.getByRole('banner');
   for (const width of [360, 375, 390, 767, 768, 1280, 640]) {
@@ -393,28 +428,28 @@ test('spaces: SP-06/SP-07 responsive navigation, history, tabs and logout prefer
   await page.keyboard.press('Space');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(origin + scoped('/notes/' + date, 'personal'));
+  await expect(page).toHaveURL(origin + scoped('/notes', 'personal'));
   await expect(selector(page, 'personal')).toHaveCSS('color', 'rgb(196, 181, 253)');
   await expect.poll(() => page.evaluate(key => localStorage.getItem(key), preference)).toBe('personal');
 
   // Known empty fixture screen. Mask the account label before authorizing the screenshot export.
-  await expect(editor(page)).toHaveText('');
+  await expect(page.getByText('Todavía no hay notas')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('safe-failure.png'), mask: [accountButton(page)] });
   await writeFile(testInfo.outputPath('safe-screenshot.json'), JSON.stringify({ safe: true }));
 
   const otherTab = await context.newPage();
   try {
-    await otherTab.goto('/notes/' + date);
-    await expect(otherTab).toHaveURL(origin + scoped('/notes/' + date, 'personal'));
-    await openNote(otherTab, 'work');
+    await otherTab.goto('/notes');
+    await expect(otherTab).toHaveURL(origin + scoped('/notes', 'personal'));
+    await openNotes(otherTab, 'work');
     await expect(selector(page, 'personal')).toBeVisible();
   } finally {
     await otherTab.close();
   }
   await page.goBack();
-  await expect(page).toHaveURL(origin + scoped('/notes/' + date, 'work'));
+  await expect(page).toHaveURL(origin + scoped('/notes', 'work'));
   await page.goForward();
-  await expect(page).toHaveURL(origin + scoped('/notes/' + date, 'personal'));
+  await expect(page).toHaveURL(origin + scoped('/notes', 'personal'));
   for (const invalid of ['space=unknown', 'space=work&space=personal']) {
     // Un refetch de la nota válida restaurada por el historial no pertenece a la URL inválida.
     const invalidPage = await context.newPage();
@@ -430,7 +465,7 @@ test('spaces: SP-06/SP-07 responsive navigation, history, tabs and logout prefer
       await invalidPage.close();
     }
   }
-  await openNote(page, 'personal');
+  await openNotes(page, 'personal');
   await logout(page);
   await expect(page).toHaveURL(origin + '/login');
   await expect.poll(() => page.evaluate(key => localStorage.getItem(key), preference)).toBeNull();
@@ -506,8 +541,10 @@ test('spaces: SP-08 XLSX round trip preserves both spaces and the import guard',
       expect((await page.request.get(scoped(refs + '/' + targetRef.id, space))).status()).toBe(404);
       expect(await counts(page, space)).toEqual(one);
     }
-    await openNote(target, 'personal');
-    await expect(editor(target).getByText('Referencia no disponible')).toBeVisible();
+    await openNotes(target, 'personal');
+    await expect(target.getByText('Todavía no hay notas')).toBeVisible();
+    await target.goto(scoped('/history?date=' + date, 'personal'));
+    await expect(target.getByRole('textbox', { name: 'Versión de solo lectura' }).getByText('Referencia no disponible')).toBeVisible();
     await openData(target);
     expect(await selectWorkbook(target, bytes)).toMatchObject({ accountEmpty: false });
     await expect(target.getByRole('button', { name: 'Importar', exact: true })).toHaveCount(0);

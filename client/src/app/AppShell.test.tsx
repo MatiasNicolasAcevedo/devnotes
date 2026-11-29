@@ -11,9 +11,9 @@ import { AppShell } from './AppShell'
 describe('AppShell', () => {
   it.each([
     { route: '/notes/2026-11-23?space=work', width: 640, touch: false, height: 32 },
-    { route: '/free-notes?space=work', width: 640, touch: false, height: 32 },
+    { route: '/notes?space=work', width: 640, touch: false, height: 32 },
     { route: '/notes/2026-11-23?space=work', width: 640, touch: true, height: 48 },
-    { route: '/free-notes?space=work', width: 768, touch: false, height: 56 },
+    { route: '/notes?space=work', width: 768, touch: false, height: 48 },
     { route: '/data', width: 640, touch: false, height: 56 },
   ])('usa una cabecera de $height px en $route a $width px (táctil: $touch)', async (scenario) => {
     const { route, width, touch, height } = scenario

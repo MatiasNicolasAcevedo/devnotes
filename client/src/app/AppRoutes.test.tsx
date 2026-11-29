@@ -2,8 +2,6 @@ import projectIdentity from '../project-identity.json'
 import { screen, within } from '@testing-library/react'
 import { http as mock, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { todayLocal } from '../features/daily/dateUtils'
-import { emptyDocument } from '../features/daily/editor/dailyDocument'
 import { buildAuthUser, problemResponse } from '../test/factories'
 import { installAuthBackend } from '../test/msw/authBackend'
 import { server } from '../test/msw/server'
@@ -27,24 +25,6 @@ function installVisitorApis() {
   )
 }
 
-function installTodayNote() {
-  const today = todayLocal()
-  server.use(
-    mock.get(`/api/v1/daily-notes/${today}`, () =>
-      HttpResponse.json({
-        id: '01900000-0000-7000-8000-000000000001',
-        date: today,
-        content: emptyDocument(),
-        revision: 0,
-        updatedAt: `${today}T10:00:00Z`,
-      }),
-    ),
-    mock.get('/api/v1/daily-notes', () =>
-      HttpResponse.json({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 1 }),
-    ),
-  )
-}
-
 describe('AppRoutes', () => {
   it('la ruta índice lleva a /notes: un visitante ve el aviso de Notas y «Ingresar», sin pantalla de inicio', async () => {
     installAuthBackend()
@@ -60,14 +40,19 @@ describe('AppRoutes', () => {
     expect(screen.queryByText(/versión/)).not.toBeInTheDocument()
   })
 
-  it('con sesión, la ruta índice abre la nota de hoy', async () => {
-    installAuthBackend({ user: buildAuthUser() })
-    installTodayNote()
-    renderWithProviders(<AppRoutes />)
-
-    expect(await screen.findByLabelText('Editor de nota diaria')).toBeVisible()
-    expect(screen.getByLabelText('Fecha')).toHaveValue(todayLocal())
-  })
+  it.each(['/notes/2026-11-20?space=work', '/free-notes?space=work'])(
+    'redirige %s al espacio de pestañas',
+    async (route) => {
+      installAuthBackend({ user: buildAuthUser() })
+      server.use(
+        mock.get('/api/spaces/work/free-notes', () => HttpResponse.json({ items: [], next: null })),
+      )
+      const { router } = renderWithProviders(<AppRoutes />, { route })
+      expect(await screen.findByRole('button', { name: 'Crear la primera nota' })).toBeVisible()
+      expect(router.state.location).toMatchObject({ pathname: '/notes', search: '?space=work' })
+      expect(router.state.historyAction).toBe('REPLACE')
+    },
+  )
 
   it('la barra de escritorio ordena Notas, Referencias, Voz, Imagen e Historial, sin «Inicio»', () => {
     installAuthBackend()
@@ -228,7 +213,9 @@ describe('Página /login', () => {
 
   it('con sesión iniciada no ofrece otro ingreso y lleva a Notas', async () => {
     installAuthBackend({ user: buildAuthUser() })
-    installTodayNote()
+    server.use(
+      mock.get('/api/spaces/work/free-notes', () => HttpResponse.json({ items: [], next: null })),
+    )
     const { user } = renderWithProviders(<AppRoutes />, { route: '/login' })
 
     expect(await screen.findByRole('heading', { name: 'Ya iniciaste sesión' })).toBeVisible()
@@ -238,6 +225,6 @@ describe('Página /login', () => {
     expect(screen.queryByRole('link', { name: 'Continuar con Google' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Ir al inicio' }))
 
-    expect(await screen.findByLabelText('Editor de nota diaria')).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Crear la primera nota' })).toBeVisible()
   })
 })

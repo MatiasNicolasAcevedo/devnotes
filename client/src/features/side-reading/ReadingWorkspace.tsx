@@ -122,7 +122,7 @@ export function ReadingWorkspace({
             wide || !selected
               ? undefined
               : selected.kind === 'daily'
-                ? href(`/history/${selected.date}`)
+                ? href(`/history?date=${selected.date}`)
                 : noteHref(`/free-notes/${selected.id}`),
           open: () => startChoosing('tools'),
           triggerRef: trigger,

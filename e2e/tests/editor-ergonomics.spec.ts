@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import type { Locator } from '@playwright/test';
-import { openDailyTools } from './daily-helpers';
+import { createTab } from './notes-tabs-helpers';
 import { control, interactiveLogin, test, expect, login, layout, readiness, savedIndicator } from './fixtures';
 
 test.describe.configure({ timeout: 90_000 });
@@ -12,7 +12,7 @@ async function caret(editor: Locator) {
   });
 }
 
-test('compact writing header: leaves more usable height in Diario and Libres', async ({ page, identity, isMobile }, testInfo) => {
+test('compact writing header: keeps the editor visible under the note tabs', async ({ page, identity, isMobile }, testInfo) => {
   test.skip(isMobile, 'Measures the narrow viewport with a fine pointer');
   await control('reference-login');
   await readiness(page);
@@ -22,71 +22,35 @@ test('compact writing header: leaves more usable height in Diario and Libres', a
   const nav = page.getByRole('navigation', { name: 'Navegación principal' });
   const ai = banner.getByRole('button', { name: 'Elegir proveedor y modelo' });
   await expect(ai).toBeVisible();
-  const daily = page.locator('.daily-editor-viewport');
-  const dailyEditor = daily.getByRole('textbox', { name: 'Editor de nota diaria' });
-  await expect(page.getByText('Todavía no hay una nota anterior en Trabajo')).toBeVisible();
-  await dailyEditor.focus();
-  await expect(daily).toHaveCSS('box-shadow', /rgb\(138, 180, 248\)/);
-  const dailyBox = (await daily.boundingBox())!;
-  const dailyNav = (await nav.boundingBox())!;
-  const dailyHeader = (await banner.boundingBox())!.height;
-  await page.screenshot({ path: testInfo.outputPath('t098-diario.png'), animations: 'disabled' });
-
-  const resizeWithCaret = async (editor: Locator, normalHeight: number, text: string) => {
-    await page.setViewportSize({ width: 767, height: 480 });
-    await editor.press('Control+Home');
-    await editor.press('ArrowRight');
-    const initialCaret = await caret(editor);
-    expect(initialCaret[1]).toBeGreaterThan(0);
-    for (const [width, expectedHeight] of [[768, normalHeight], [767, 32]]) {
-      await page.setViewportSize({ width, height: 480 });
-      await expect.poll(async () => (await banner.boundingBox())!.height).toBe(expectedHeight);
-      await expect(editor).toBeFocused();
-      await expect(editor).toContainText(text);
-      expect(await caret(editor)).toEqual(initialCaret);
-    }
-    await page.setViewportSize({ width: 640, height: 480 });
-  };
-  await dailyEditor.pressSequentially('Texto de prueba');
-  await resizeWithCaret(dailyEditor, 48, 'Texto de prueba');
-
-  await page.getByRole('link', { name: 'Libres', exact: true }).click();
-  await page.getByRole('link', { name: 'Nueva nota', exact: true }).click();
-  const free = page.getByRole('textbox', { name: 'Contenido' });
-  await expect(free).toHaveAttribute('contenteditable', 'true');
-  // A long draft makes the clipped area measurable without persisting fixture text.
-  await free.fill(Array.from({ length: 24 }, (_, index) => `Línea de prueba ${index + 1}`).join('\n'));
-  await free.press('Control+Home');
-  const form = free.locator('xpath=ancestor::form');
-  // Wait for the editor's caret scroll before measuring the initial form view.
-  await expect.poll(() => form.evaluate(async element => {
-    const main = element.closest('main')!;
-    element.scrollTop = 0;
-    main.scrollTop = 0;
-    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    return [element.scrollTop, main.scrollTop];
-  })).toEqual([0, 0]);
-  const freeBox = (await free.boundingBox())!;
-  const freeForm = (await form.boundingBox())!;
-  const freeNav = (await nav.boundingBox())!;
-  const freeHeader = (await banner.boundingBox())!.height;
-  const freeBottom = Math.min(freeBox.y + freeBox.height, freeForm.y + freeForm.height, freeNav.y);
-  expect(freeBox.y).toBeGreaterThan(freeForm.y);
-  const freeVisible = freeBottom - freeBox.y;
-  await page.screenshot({ path: testInfo.outputPath('t098-libres.png'), animations: 'disabled' });
-  await writeFile(testInfo.outputPath('t098-medidas.json'), JSON.stringify({
-    diario: { header: dailyHeader, editor: dailyBox.height, bottom: dailyBox.y + dailyBox.height, nav: dailyNav.y },
-    libres: { header: freeHeader, editor: freeVisible, bottom: freeBottom, formBottom: freeForm.y + freeForm.height, nav: freeNav.y },
+  const viewport = page.locator('.daily-editor-viewport');
+  const editor = await createTab(page, 'Nota de ergonomía');
+  await editor.focus();
+  await expect(viewport).toHaveCSS('box-shadow', /rgb\(138, 180, 248\)/);
+  const bounds = (await viewport.boundingBox())!;
+  const navBounds = (await nav.boundingBox())!;
+  const header = (await banner.boundingBox())!.height;
+  const strip = (await page.getByRole('tablist', { name: 'Notas abiertas' }).boundingBox())!.height;
+  await page.screenshot({ path: testInfo.outputPath('t104-notas-compacto.png'), animations: 'disabled' });
+  await writeFile(testInfo.outputPath('t104-medidas.json'), JSON.stringify({
+    header, strip, editor: bounds.height, bottom: bounds.y + bounds.height, nav: navBounds.y,
   }, null, 2));
-
-  expect(dailyHeader).toBe(32);
-  expect(freeHeader).toBe(32);
-  // Measured on the pre-change app at the same 640×480 viewport and editor state.
-  expect(dailyBox.height - 296.234375).toBeGreaterThanOrEqual(16);
-  expect(freeVisible - 183.078125).toBeGreaterThanOrEqual(16);
-  expect(dailyBox.y + dailyBox.height).toBeLessThanOrEqual(dailyNav.y);
-  expect(freeForm.y + freeForm.height).toBeLessThanOrEqual(freeNav.y);
-  await resizeWithCaret(free, 56, 'Línea de prueba 1');
+  expect(header).toBe(32);
+  expect(bounds.height).toBeGreaterThanOrEqual(296.234375 + 16 - strip);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(navBounds.y);
+  await editor.pressSequentially('Texto de prueba');
+  await page.setViewportSize({ width: 767, height: 480 });
+  await editor.press('Control+Home');
+  await editor.press('ArrowRight');
+  const initialCaret = await caret(editor);
+  expect(initialCaret[1]).toBeGreaterThan(0);
+  for (const [width, expectedHeight] of [[768, 48], [767, 32]]) {
+    await page.setViewportSize({ width, height: 480 });
+    await expect.poll(async () => (await banner.boundingBox())!.height).toBe(expectedHeight);
+    await expect(editor).toBeFocused();
+    await expect(editor).toContainText('Texto de prueba');
+    expect(await caret(editor)).toEqual(initialCaret);
+  }
+  await expect(savedIndicator(page)).toBeVisible();
 
   await page.goto('/notes?space=personal');
   const selector = banner.getByRole('button', { name: 'Espacio: Personal' });
@@ -137,8 +101,7 @@ test('compact writing header: leaves more usable height in Diario and Libres', a
 
 test('multiline clipboard, persistence, scroll focus and compact layout', async ({ page, context, identity, isMobile }) => {
   await login(page, identity);
-  await page.getByRole('link', { name: 'Notas', exact: true }).click();
-  const editor = page.getByRole('textbox', { name: 'Editor de nota diaria' });
+  const editor = await createTab(page, 'Nota de ergonomía');
   await expect(editor).toHaveAttribute('contenteditable', 'true');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const text = '  ñandú áé <> &\n\n  tareas: --- / #1\n';
@@ -159,14 +122,9 @@ test('multiline clipboard, persistence, scroll focus and compact layout', async 
   await expect(editor).toHaveAttribute('contenteditable', 'true');
   await expect(paragraphs).toHaveCount(4);
   expect(await paragraphs.allTextContents()).toEqual(['  ñandú áé <> &', '', '  tareas: --- / #1', '']);
-  await openDailyTools(page);
   await page.getByRole('button', { name: 'Copiar nota', exact: true }).click();
   await expect(page.getByText('Copiado', { exact: true })).toBeVisible();
   expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe(text);
-  if (isMobile) {
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'Herramientas', exact: true })).toBeFocused();
-  }
   await editor.click();
   await page.keyboard.press('Control+End');
   for (let i = 0; i < 35; i++) await page.keyboard.press('Enter');
@@ -175,37 +133,29 @@ test('multiline clipboard, persistence, scroll focus and compact layout', async 
   expect(await viewport.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   const nav = page.getByRole('navigation', { name: 'Navegación principal' });
   expect(await nav.evaluate(element => Boolean(element.closest('header')))).toBe(!isMobile);
-  await expect(page.getByRole('heading', { level: 1, name: 'Notas diarias' })).toHaveCount(1);
-  const toolbar = page.getByRole('group', { name: 'Herramientas del editor' });
+  await expect(page.getByRole('tab', { name: 'Nota de ergonomía' })).toHaveAttribute('aria-selected', 'true');
+  const toolbar = page.getByRole('toolbar', { name: 'Herramientas del editor' });
   const controls = [
-    toolbar.getByRole('button', { name: /^Cambiar fecha/ }),
-    toolbar.getByRole('link', { name: /^(Hoy|Ir a hoy)$/ }),
-    toolbar.getByRole('link', { name: 'Libres', exact: true }),
+    toolbar.getByRole('button', { name: /^(Enlace|Editar enlace)$/ }),
+    toolbar.getByRole('button', { name: 'Copiar nota', exact: true }),
     toolbar.getByRole('button', { name: 'Guardar versión', exact: true }),
-    ...(isMobile
-      ? [toolbar.getByRole('button', { name: 'Herramientas', exact: true })]
-      : [
-          toolbar.getByRole('button', { name: /^(Agregar|Editar) enlace$/ }),
-          toolbar.getByRole('button', { name: 'Copiar nota', exact: true }),
-        ]),
+    toolbar.getByRole('button', { name: 'Más herramientas', exact: true }),
   ];
-  const centers: number[] = [];
+  const toolbarBox = (await toolbar.boundingBox())!;
   for (const control of controls) {
     const box = (await control.boundingBox())!;
-    centers.push(box.y + box.height / 2);
+    expect(box.height).toBeGreaterThanOrEqual(isMobile ? 44 : 32);
+    expect(box.y).toBeGreaterThanOrEqual(toolbarBox.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(toolbarBox.y + toolbarBox.height);
   }
-  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(4);
   expect((await page.getByRole('banner').boundingBox())!.height).toBe(48);
   await layout(page);
 });
 
 test('multiline clipboard, persistence, scroll focus and compact layout: first line and reflow', async ({ page, identity, isMobile }) => {
   await login(page, identity);
-  await page.getByRole('link', { name: 'Notas', exact: true }).click();
-  const editor = page.getByRole('textbox', { name: 'Editor de nota diaria' });
+  const editor = await createTab(page, 'Nota de ergonomía');
   await expect(editor).toHaveAttribute('contenteditable', 'true');
-  // Medir el mismo estado estabilizado del diario vacío que se midió sobre main.
-  await expect(page.getByText('Todavía no hay una nota anterior en Trabajo')).toBeVisible();
   const sizes = isMobile
     ? [{ width: 320, height: 559 }, { width: 375, height: 559 }]
     : [{ width: 768, height: 559 }, { width: 1280, height: 800 }];
@@ -215,19 +165,22 @@ test('multiline clipboard, persistence, scroll focus and compact layout: first l
     const lineTop = (await editor.locator('p').first().boundingBox())!.y;
     console.log(`T081_LINE_TOP ${size.width}x${size.height}: ${lineTop}px`);
     if (size.width === 768) {
-      expect(lineTop).toBeLessThanOrEqual(110);
-      expect(159.765625 - lineTop).toBeGreaterThanOrEqual(12);
+      const tabsHeight = (await page.getByRole('tablist', { name: 'Notas abiertas' }).boundingBox())!.height;
+      expect(lineTop - tabsHeight).toBeLessThanOrEqual(110);
+      expect(159.765625 - (lineTop - tabsHeight)).toBeGreaterThanOrEqual(12);
     }
-    const toolbar = page.getByRole('group', { name: 'Herramientas del editor' });
+    const toolbar = page.getByRole('toolbar', { name: 'Herramientas del editor' });
     const controls = toolbar.getByRole('button').or(toolbar.getByRole('link'));
     let previousRight = 0;
+    let previousBottom = 0;
     for (const control of await controls.all()) {
       const box = (await control.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(size.width);
-      // El orden visual coincide con el teclado y todos están en una fila al zoom base.
-      expect(box.x).toBeGreaterThanOrEqual(previousRight);
+      // El orden de teclado coincide con el orden dentro de cada fila.
+      if (box.y < previousBottom) expect(box.x).toBeGreaterThanOrEqual(previousRight);
       previousRight = box.x + box.width;
+      previousBottom = box.y + box.height;
     }
     await layout(page);
   }
@@ -245,40 +198,36 @@ test('multiline clipboard, persistence, scroll focus and compact layout: first l
   }
 });
 
-test('compact daily notes: tools stay closed after crossing the breakpoint', async ({ page, identity, isMobile }) => {
-  test.skip(!isMobile, 'Exercises the mobile tools dialog');
+test('compact notes: tools restore focus after crossing the breakpoint', async ({ page, identity, isMobile }) => {
+  test.skip(!isMobile, 'Exercises touch targets and focus in the mobile project');
   await page.setViewportSize({ width: 375, height: 559 });
   await login(page, identity);
-  await page.getByRole('link', { name: 'Notas', exact: true }).click();
-  const editor = page.getByRole('textbox', { name: 'Editor de nota diaria' });
-  await expect(editor).toHaveAttribute('contenteditable', 'true');
-  const tools = page.getByRole('button', { name: 'Herramientas', exact: true });
-  const dialog = page.getByRole('dialog', { name: 'Herramientas' });
+  const editor = await createTab(page, 'Nota de ergonomía');
+  const tools = page.getByRole('button', { name: 'Más herramientas', exact: true });
+  const menu = page.getByRole('menu');
   await tools.click();
-  await expect(dialog).toBeVisible();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(tools).toBeFocused();
 
   await page.setViewportSize({ width: 1280, height: 559 });
-  await expect(tools).toHaveCount(0);
-  await expect(dialog).toHaveCount(0);
+  await expect(menu).toHaveCount(0);
   await editor.focus();
   await expect(editor).toBeFocused();
-
   await page.setViewportSize({ width: 320, height: 559 });
-  await expect(tools).toBeVisible();
-  await expect(dialog).toHaveCount(0);
+  await expect(menu).toHaveCount(0);
   await expect(editor).toBeFocused();
-
   await tools.click();
-  await expect(dialog).toBeVisible();
+  await expect(menu).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
+  await expect(menu).toHaveCount(0);
   await expect(tools).toBeFocused();
 });
 
 test('remove a link only from the selected fragment and type beyond its end', async ({ page, identity }) => {
   await login(page, identity);
-  await page.getByRole('link', { name: 'Notas', exact: true }).click();
-  const editor = page.getByRole('textbox', { name: 'Editor de nota diaria' });
+  const editor = await createTab(page, 'Nota de ergonomía');
   await expect(editor).toHaveAttribute('contenteditable', 'true');
   await editor.click();
   await page.keyboard.type('ABC / XYZ');
@@ -298,7 +247,6 @@ test('remove a link only from the selected fragment and type beyond its end', as
     selection.addRange(range);
     document.dispatchEvent(new Event('selectionchange'));
   });
-  await openDailyTools(page);
   await page.getByRole('button', { name: 'Editar enlace' }).click();
   await dialog.getByRole('button', { name: 'Quitar enlace' }).click();
   await expect(editor.locator('a')).toHaveCount(2);

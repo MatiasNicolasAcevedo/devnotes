@@ -27,11 +27,12 @@ export function SpaceSelector() {
   const open = anchor !== null
   const label = SPACE_LABELS[space]
   const { color, Icon } = APPEARANCE[space]
-  const destination = matchPath('/free-notes/:id', pathname)
-    ? '/free-notes'
-    : isSpaceRoute(pathname)
-      ? pathname
-      : '/notes'
+  const destination =
+    matchPath('/notes/:id', pathname) || matchPath('/free-notes/:id', pathname)
+      ? '/notes'
+      : isSpaceRoute(pathname)
+        ? pathname
+        : '/notes'
   const close = () => setMenu(null)
 
   return (

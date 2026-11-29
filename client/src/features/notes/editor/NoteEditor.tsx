@@ -132,6 +132,7 @@ export function NoteEditor({
           return true
         }
         if (event.key.toLowerCase() === 's' && saveVersion) {
+          event.preventDefault()
           saveVersion()
           return true
         }
@@ -204,7 +205,11 @@ export function NoteEditor({
         fillHeight ? 'daily-editor-wrapper daily-editor-wrapper--fill' : 'daily-editor-wrapper'
       }
       data-readonly={readOnly}
-      sx={freeNoteBlockStyles}
+      sx={
+        fillHeight
+          ? { ...freeNoteBlockStyles, '& p': { my: 0, minHeight: '1.45em' } }
+          : freeNoteBlockStyles
+      }
     >
       <NoteToolbar
         {...toolbar}

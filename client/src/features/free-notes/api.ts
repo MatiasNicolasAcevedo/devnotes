@@ -219,7 +219,11 @@ export function updateFreeNote(
   })
 }
 
-export function deleteFreeNote(space: Space, { id, revision }: FreeNoteItem, options: Options) {
+export function deleteFreeNote(
+  space: Space,
+  { id, revision }: Pick<FreeNoteItem, 'id' | 'revision'>,
+  options: Options,
+) {
   return http.requestVoid(`${path(space, id)}?expectedRevision=${revision}`, {
     ...options,
     method: 'DELETE',

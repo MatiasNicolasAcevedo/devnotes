@@ -1,0 +1,58 @@
+.note-tabs-bar {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  min-width: 0;
+  gap: 4px;
+  border-bottom: 1px solid #393d42;
+}
+.note-tabs-list {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.note-tab {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-height: 41px;
+  border-top: 2px solid transparent;
+  border-inline-end: 1px solid #393d42;
+  background: #212324;
+  border-radius: 6px 6px 0 0;
+}
+.note-tab[data-active='true'] {
+  border-top-color: #ffb74d;
+}
+.note-tab > button[role='tab'],
+.note-tab > input {
+  min-height: 36px;
+  max-width: 15rem;
+  padding-inline: 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.note-tab > input {
+  cursor: text;
+}
+.note-tab > button[role='tab']:focus-visible,
+.note-tab > input:focus-visible {
+  outline: 2px solid #8ab4f8;
+  outline-offset: -2px;
+}
+@media (max-width: 599px) {
+  .note-tab,
+  .note-tab > button[role='tab'],
+  .note-tabs-bar .MuiIconButton-root {
+    min-height: 44px;
+  }
+  .note-tabs-bar .MuiIconButton-root {
+    min-width: 44px;
+  }
+}

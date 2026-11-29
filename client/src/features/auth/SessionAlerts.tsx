@@ -3,10 +3,12 @@ import Button from '@mui/material/Button'
 import { Link as RouterLink, useLocation } from 'react-router'
 import { ErrorAlert } from '../../shared/ui/ErrorAlert'
 import { useSession } from './sessionContext'
+import { useGuardedLogout } from './useGuardedLogout'
 
 /** Avisos de sesión sobre el contenido. Ninguno redirige: cada uno ofrece la acción explícita que corresponde. */
 export function SessionAlerts() {
   const session = useSession()
+  const requestLogout = useGuardedLogout()
   const { pathname } = useLocation()
 
   return (
@@ -43,7 +45,7 @@ export function SessionAlerts() {
         <ErrorAlert
           error={session.logoutError}
           title="No se pudo confirmar el cierre de sesión"
-          onRetry={session.logoutPending ? undefined : session.logout}
+          onRetry={session.logoutPending ? undefined : requestLogout}
         />
       ) : null}
     </>

@@ -105,3 +105,76 @@
     width: 24px;
   }
 }
+
+.note-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--editor-bg);
+}
+
+.note-save-dot {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .note-toolbar {
+    gap: 0;
+    padding-inline: 2px;
+  }
+
+  .note-toolbar-blocks,
+  .note-toolbar-actions {
+    gap: 0;
+  }
+
+  .note-toolbar-blocks {
+    padding: 0;
+    border: 0;
+  }
+
+  .note-toolbar-divider {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .note-save-status-text {
+    display: none;
+  }
+
+  .note-save-status {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-height: 44px;
+  }
+
+  .note-save-dot {
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ffb74d;
+  }
+
+  .note-save-status[data-saved='true'] .note-save-dot {
+    background: #86efac;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 767px) {
+  .note-toolbar {
+    gap: 0;
+    padding-inline: 4px;
+  }
+
+  .note-toolbar-actions {
+    gap: 2px;
+  }
+
+  .note-save-status {
+    width: 32px;
+    min-height: 32px;
+  }
+}

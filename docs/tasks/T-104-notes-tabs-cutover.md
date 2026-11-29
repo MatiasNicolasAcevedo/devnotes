@@ -1,15 +1,15 @@
 ---
 id: T-104
-status: draft
+status: mergeable
 priority: P1
 size: L
 milestone: M10
 spec: S-118
 depends_on: [T-103]
 branch: codex/t-104-notes-tabs-cutover
-role: implementer
+role: reviewer
 executor: frontier
-pr: null
+pr: 107
 ---
 # T-104 · Corte: Notas en pestañas y Guardar versión
 
@@ -22,7 +22,7 @@ Cuarta tarea de [S-118](../specs/S-118-notes-tabs.md) y la única que cambia de 
 - se guardan solas;
 - guardan versiones con Ctrl+S o con el botón.
 
-Desaparecen el calendario, «Hoy» y «Copiar del día anterior». Las notas diarias actuales no se migran (F-02: la base no tiene datos productivos). Las notas libres que ya existan aparecen como notas. Es una tarea solo de cliente. `draft` solo porque espera el MERGED de [T-103](T-103-unified-note-editor.md). Siguiente: [T-105](T-105-general-history.md).
+Desaparecen el calendario, «Hoy» y «Copiar del día anterior». Las notas diarias actuales no se migran (F-02: la base no tiene datos productivos). Las notas libres que ya existan aparecen como notas. Es una tarea solo de cliente. La implementación arrancó con el MERGED confirmado de [T-103](T-103-unified-note-editor.md). Siguiente: [T-105](T-105-general-history.md).
 
 ## Alcance y decisiones resueltas
 
@@ -87,13 +87,31 @@ Si el E2E dirigido supera los 20 minutos, partirlo en dos corridas por patrón y
 
 ## Checkpoint vigente
 
-Sin iniciar. Espera el MERGED de T-103.
+Frontera reviewer independiente, ronda 2, Codex (GPT-6), 2026-11-29. [PR #107](https://github.com/MatiasNicolasAcevedo/devnotes/pull/107), HEAD técnico revisado `b9801a4de931d93e3dd149456fab3717fa0b493d`, base `64ceacf28139029db99387de04fd190b53080715`. La revisión anterior quedó en `626bcf2e6140b88a2e4f86055e2f84bc48335c60`.
+
+Los dos hallazgos quedan resueltos. El DELETE usa la revisión confirmada y admite el ACK del autosave del mismo editor. El servidor adquiere el bloqueo de la nota y devuelve 409 antes del borrado si la revisión cambió. Así conserva nota y versiones. El diálogo ofrece ver el contenido actualizado y exige una nueva confirmación. Reintentar después del POST 500 usa la misma guardia de Notas que Cuenta. Si el PUT devuelve 409, el borrador y la sesión siguen abiertos y un segundo POST espera a que se resuelva el borrador. El diff afecta comportamiento de cliente y UI. Usa el contrato existente de API, permisos y persistencia.
+
+| Comando / alcance | Resultado |
+|---|---|
+| `gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup` y `git fetch origin main codex/t-104-notes-tabs-cutover` | Exit 0. OPEN, listo, `verify-required` SUCCESS, HEAD y base iguales a las referencias remotas. El padre es `44376c2ad5249a0126f192dff80287cc746523b2`. Su diff con el HEAD contiene solo STATUS y esta tarea. |
+| `npx --no-install vitest run src/features/notes src/app/AppRoutes.test.tsx src/features/spaces src/features/auth --maxWorkers 2` en client/ | Exit 0. 125 pruebas en 10 archivos, incluidos los tres casos de regresión. |
+| `npx --no-install tsc -b` en client/ | Exit 0. |
+| `STARTER_E2E_PROJECT=starter-e2e-t104-review2-b9801a4 bash scripts/e2e.sh --grep "notes tabs:" --project desktop` | Exit 0. Un ciclo desktop pasó y el caso de teléfono se omitió por proyecto. Se limpiaron contenedores, red y volumen propios. |
+| `node scripts/docs-check.mjs` y `git diff --check origin/main...HEAD` | Exit 0 en el worktree aislado. |
+| `bash scripts/verify.sh --policy origin/main` | Exit 0, perfil APPLICATION. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
+
+Pendiente en este checkpoint: validar el HEAD de transición documental y su CI, publicar el veredicto y confirmar el squash mediante la consulta explícita del PR.
 
 ## Correcciones significativas
 
-| Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
+| Fecha / SHA | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-11-29 / `ac33e5b` | La ruta previa todavía mostraba Diario/Libres. Una pestaña cerrada se reabría al reconciliar el parámetro anterior. | Corte de rutas y reconciliación por la ubicación que cerró la pestaña. | Dos rojos de ruta antes del corte. Componentes y ciclo desktop verdes. |
+| 2026-11-29 / `b7e2296` | Geometría de párrafo de 21 px, tres filas móviles y recarga antes del PUT del título. | Altura de párrafo de 1,45 em, controles móviles en dos filas y espera del ACK en los fixtures. | CA-01/02/03, redirección de fecha legada y caso mobile verdes en sus corridas dirigidas. |
+| 2026-11-29 / `7075b35` | Una segunda navegación bloqueada invalidaba el callback anterior de React Router durante el mismo PUT. | Resolver la última intención tras un único guardado y esperar la versión en curso. | Rojo con `Invalid blocker state transition`; verde en el componente y en SP-05 contra la API. |
+| 2026-11-29 / `ed35908` | El grupo de guardado saltaba de fila a 640 px y dejaba 237 px de editor. | Reducir espacios y tamaño del indicador para el tramo de 600–767 px. | «compact writing header» desktop 1/1, exit 0. |
+| 2026-11-29 / `44376c2` | El GET posterior a confirmar podía autorizar otra revisión. | Usar la revisión confirmada o el ACK del mismo editor. Ante 409, abrir la nota actualizada y pedir otra confirmación. | Negativo rojo antes del arreglo. Nota y versión se conservan, el nuevo diálogo borra la revisión 2 y el autosave propio permite el borrado normal. |
+| 2026-11-29 / `44376c2` | El aviso de error llamaba al logout directamente. | Usar la misma guardia de Notas en el aviso y en Cuenta. | Negativo rojo antes del arreglo. Tras POST 500 y PUT 409, el editor conserva el borrador y la sesión. Descartar permite el segundo POST. |
 
 ## Prompts de salida
 

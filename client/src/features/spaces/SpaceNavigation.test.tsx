@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http as mock, HttpResponse } from 'msw'
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,10 +11,8 @@ import { renderWithProviders } from '../../test/render'
 import { clickLogout } from '../../test/session'
 import { AuthSessionProvider } from '../auth/AuthSessionProvider'
 import { LoginPage } from '../auth/LoginPage'
-import { useDailyDraftContext, useOptionalDailyDraftContext } from '../daily/DailyDraftProvider'
 import { documentToPlainText, type DailyContent } from '../daily/editor/dailyDocument'
-import { setTestDebounce } from '../daily/useDailyNote'
-import { useSaveDailyVersion } from '../daily/useSaveDailyVersion'
+import { NotesWorkspace } from '../notes/NotesWorkspace'
 import { ReferencePage } from '../reference/ReferencePage'
 import { VoicePage } from '../voice/VoicePage'
 import { readSpaceParam } from './space'
@@ -22,15 +20,21 @@ import { useSpaceTransitionLock } from './spaceContext'
 import { spacePreferenceKey } from './spacePreference'
 
 const DATE = '2026-11-13'
+const NOTE = '01900000-0000-7000-8000-000000000001'
 const USER = buildAuthUser()
 const OTHER_ACCOUNT = '01900000-0000-7000-8000-0000000000ff'
 
 function makeContent(text: string): DailyContent {
-  return { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }
+  return {
+    type: 'doc',
+    content: [{ type: 'paragraph', ...(text ? { content: [{ type: 'text', text }] } : {}) }],
+  }
 }
 
 function spaceOf(request: Request) {
-  const param = readSpaceParam(new URL(request.url).search)
+  const url = new URL(request.url)
+  if (url.pathname.startsWith('/api/spaces/')) return url.pathname.split('/')[3]
+  const param = readSpaceParam(url.search)
   return param.kind === 'valid' ? param.space : param.kind
 }
 
@@ -55,15 +59,17 @@ const requests: Logged[] = []
 const CONTENT = /^\/api\/v1\/(daily-notes|daily-versions|reference-items|voice-notes)(\/|$)/
 const logRequest = ({ request }: { request: Request }) => {
   const url = new URL(request.url)
-  if (!CONTENT.test(url.pathname)) return
+  if (!CONTENT.test(url.pathname) && !url.pathname.startsWith('/api/spaces/')) return
   requests.push({
     method: request.method,
     path: url.pathname,
-    spaces: url.searchParams.getAll('space'),
+    spaces: url.pathname.startsWith('/api/spaces/')
+      ? [spaceOf(request)]
+      : url.searchParams.getAll('space'),
   })
 }
 
-function installDailyBackend(initial: Record<string, string> = {}) {
+function installNotesBackend(initial: Record<string, string> = {}) {
   const notes = new Map(
     Object.entries(initial).map(([key, text]) => [
       key,
@@ -77,43 +83,40 @@ function installDailyBackend(initial: Record<string, string> = {}) {
     puts: [] as string[],
     versions: [] as string[],
   }
-  const detail = (date: string, note: { content: DailyContent; revision: number }) => ({
-    id: '01900000-0000-7000-8000-000000000001',
-    date,
-    content: note.content,
-    revision: note.revision,
-    updatedAt: `${date}T10:00:00Z`,
-  })
+  const detail = (space: string) => {
+    const entry = notes.get(`${space}:${DATE}`)
+    return {
+      id: NOTE,
+      title: space === 'work' ? 'Nota Trabajo' : 'Nota Personal',
+      document: entry?.content ?? makeContent(''),
+      revision: entry?.revision ?? 1,
+      createdAt: `${DATE}T10:00:00Z`,
+      updatedAt: `${DATE}T10:00:00Z`,
+    }
+  }
   server.use(
-    mock.get('/api/v1/daily-notes', () =>
-      HttpResponse.json({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),
+    mock.get('/api/spaces/:space/free-notes', ({ request }) =>
+      HttpResponse.json({ items: [detail(spaceOf(request))], next: null }),
     ),
-    mock.get('/api/v1/daily-notes/:date', ({ params, request }) => {
-      const note = notes.get(`${spaceOf(request)}:${String(params.date)}`)
-      return note ? HttpResponse.json(detail(String(params.date), note)) : problemResponse(404)
-    }),
-    mock.put('/api/v1/daily-notes/:date', async ({ params, request }) => {
+    mock.get('/api/spaces/:space/free-notes/:id', ({ request }) =>
+      HttpResponse.json(detail(spaceOf(request))),
+    ),
+    mock.put('/api/spaces/:space/free-notes/:id', async ({ request }) => {
       const space = spaceOf(request)
       control.puts.push(space)
-      const body = (await request.json()) as { content: DailyContent; expectedRevision: number }
+      const body = (await request.json()) as { document: DailyContent; expectedRevision: number }
       if (control.putGate) await control.putGate
       if (control.putStatus) return problemResponse(control.putStatus)
-      const key = `${space}:${String(params.date)}`
-      const note = { content: body.content, revision: body.expectedRevision + 1 }
-      notes.set(key, note)
-      return HttpResponse.json(detail(String(params.date), note))
+      notes.set(`${space}:${DATE}`, { content: body.document, revision: body.expectedRevision + 1 })
+      return HttpResponse.json(detail(space))
     }),
-    mock.get('/api/v1/daily-versions/:date', () => problemResponse(404)),
-    mock.post('/api/v1/daily-notes/:date/version', async ({ params, request }) => {
+    mock.get('/api/spaces/:space/note-versions', () =>
+      HttpResponse.json({ items: [], nextCursor: null }),
+    ),
+    mock.post('/api/spaces/:space/free-notes/:id/versions', async ({ request }) => {
       control.versions.push(spaceOf(request))
       if (control.versionGate) await control.versionGate
-      return HttpResponse.json({
-        id: '01900000-0000-7000-8000-000000000009',
-        date: String(params.date),
-        content: makeContent(''),
-        sourceRevision: 1,
-        savedAt: `${DATE}T11:00:00Z`,
-      })
+      return HttpResponse.json({ created: true, savedAt: `${DATE}T11:00:00Z` })
     }),
   )
   return { notes, control }
@@ -176,34 +179,6 @@ function installVoiceBackend() {
 
 // ——— Aplicación con el shell real y pantallas mínimas ———
 
-function NoteProbe() {
-  const ctx = useOptionalDailyDraftContext()
-  return ctx ? <NoteEditor /> : <p>Sin borrador</p>
-}
-
-function NoteEditor() {
-  const ctx = useDailyDraftContext()
-  const version = useSaveDailyVersion({
-    owner: ctx.owner,
-    space: ctx.space,
-    date: ctx.activeDate,
-    note: ctx,
-    onLockChange: ctx.setNavigationLocked,
-  })
-  const text = documentToPlainText(ctx.content)
-  return (
-    <>
-      <p data-testid="nota">{`${ctx.space}:${ctx.isLoading ? '…' : text}`}</p>
-      <textarea
-        aria-label="Borrador"
-        value={text}
-        onChange={(event) => ctx.edit(makeContent(event.target.value))}
-      />
-      <button onClick={version.handleClick}>Guardar versión</button>
-    </>
-  )
-}
-
 function LockProbe() {
   useSpaceTransitionLock('Hay una importación en curso.')
   return (
@@ -220,8 +195,8 @@ function Navigation() {
   return (
     <>
       <output data-testid="ubicacion">{location.pathname + location.search}</output>
-      <button onClick={() => void navigate(`/notes/${DATE}?space=work`)}>Notas de Trabajo</button>
-      <button onClick={() => void navigate(`/notes/${DATE}?space=personal`)}>
+      <button onClick={() => void navigate(`/notes/${NOTE}?space=work`)}>Notas de Trabajo</button>
+      <button onClick={() => void navigate(`/notes/${NOTE}?space=personal`)}>
         Notas de Personal
       </button>
       <button onClick={() => void navigate('/voice?space=personal')}>Voz de Personal</button>
@@ -244,7 +219,7 @@ function renderApp(route: string, user: ReturnType<typeof buildAuthUser> | null 
       <Routes>
         <Route element={<AppShell />}>
           <Route path="login" element={<LoginPage />} />
-          <Route path="notes/:date" element={<NoteProbe />} />
+          <Route path="notes/:id?" element={<NotesWorkspace />} />
           <Route path="voice" element={<VoicePage />} />
           <Route path="reference" element={<ReferencePage />} />
           <Route path="lock" element={<LockProbe />} />
@@ -257,17 +232,21 @@ function renderApp(route: string, user: ReturnType<typeof buildAuthUser> | null 
 }
 
 const location = () => screen.getByTestId('ubicacion')
-const note = () => screen.findByTestId('nota')
+const note = () => screen.findByRole('textbox', { name: 'Contenido' })
 
 beforeEach(() => {
+  Object.defineProperties(Range.prototype, {
+    getClientRects: { configurable: true, value: () => [] },
+    getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
+  })
   requests.length = 0
   server.events.on('request:start', logRequest)
-  setTestDebounce(10_000)
 })
 
 afterEach(() => {
+  Reflect.deleteProperty(Range.prototype, 'getClientRects')
+  Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
   server.events.removeListener('request:start', logRequest)
-  setTestDebounce(undefined)
   window.localStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -283,36 +262,38 @@ function expectEveryRequestScoped() {
 
 describe('URL, preferencia y sesión', () => {
   it('sin space canonicaliza con la preferencia del dispositivo y, sin ella, con Trabajo', async () => {
-    installDailyBackend()
+    installNotesBackend()
     window.localStorage.setItem(spacePreferenceKey(USER.id), 'personal')
-    const first = renderApp(`/notes/${DATE}`)
-    expect(await note()).toHaveTextContent('personal:')
-    expect(location()).toHaveTextContent(`/notes/${DATE}?space=personal`)
+    const first = renderApp(`/notes/${NOTE}`)
+    expect(await screen.findByRole('tab', { name: 'Nota Personal' })).toBeVisible()
+    expect(location()).toHaveTextContent(`/notes/${NOTE}?space=personal`)
     first.unmount()
 
     window.localStorage.clear()
-    renderApp(`/notes/${DATE}`)
-    expect(await note()).toHaveTextContent('work:')
-    expect(location()).toHaveTextContent(`/notes/${DATE}?space=work`)
+    renderApp(`/notes/${NOTE}`)
+    expect(await screen.findByRole('tab', { name: 'Nota Trabajo' })).toBeVisible()
+    expect(location()).toHaveTextContent(`/notes/${NOTE}?space=work`)
     expectEveryRequestScoped()
     // La preferencia se guarda recién con el cambio completo y solo como enum.
     expect(window.localStorage.getItem(spacePreferenceKey(USER.id))).toBe('work')
-    expect(Object.keys(window.localStorage)).toEqual([spacePreferenceKey(USER.id)])
+    expect(
+      Object.keys(window.localStorage).filter((key) => key.startsWith('devnotes:last-space:')),
+    ).toEqual([spacePreferenceKey(USER.id)])
   })
 
   it.each(['?space=all', '?space=', '?space=Work', '?space=work&space=personal'])(
     'una URL con %s muestra «Espacio no válido» y nunca lee ni escribe',
     async (search) => {
-      const { control } = installDailyBackend({ [`work:${DATE}`]: 'Trabajo del día' })
-      const { user } = renderApp(`/notes/${DATE}${search}`)
+      const { control } = installNotesBackend({ [`work:${DATE}`]: 'Trabajo del día' })
+      const { user } = renderApp(`/notes/${NOTE}${search}`)
       expect(await screen.findByRole('heading', { name: 'Espacio no válido' })).toBeVisible()
       await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
       expect(requests).toEqual([])
       expect(control.puts).toEqual([])
       expect(window.localStorage.length).toBe(0)
       await user.click(screen.getByRole('button', { name: 'Abrir Personal' }))
-      expect(await note()).toHaveTextContent('personal:')
-      expect(location()).toHaveTextContent(`/notes/${DATE}?space=personal`)
+      expect(await screen.findByRole('tab', { name: 'Nota Personal' })).toBeVisible()
+      expect(location()).toHaveTextContent(`/notes/${NOTE}?space=personal`)
       expectEveryRequestScoped()
     },
   )
@@ -320,6 +301,7 @@ describe('URL, preferencia y sesión', () => {
   it('un visitante ve el ingreso sin leer preferencias ni canonicalizar la URL', async () => {
     window.localStorage.setItem(spacePreferenceKey(OTHER_ACCOUNT), 'personal')
     const getItem = vi.spyOn(Storage.prototype, 'getItem')
+    installVoiceBackend()
     renderApp('/voice', null)
     expect(await screen.findByText('Ingresá para usar tus notas de voz.')).toBeVisible()
     expect(location()).toHaveTextContent(/^\/voice$/)
@@ -327,19 +309,19 @@ describe('URL, preferencia y sesión', () => {
   })
 
   it('una preferencia inválida abre Trabajo y el almacenamiento denegado sigue en memoria', async () => {
-    installDailyBackend()
+    installNotesBackend()
     installReferenceBackend(installAuthBackend({ user: USER }))
     window.localStorage.setItem(spacePreferenceKey(USER.id), 'admin')
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('denegado', 'SecurityError')
     })
-    const { user } = renderApp(`/notes/${DATE}`)
-    expect(await note()).toHaveTextContent('work:')
+    const { user } = renderApp(`/notes/${NOTE}`)
+    expect(await screen.findByRole('tab', { name: 'Nota Trabajo' })).toBeVisible()
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new DOMException('denegado', 'SecurityError')
     })
     await user.click(screen.getByRole('button', { name: 'Notas de Personal' }))
-    expect(await note()).toHaveTextContent('personal:')
+    expect(await screen.findByRole('tab', { name: 'Nota Personal' })).toBeVisible()
     // Sin almacenamiento, el espacio confirmado de la pestaña resuelve la URL sin espacio.
     await user.click(screen.getByRole('button', { name: 'Referencias sin espacio' }))
     await waitFor(() => expect(location()).toHaveTextContent('/reference?space=personal'))
@@ -347,9 +329,9 @@ describe('URL, preferencia y sesión', () => {
   })
 
   it('el evento storage de otra pestaña no cambia el espacio de esta', async () => {
-    installDailyBackend()
-    renderApp(`/notes/${DATE}?space=work`)
-    expect(await note()).toHaveTextContent('work:')
+    installNotesBackend()
+    renderApp(`/notes/${NOTE}?space=work`)
+    expect(await screen.findByRole('tab', { name: 'Nota Trabajo' })).toBeVisible()
     window.localStorage.setItem(spacePreferenceKey(USER.id), 'personal')
     act(() => {
       window.dispatchEvent(
@@ -361,16 +343,16 @@ describe('URL, preferencia y sesión', () => {
       )
     })
     await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
-    expect(await note()).toHaveTextContent('work:')
+    expect(await screen.findByRole('tab', { name: 'Nota Trabajo' })).toBeVisible()
     expect(location()).toHaveTextContent(`?space=work`)
     expect(requests.every((request) => request.spaces[0] === 'work')).toBe(true)
   })
 
   it('cerrar sesión borra solo la preferencia de esa identidad', async () => {
-    installDailyBackend()
+    installNotesBackend()
     window.localStorage.setItem(spacePreferenceKey(OTHER_ACCOUNT), 'work')
-    const { user } = renderApp(`/notes/${DATE}?space=personal`)
-    expect(await note()).toHaveTextContent('personal:')
+    const { user } = renderApp(`/notes/${NOTE}?space=personal`)
+    expect(await screen.findByRole('tab', { name: 'Nota Personal' })).toBeVisible()
     await waitFor(() =>
       expect(window.localStorage.getItem(spacePreferenceKey(USER.id))).toBe('personal'),
     )
@@ -381,36 +363,34 @@ describe('URL, preferencia y sesión', () => {
   })
 })
 
-describe('transición del diario', () => {
-  it('misma fecha en Trabajo y Personal son documentos independientes; abrir vacío no escribe', async () => {
-    const { control } = installDailyBackend({ [`work:${DATE}`]: 'Trabajo del día' })
-    const { user } = renderApp(`/notes/${DATE}?space=work`)
-    expect(await screen.findByText('work:Trabajo del día')).toBeVisible()
+describe('transición entre espacios de Notas', () => {
+  it('Trabajo y Personal muestran documentos independientes; abrir vacío no escribe', async () => {
+    const { control } = installNotesBackend({ [`work:${DATE}`]: 'Trabajo del día' })
+    const { user } = renderApp(`/notes/${NOTE}?space=work`)
+    expect(await note()).toHaveTextContent('Trabajo del día')
     await user.click(screen.getByRole('button', { name: 'Notas de Personal' }))
-    expect(await screen.findByText('personal:')).toBeVisible()
+    expect(await screen.findByRole('tab', { name: 'Nota Personal' })).toBeVisible()
     expect(screen.queryByText(/Trabajo del día/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Atrás' }))
-    expect(await screen.findByText('work:Trabajo del día')).toBeVisible()
+    expect(await note()).toHaveTextContent('Trabajo del día')
     expect(control.puts).toEqual([])
     expectEveryRequestScoped()
   })
 
   it('un borrador pendiente se guarda en el origen hasta el ACK antes de abrir el destino', async () => {
-    const { control, notes } = installDailyBackend()
+    const { control, notes } = installNotesBackend()
     const gate = held()
     control.putGate = gate.promise
-    const { user } = renderApp(`/notes/${DATE}?space=work`)
+    const { user } = renderApp(`/notes/${NOTE}?space=work`)
     await note()
-    await user.type(screen.getByLabelText('Borrador'), 'Solo trabajo')
+    fireEvent.paste(await note(), { clipboardData: { getData: () => 'Solo trabajo' } })
     await user.click(screen.getByRole('button', { name: 'Atrás' }))
     await user.click(screen.getByRole('button', { name: 'Notas de Personal' }))
-    expect(
-      await screen.findByText(/Guardando la nota del .* en Trabajo antes de cambiar a Personal/),
-    ).toBeVisible()
-    expect(screen.queryByTestId('nota')).not.toBeInTheDocument()
+    expect(await screen.findByText('Guardando la nota antes de continuar…')).toBeVisible()
+    expect(await note()).toHaveTextContent('Solo trabajo')
     expect(control.puts).toEqual(['work'])
     gate.release()
-    expect(await screen.findByText('personal:')).toBeVisible()
+    expect(await screen.findByRole('tab', { name: 'Nota Personal' })).toBeVisible()
     expect(control.puts).toEqual(['work'])
     expect(documentToPlainText(notes.get(`work:${DATE}`)!.content)).toBe('Solo trabajo')
     expect(notes.has(`personal:${DATE}`)).toBe(false)
@@ -420,18 +400,18 @@ describe('transición del diario', () => {
   it.each([409, 503])(
     'un %s al guardar conserva el borrador y el espacio de origen, sin escribir en el destino',
     async (status) => {
-      const { control } = installDailyBackend()
+      const { control } = installNotesBackend()
       control.putStatus = status
-      const { user } = renderApp(`/notes/${DATE}?space=work`)
+      const { user } = renderApp(`/notes/${NOTE}?space=work`)
       await note()
-      await user.type(screen.getByLabelText('Borrador'), 'Pendiente')
+      fireEvent.paste(await note(), { clipboardData: { getData: () => 'Pendiente' } })
       await user.click(screen.getByRole('button', { name: 'Notas de Personal' }))
-      expect(await screen.findByText(/No se pudo guardar la nota del .* en Trabajo/)).toBeVisible()
-      await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+      const warning = await screen.findByRole('alertdialog', { name: 'Hay cambios sin guardar' })
+      await user.click(within(warning).getByRole('button', { name: 'Reintentar' }))
       await waitFor(() => expect(control.puts).toEqual(['work', 'work']))
-      expect(await screen.findByText(/No se pudo guardar la nota/)).toBeVisible()
-      await user.click(screen.getByRole('button', { name: 'Volver a Trabajo' }))
-      expect(await note()).toHaveTextContent('work:Pendiente')
+      await screen.findByRole('alertdialog', { name: 'Hay cambios sin guardar' })
+      await user.click(within(warning).getByRole('button', { name: 'Cancelar' }))
+      expect(await note()).toHaveTextContent('Pendiente')
       expect(location()).toHaveTextContent('?space=work')
       expect(control.puts.every((space) => space === 'work')).toBe(true)
       expect(requests.some((request) => request.spaces[0] === 'personal')).toBe(false)
@@ -439,19 +419,17 @@ describe('transición del diario', () => {
   )
 
   it('una versión guardándose bloquea el cambio con explicación hasta su resultado, sin otro POST', async () => {
-    const { control } = installDailyBackend({ [`work:${DATE}`]: 'Con versión' })
+    const { control } = installNotesBackend({ [`work:${DATE}`]: 'Con versión' })
     const gate = held()
     control.versionGate = gate.promise
-    const { user } = renderApp(`/notes/${DATE}?space=work`)
-    expect(await screen.findByText('work:Con versión')).toBeVisible()
+    const { user } = renderApp(`/notes/${NOTE}?space=work`)
+    expect(await note()).toHaveTextContent('Con versión')
     await user.click(screen.getByRole('button', { name: 'Guardar versión' }))
     await waitFor(() => expect(control.versions).toEqual(['work']))
     await user.click(screen.getByRole('button', { name: 'Notas de Personal' }))
-    expect(
-      await screen.findByText(/Se está guardando una versión .* El cambio a Personal espera/),
-    ).toBeVisible()
+    expect(await screen.findByText('Guardando la nota antes de continuar…')).toBeVisible()
     gate.release()
-    expect(await screen.findByText('personal:')).toBeVisible()
+    expect(await screen.findByRole('tab', { name: 'Nota Personal' })).toBeVisible()
     expect(control.versions).toEqual(['work'])
     expectEveryRequestScoped()
   })
@@ -459,7 +437,7 @@ describe('transición del diario', () => {
 
 describe('transición de voz, referencias y bloqueos', () => {
   it('voz con texto sin guardar: seguir aquí, 409 y descartar mantienen o cambian según la elección', async () => {
-    installDailyBackend()
+    installNotesBackend()
     const voice = installVoiceBackend()
     const { user } = renderApp('/voice?space=work')
     const text = await screen.findByRole('textbox', { name: 'Texto de la nota' })
@@ -491,7 +469,7 @@ describe('transición de voz, referencias y bloqueos', () => {
   })
 
   it('guardar y cambiar crea la nota en el origen y abre el destino solo con el ACK', async () => {
-    installDailyBackend()
+    installNotesBackend()
     const voice = installVoiceBackend()
     const { user } = renderApp('/voice?space=work')
     await user.type(await screen.findByRole('textbox', { name: 'Texto de la nota' }), 'Guardar')
@@ -503,7 +481,7 @@ describe('transición de voz, referencias y bloqueos', () => {
   })
 
   it('una transcripción en vuelo se cancela al cambiar y su respuesta tardía no llega al destino', async () => {
-    installDailyBackend()
+    installNotesBackend()
     installVoiceBackend()
     const track = Object.assign(new EventTarget(), { stop: vi.fn() })
     vi.stubGlobal(
@@ -591,9 +569,9 @@ describe('transición de voz, referencias y bloqueos', () => {
   })
 
   it('una importación en vuelo impide enlaces a otro espacio y lo explica', async () => {
-    installDailyBackend()
-    const { user } = renderApp(`/notes/${DATE}?space=work`)
-    expect(await note()).toHaveTextContent('work:')
+    installNotesBackend()
+    const { user } = renderApp(`/notes/${NOTE}?space=work`)
+    expect(await screen.findByRole('tab', { name: 'Nota Trabajo' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Importación' }))
     expect(await screen.findByRole('heading', { name: 'Importando' })).toBeVisible()
     await user.click(screen.getByRole('link', { name: 'Enlace a Personal' }))

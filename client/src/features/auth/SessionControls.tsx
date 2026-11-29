@@ -11,11 +11,10 @@ import {
   useServiceActivityCapabilities,
 } from '../serviceActivity/useServiceActivity'
 import { texts as dataTexts } from '../portability/messages'
-import { FreeNoteExitDialog } from '../free-notes/FreeNoteExitDialog'
-import { useFreeNotesContext } from '../free-notes/freeNotesContext'
 import { DiscardImageChanges } from '../ocr/DiscardImageChanges'
 import { ImageDraftContext } from '../ocr/imageDraftContext'
 import { sessionLabel, useSession } from './sessionContext'
+import { useGuardedLogout } from './useGuardedLogout'
 
 /** Estado de sesión en la barra superior: menú de usuario con «Cerrar sesión» o acceso al ingreso. */
 export function SessionControls({ menuContainer }: { menuContainer?: () => HTMLElement | null }) {
@@ -57,8 +56,8 @@ function AccountMenu({
 }) {
   const { logout, logoutPending, csrfReady } = useSession()
   const { imageEdited } = useContext(ImageDraftContext)
-  const freeDraft = useFreeNotesContext()?.draft
   const [confirmLogout, setConfirmLogout] = useState(false)
+  const requestLogout = useGuardedLogout(imageEdited ? () => setConfirmLogout(true) : undefined)
   const location = useLocation()
   const [menu, setMenu] = useState<{ anchor: HTMLElement; location: string } | null>(null)
   if (menu && menu.location !== location.key) setMenu(null)
@@ -132,27 +131,16 @@ function AccountMenu({
           </MenuItem>
         ) : null}
         <MenuItem
-          disabled={logoutPending || !csrfReady || freeDraft?.busy}
+          disabled={logoutPending || !csrfReady}
           onClick={() => {
             closeMenu()
-            if (imageEdited || freeDraft) setConfirmLogout(true)
-            else logout()
+            requestLogout()
           }}
         >
           {logoutPending ? 'Cerrando sesión…' : 'Cerrar sesión'}
         </MenuItem>
       </Menu>
-      {confirmLogout && freeDraft && (
-        <FreeNoteExitDialog
-          draft={freeDraft}
-          cancel={() => setConfirmLogout(false)}
-          proceed={() => {
-            setConfirmLogout(false)
-            logout()
-          }}
-        />
-      )}
-      {confirmLogout && !freeDraft && imageEdited && (
+      {confirmLogout && imageEdited && (
         <DiscardImageChanges
           cancel={() => setConfirmLogout(false)}
           discard={() => {

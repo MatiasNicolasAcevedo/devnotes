@@ -23,12 +23,9 @@ import {
   type BlockerFunction,
 } from 'react-router'
 import { useSession } from '../auth/sessionContext'
-import { useOptionalDailyDraftContext } from '../daily/DailyDraftProvider'
-import { FreeNoteExitDialog } from '../free-notes/FreeNoteExitDialog'
-import { FREE_NOTE_CREATED_INTENT, useFreeNotesContext } from '../free-notes/freeNotesContext'
+import { useNotesContext } from '../notes/notesContext'
 import { DiscardImageChanges } from '../ocr/DiscardImageChanges'
 import { ImageDraftContext } from '../ocr/imageDraftContext'
-import { formatDateLocal } from '../daily/dateUtils'
 import { voiceNoteTextSchema, type SaveOutcome } from '../voice/useVoiceDraft'
 import { useVoiceDraftContext } from '../voice/voiceDraftContext'
 import {
@@ -41,13 +38,7 @@ import {
 } from './space'
 import { useSpaceContext } from './spaceContext'
 
-/**
- * Qué impide hoy completar el cambio de espacio. El orden es la tabla de S-109 «Cambio seguro de espacio»: primero lo
- * que no se puede interrumpir (importación, versión), después el diario (flush hasta ACK) y por último la voz
- * (captura detenida sin transcribir y diálogo de cambios).
- */
-export type SpaceTransitionStep =
-  'locked' | 'version' | 'daily-flush' | 'daily-failed' | 'voice-stop' | 'voice-confirm' | 'commit'
+type SpaceTransitionStep = 'locked' | 'voice-stop' | 'voice-confirm' | 'commit'
 
 /**
  * Coordinador único de transición entre espacios (S-109). Retiene la navegación del selector antes de publicar
@@ -56,16 +47,15 @@ export type SpaceTransitionStep =
  */
 export function SpaceNavigation({ children }: { children: ReactNode }) {
   const ctx = useSpaceContext()
-  const daily = useOptionalDailyDraftContext()
+  const notes = useNotesContext()
   const voice = useVoiceDraftContext()
   const { csrfReady, logoutPending } = useSession()
   const navigate = useNavigate()
   const location = useLocation()
   const { requested, space: origin, commit, lockReason } = ctx
 
-  const freeDraft = useFreeNotesContext()?.draft
   const [blockedNotice, setBlockedNotice] = useState<string | null>(null)
-  if (blockedNotice && !lockReason && !freeDraft?.busy) setBlockedNotice(null)
+  if (blockedNotice && !lockReason) setBlockedNotice(null)
   const { imageEdited } = useContext(ImageDraftContext)
   const leavesImageDraft = useCallback(
     (next: Location) => {
@@ -79,9 +69,9 @@ export function SpaceNavigation({ children }: { children: ReactNode }) {
     },
     [ctx.owner, imageEdited, origin],
   )
-  const leavesFreeDraft = useCallback(
+  const leavesNote = useCallback(
     (current: Location, next: Location) => {
-      if (!freeDraft || !ctx.owner) return false
+      if (!ctx.owner || !notes?.pending()) return false
       const destination = readSpaceParam(next.search)
       return (
         next.pathname !== current.pathname ||
@@ -89,27 +79,20 @@ export function SpaceNavigation({ children }: { children: ReactNode }) {
           (destination.kind !== 'valid' || destination.space !== origin))
       )
     },
-    [ctx.owner, freeDraft, origin],
+    [ctx.owner, notes, origin],
   )
+  const [noteDestination, setNoteDestination] = useState<string | null>(null)
+  const [savedForSelector, setSavedForSelector] = useState<string | null>(null)
   const shouldBlock = useCallback<BlockerFunction>(
     ({ currentLocation, nextLocation, historyAction }) => {
       if (ctx.owner && lockReason && currentLocation.pathname !== nextLocation.pathname) {
         setBlockedNotice(lockReason)
         return true
       }
-      // El editor sustituye la URL del borrador después del ACK de creación.
-      const nextSpace = readSpaceParam(nextLocation.search)
-      if (
-        historyAction === NavigationType.Replace &&
-        nextLocation.state === FREE_NOTE_CREATED_INTENT &&
-        matchPath('/free-notes/new', currentLocation.pathname) &&
-        matchPath('/free-notes/:id', nextLocation.pathname) &&
-        nextSpace.kind === 'valid' &&
-        nextSpace.space === origin
-      )
-        return false
-      if (leavesFreeDraft(currentLocation, nextLocation)) {
-        if (freeDraft?.busy) setBlockedNotice('Se está guardando la nota libre.')
+      setNoteDestination(null)
+      if (leavesNote(currentLocation, nextLocation)) {
+        setNoteDestination(nextLocation.key)
+        setSavedForSelector(null)
         return true
       }
       if (leavesImageDraft(nextLocation)) return true
@@ -120,17 +103,36 @@ export function SpaceNavigation({ children }: { children: ReactNode }) {
         nextLocation.state === SPACE_SELECTOR_INTENT
       )
     },
-    [ctx.owner, freeDraft?.busy, leavesFreeDraft, leavesImageDraft, lockReason, origin],
+    [ctx.owner, leavesNote, leavesImageDraft, lockReason, origin],
   )
   const blocker = useBlocker(shouldBlock)
   const confirmImageExit =
     blocker.state === 'blocked' && !blockedNotice && leavesImageDraft(blocker.location)
-  const confirmFreeExit =
-    blocker.state === 'blocked' && !blockedNotice && leavesFreeDraft(location, blocker.location)
+  const confirmNoteExit =
+    blocker.state === 'blocked' &&
+    !blockedNotice &&
+    noteDestination === blocker.location.key &&
+    savedForSelector !== blocker.location.key
+  const resolvingNote = useRef<string | null>(null)
+  const blockedKey = blocker.state === 'blocked' ? blocker.location.key : null
+  useEffect(() => {
+    if (!blockedKey) {
+      resolvingNote.current = null
+      return
+    }
+    if (confirmNoteExit && blocker.state === 'blocked' && resolvingNote.current !== blockedKey) {
+      resolvingNote.current = blockedKey
+      const { location: target, proceed, reset } = blocker
+      notes?.leave(
+        target.state !== SPACE_SELECTOR_INTENT ? proceed : () => setSavedForSelector(blockedKey),
+        reset,
+      )
+    }
+  }, [blockedKey, blocker, confirmNoteExit, notes])
   const selectorIntent =
     blocker.state === 'blocked' &&
     !confirmImageExit &&
-    !confirmFreeExit &&
+    !confirmNoteExit &&
     blocker.location.state === SPACE_SELECTOR_INTENT
       ? readSpaceParam(blocker.location.search)
       : null
@@ -143,12 +145,10 @@ export function SpaceNavigation({ children }: { children: ReactNode }) {
 
   // Estados de un intento: se reinician al cambiar de destino (incluido volver al origen).
   const [attemptTarget, setAttemptTarget] = useState(target)
-  const [dailyFailed, setDailyFailed] = useState(false)
   const [voiceSaving, setVoiceSaving] = useState(false)
   const [voiceOutcome, setVoiceOutcome] = useState<SaveOutcome | null>(null)
   if (attemptTarget !== target) {
     setAttemptTarget(target)
-    setDailyFailed(false)
     setVoiceOutcome(null)
   }
 
@@ -158,30 +158,14 @@ export function SpaceNavigation({ children }: { children: ReactNode }) {
     recorder.state === 'recording' ||
     recorder.state === 'stopping' ||
     draft.state.captureState === 'stopping'
-  const dailyPending = !!daily && (daily.isDirty || daily.isSaving)
 
   let step: SpaceTransitionStep | null = null
   if (target) {
     if (lockReason) step = 'locked'
-    else if (daily?.navigationLocked) step = 'version'
-    else if (dailyPending) step = dailyFailed ? 'daily-failed' : 'daily-flush'
     else if (voiceCapturing) step = 'voice-stop'
     else if (voice.pending || voiceSaving) step = 'voice-confirm'
     else step = 'commit'
   }
-
-  // Diario dirty/guardando: un solo flush por intento; el origen se conserva hasta el ACK.
-  const flushing = useRef(false)
-  useEffect(() => {
-    if (step !== 'daily-flush' || !daily || flushing.current) return
-    flushing.current = true
-    daily
-      .flush()
-      .catch(() => setDailyFailed(true))
-      .finally(() => {
-        flushing.current = false
-      })
-  }, [step, daily])
 
   // Grabación o transcripción en curso: se detiene sin transcribir ni enviar nada a Groq.
   const { stopForNavigation } = voice
@@ -211,10 +195,7 @@ export function SpaceNavigation({ children }: { children: ReactNode }) {
       {children}
     </>
   )
-  if (confirmFreeExit && freeDraft && blocker.state === 'blocked')
-    return withOrigin(
-      <FreeNoteExitDialog draft={freeDraft} cancel={blocker.reset} proceed={blocker.proceed} />,
-    )
+  if (confirmNoteExit) return withOrigin(<Busy text="Guardando la nota antes de continuar…" />)
   if (confirmImageExit && blocker.state === 'blocked')
     return withOrigin(<DiscardImageChanges cancel={blocker.reset} discard={blocker.proceed} />)
 
@@ -264,33 +245,6 @@ export function SpaceNavigation({ children }: { children: ReactNode }) {
         <Alert severity="info" role="status">
           {lockReason} El cambio a {to} espera a que termine.
           <Actions>{back}</Actions>
-        </Alert>,
-      )
-    case 'version':
-      return showGuard(
-        <Alert severity="info" role="status">
-          {daily?.isCopyingPrevious
-            ? `Se está copiando la nota anterior al ${formatDateLocal(daily.activeDate)} en ${from}.`
-            : `Se está guardando una versión de la nota del ${formatDateLocal(daily!.activeDate)} en ${from}.`}{' '}
-          El cambio a {to} espera su resultado.
-          <Actions>{back}</Actions>
-        </Alert>,
-      )
-    case 'daily-flush':
-      return showGuard(
-        <Busy
-          text={`Guardando la nota del ${formatDateLocal(daily!.activeDate)} en ${from} antes de cambiar a ${to}…`}
-        />,
-      )
-    case 'daily-failed':
-      return showGuard(
-        <Alert severity="warning" role="alert">
-          No se pudo guardar la nota del {formatDateLocal(daily!.activeDate)} en {from}. El borrador
-          se conserva en {from} y el cambio a {to} no se hizo.
-          <Actions>
-            {back}
-            <Button onClick={() => setDailyFailed(false)}>Reintentar</Button>
-          </Actions>
         </Alert>,
       )
     case 'voice-stop':

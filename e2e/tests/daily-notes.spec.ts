@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, control, login, interactiveLogin, readiness, csrfHeaders, layout, logout } from './fixtures';
 
-import { writeWork, saveVersion, readVersion, openDailyTools } from './daily-helpers';
+import { createTab, notesResource, saveAcknowledged } from './notes-tabs-helpers';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -16,8 +16,7 @@ test.describe.configure({ timeout: 90_000 });
 test('CA-01: text blocks, separator, empty lines are numbered consecutively; wrap does not add extra number', async ({ page, browser, identity }, testInfo) => {
   await login(page, identity);
 
-  // Navigate to today's note
-  await page.getByRole('link', { name: 'Notas', exact: true }).click();
+  await createTab(page, 'Numeración ficticia');
   await expect(page).toHaveURL(/\/notes/);
 
   // Wait for editor to be ready
@@ -92,10 +91,10 @@ test('CA-01: text blocks, separator, empty lines are numbered consecutively; wra
     ? (await page.getByRole('navigation', { name: 'Navegación principal' }).boundingBox())!.y
     : fill.window;
   // Los controles del editor y los márgenes ocupan el resto del espacio entre la cabecera y el límite disponible.
-  expect(fill.height).toBeGreaterThanOrEqual(availableBottom - headerHeight - 110);
+  expect(fill.height).toBeGreaterThanOrEqual(availableBottom - headerHeight - 152);
   expect(fill.bottom).toBeLessThanOrEqual(availableBottom);
-  expect(fill.bottom).toBeGreaterThanOrEqual(availableBottom - fill.footerHeight - 20);
-  await expect(page.locator('.daily-editor-toolbar')).toHaveCSS('position', 'sticky');
+  expect(fill.bottom).toBeGreaterThanOrEqual(availableBottom - fill.footerHeight - 52);
+  await expect(page.locator('.note-toolbar')).toHaveCSS('position', 'sticky');
   await expect(page.getByText(/Arrastrá la esquina inferior derecha/)).toHaveCount(0);
 
   // Verify wrap: type a long text that wraps visually but stays on one line number
@@ -126,11 +125,10 @@ test('CA-01: text blocks, separator, empty lines are numbered consecutively; wra
 
 test('T-020: visible link button keeps selection, opens safely, edits and clears a reused dialog', async ({ page, context, identity }) => {
   await login(page, identity);
-  await page.getByRole('link', { name: 'Notas', exact: true }).click();
-  const editor = page.getByRole('textbox', { name: 'Editor de nota diaria' });
+  await createTab(page, 'Nota ficticia');
+  const editor = page.getByRole('textbox', { name: 'Contenido' });
   await expect(editor).toHaveAttribute('contenteditable', 'true');
-  await openDailyTools(page);
-  const add = page.getByRole('button', { name: 'Agregar enlace', exact: true });
+  const add = page.getByRole('button', { name: 'Enlace', exact: true });
   await expect(add).toBeDisabled();
   if (await page.getByRole('dialog', { name: 'Herramientas' }).isVisible()) await page.keyboard.press('Escape');
   await editor.click();
@@ -138,7 +136,6 @@ test('T-020: visible link button keeps selection, opens safely, edits and clears
   await page.keyboard.down('Shift');
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
   await page.keyboard.up('Shift');
-  await openDailyTools(page);
   await add.click();
   const dialog = page.getByRole('dialog');
   const input = dialog.getByRole('textbox', { name: 'URL', exact: true });
@@ -160,27 +157,24 @@ test('T-020: visible link button keeps selection, opens safely, edits and clears
   await popup.close();
   // El cursor dentro del enlace, sin seleccionar texto, permite editarlo completo.
   await page.keyboard.press('ArrowLeft');
-  await openDailyTools(page);
   await page.getByRole('button', { name: 'Editar enlace', exact: true }).click();
   await expect(input).toHaveValue('https://jira.ejemplo.test/browse/ABC-1279');
   await input.fill('https://jira.ejemplo.test/browse/ABC-9999');
   await dialog.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(link).toHaveAttribute('href', 'https://jira.ejemplo.test/browse/ABC-9999');
-  await openDailyTools(page);
   await page.getByRole('button', { name: 'Editar enlace', exact: true }).click();
   await dialog.getByRole('button', { name: 'Quitar enlace', exact: true }).click();
   await expect(editor.locator('a')).toHaveCount(0);
   await expect(editor).toHaveText('Ticket 1279');
-  await openDailyTools(page);
   await add.click();
   await expect(input).toHaveValue('');
   await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await layout(page);
 });
 
-test('CA-02: select text, Mod-k link dialog, create/edit/remove link; readonly opens safely', async ({ page, browser, identity }) => {
+test('CA-02: select text, Mod-k link dialog, create/edit/remove link and save the version', async ({ page, browser, identity }) => {
   await login(page, identity);
-  await page.getByRole('link', { name: 'Notas', exact: true }).click();
+  await createTab(page, 'Nota ficticia');
   const editor = page.locator('.daily-editor-content[role="textbox"]');
   await expect(editor).toBeVisible();
 
@@ -246,20 +240,25 @@ test('CA-02: select text, Mod-k link dialog, create/edit/remove link; readonly o
   // Wait for autosave
   await page.waitForTimeout(1000);
 
-  const date = await page.getByLabel('Fecha', { exact: true }).inputValue();
-  await saveVersion(page, date);
-  await readVersion(page, date, 'ABC-1279');
-  const readOnlyEditor = page.getByRole('textbox', { name: 'Versión de solo lectura' });
-  await readOnlyEditor.click();
-  await page.keyboard.press('Control+k');
-  await expect(dialog).not.toBeVisible();
-  await expect(readOnlyEditor).toHaveText('ABC-1279');
+  const posted = page.waitForResponse(response =>
+    new URL(response.url()).pathname === notesResource(page) + '/versions'
+    && response.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Guardar versión' }).click();
+  const version = await posted;
+  expect(version.status()).toBe(201);
+  const location = version.headers().location;
+  const detail = await page.request.get(location);
+  expect(detail.status()).toBe(200);
+  expect((await detail.json()).document).toEqual({
+    type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'ABC-1279' }] }],
+  });
   await layout(page);
 });
 
 test('CA-03: four separator commands on Enter, widths measured against area without gutter, Backspace/Delete and undo', async ({ page, identity }) => {
   await login(page, identity);
-  await page.getByRole('link', { name: 'Notas', exact: true }).click();
+  await createTab(page, 'Nota ficticia');
   const editor = page.locator('.daily-editor-content[role="textbox"]');
   await expect(editor).toBeVisible();
 
@@ -312,7 +311,7 @@ test('CA-03: four separator commands on Enter, widths measured against area with
 
 test('flexible link: addresses without scheme persist normalized after reload', async ({ page, identity }) => {
   await login(page, identity);
-  await page.getByRole('link', { name: 'Notas', exact: true }).click();
+  await createTab(page, 'Nota ficticia');
   const editor = page.locator('.daily-editor-content[role="textbox"]');
   await expect(editor).toHaveAttribute('contenteditable', 'true');
   await editor.click();
@@ -341,7 +340,7 @@ test('flexible link: addresses without scheme persist normalized after reload', 
 
   await linkWord('End', 'Ticket', 'jira.ejemplo.test/browse/ABC 1279');
   const saved = page.waitForResponse(response =>
-    new URL(response.url()).pathname.startsWith('/api/v1/daily-notes/')
+    new URL(response.url()).pathname === notesResource(page)
     && response.request().method() === 'PUT'
     && (response.request().postData() ?? '').includes('https://www.ejemplo.test/'));
   await linkWord('Home', 'Sitio', 'www.ejemplo.test');
@@ -363,7 +362,7 @@ test('flexible link: addresses without scheme persist normalized after reload', 
 
 test('CA-05: javascript: URL rejected; literal HTML text does not execute; reload recovers work', async ({ page, identity }) => {
   await login(page, identity);
-  await page.getByRole('link', { name: 'Notas', exact: true }).click();
+  await createTab(page, 'Nota ficticia');
   const editor = page.locator('.daily-editor-content[role="textbox"]');
   await expect(editor).toBeVisible();
 
@@ -402,7 +401,7 @@ test('CA-05: javascript: URL rejected; literal HTML text does not execute; reloa
   // párrafo antes de agregar texto evita que Enter reemplace esa selección.
   await editor.locator('p').last().click();
   expect(await editor.evaluate(element => element.ownerDocument.getSelection()?.isCollapsed)).toBe(true);
-  const saved = page.waitForResponse(response => new URL(response.url()).pathname.startsWith('/api/v1/daily-notes/') && response.request().method() === 'PUT');
+  const saved = page.waitForResponse(response => new URL(response.url()).pathname === notesResource(page) && response.request().method() === 'PUT');
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await expect(editor.locator('p')).toHaveCount(2);
@@ -412,8 +411,8 @@ test('CA-05: javascript: URL rejected; literal HTML text does not execute; reloa
   const savedResponse = await saved;
   expect(savedResponse.status()).toBe(200);
   const savedNote = await savedResponse.json();
-  expect(JSON.stringify(savedNote.content)).toContain('No ejecutar');
-  expect(JSON.stringify(savedNote.content)).toContain('<script>alert(1)</script>');
+  expect(JSON.stringify(savedNote.document)).toContain('No ejecutar');
+  expect(JSON.stringify(savedNote.document)).toContain('<script>alert(1)</script>');
 
   // Verify the text is displayed as literal text, not executed
   await expect(page.locator('.daily-editor-content')).toContainText('<script>alert(1)</script>');
@@ -430,52 +429,59 @@ test('CA-05: javascript: URL rejected; literal HTML text does not execute; reloa
   await layout(page);
 });
 
-test('CA-06: two identities on the same date only see their own space; IDs/URLs do not access foreign data', async ({ page, browser, identity }) => {
+test('CA-06: accounts cannot access another account’s tabs by ID or URL', async ({ page, browser, identity }) => {
   await control('reference-login');
   await readiness(page);
   const actorA = await interactiveLogin(page, identity);
-  await page.getByRole('link', { name: 'Notas', exact: true }).click();
-  const date = await page.getByLabel('Fecha', { exact: true }).inputValue();
-  expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  const noteA = await writeWork(page, date, 'Nota secreta de A');
+  const editorA = await createTab(page, 'Nota de A');
+  const savedA = saveAcknowledged(page);
+  await editorA.fill('Nota secreta de A');
+  const resultA = await savedA;
+  expect(resultA.status()).toBe(200);
+  const noteA = await resultA.json();
+  const urlA = page.url();
+  const pathA = notesResource(page);
   const second = await browser.newContext({ baseURL: 'http://localhost', viewport: page.viewportSize()! });
   try {
     const pageB = await second.newPage();
     const actorB = await interactiveLogin(pageB, randomUUID());
     expect(actorB).not.toBe(actorA);
     expect((await (await page.request.get('/api/v1/auth/me')).json()).id).toBe(actorA);
-    const absent = await pageB.request.get(`/api/v1/daily-notes/${date}`);
+    const headers = await csrfHeaders(pageB);
+    const absent = await pageB.request.get(pathA.replace(noteA.id, '01900000-0000-7000-8000-00000000000f'));
     expect(absent.status()).toBe(404);
-    expect(JSON.stringify(await absent.json())).not.toContain('Nota secreta de A');
-    const byForeignId = await pageB.request.get(`/api/v1/daily-notes/${noteA.id}`);
-    expect(byForeignId.status()).toBe(400);
-    const byMissingId = await pageB.request.get(`/api/v1/daily-notes/${randomUUID()}`);
-    expect(byMissingId.status()).toBe(400);
-    expect((await byForeignId.json()).detail).toBe((await byMissingId.json()).detail);
-    const csrf = await csrfHeaders(pageB);
-    expect((await pageB.request.put(`/api/v1/daily-notes/${date}`, { headers: csrf, data: { content: noteA.content, expectedRevision: noteA.revision } })).status()).toBe(409);
-    expect((await pageB.request.put(`/api/v1/daily-notes/${date}`, { headers: csrf, data: { content: noteA.content, expectedRevision: 0, ownerId: actorA } })).status()).toBe(400);
-    const stillA = await page.request.get(`/api/v1/daily-notes/${date}`);
-    expect(stillA.status()).toBe(200);
-    expect(await stillA.json()).toEqual(noteA);
-    await pageB.goto(`/notes/${date}`);
-    const editorB = pageB.getByRole('textbox', { name: 'Editor de nota diaria' });
-    await expect(editorB).toHaveText('');
-    const noteB = await writeWork(pageB, date, 'Nota de B');
-    expect(noteB.id).not.toBe(noteA.id);
+    const missing = await absent.json();
+    for (const method of ['GET', 'PUT', 'DELETE']) {
+      const denied = await pageB.request.fetch(pathA + (method === 'DELETE' ? '?expectedRevision=2' : ''), {
+        method, headers, data: method === 'PUT'
+          ? { title: noteA.title, document: noteA.document, expectedRevision: noteA.revision }
+          : undefined,
+      });
+      expect(denied.status()).toBe(404);
+      expect((await denied.json()).detail).toBe(missing.detail);
+    }
+    await pageB.goto(urlA);
+    await expect(pageB.getByText('La nota ya no existe')).toBeVisible();
+    await expect(pageB.getByRole('main')).not.toContainText('Nota secreta de A');
+    const editorB = await createTab(pageB, 'Nota de B');
+    const savedB = saveAcknowledged(pageB);
+    await editorB.fill('Nota de B');
+    const resultB = await savedB;
+    expect(resultB.status()).toBe(200);
+    expect((await resultB.json()).id).not.toBe(noteA.id);
+    expect(await (await page.request.get(pathA)).json()).toEqual(noteA);
     await page.reload();
-    await expect(page.getByRole('textbox', { name: 'Editor de nota diaria' })).toHaveText('Nota secreta de A');
-    expect((await (await page.request.get('/api/v1/auth/me')).json()).id).toBe(actorA);
+    await expect(editorA).toHaveText('Nota secreta de A');
     await logout(pageB);
     await expect(pageB).toHaveURL('http://localhost/login');
     await expect(pageB.locator('.daily-editor-content')).toHaveCount(0);
     expect((await pageB.request.get('/api/v1/auth/me')).status()).toBe(401);
-    expect((await pageB.request.get(`/api/v1/daily-notes/${date}`)).status()).toBe(401);
+    expect((await pageB.request.get(pathA)).status()).toBe(401);
     expect(await interactiveLogin(pageB, identity)).toBe(actorA);
-    await pageB.goto(`/notes/${date}`);
-    await expect(pageB.getByRole('textbox', { name: 'Editor de nota diaria' })).toHaveText('Nota secreta de A');
+    await pageB.goto(urlA);
+    await expect(editorB).toHaveText('Nota secreta de A');
     await expect(pageB.getByRole('main')).not.toContainText('Nota de B');
-    await layout(pageB);
-  } finally { await second.close(); }
-  await layout(page);
+  } finally {
+    await second.close();
+  }
 });
