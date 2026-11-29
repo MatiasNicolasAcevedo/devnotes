@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { z } from 'zod'
 import type { Space } from '../spaces/space'
 
@@ -11,6 +11,11 @@ const schema = z.object({
 })
 type Tabs = Omit<z.infer<typeof schema>, 'owner'>
 const empty: Tabs = { ids: [], active: null, recent: [] }
+
+export const versionTabId = (id: string) => 'version-' + id
+export const versionIdFromTab = (id: string) =>
+  id.startsWith('version-') ? id.slice('version-'.length) : null
+export const evictedTabNotice = 'Se cerró la pestaña menos usada'
 
 export function clearOpenTabs() {
   try {
@@ -45,18 +50,24 @@ export function useOpenTabs(space: Space, owner: string) {
   const [tabs, setTabs] = useState(() => readTabs(key, owner))
   useEffect(() => {
     try {
-      localStorage.setItem(key, JSON.stringify({ ...tabs, owner }))
+      const ids = tabs.ids.filter((id) => !versionIdFromTab(id))
+      const recent = tabs.recent.filter((id) => ids.includes(id))
+      const active = tabs.active && ids.includes(tabs.active) ? tabs.active : (recent[0] ?? null)
+      localStorage.setItem(key, JSON.stringify({ ids, active, recent, owner }))
     } catch {
       // Mantener las pestañas en memoria.
     }
   }, [key, owner, tabs])
 
+  function evictionFor(id: string) {
+    return tabs.ids.length === 20 && !tabs.ids.includes(id)
+      ? tabs.recent.findLast((candidate) => candidate !== tabs.active)
+      : undefined
+  }
+
   function open(id: string) {
-    if (tabs.active === id) return null
-    const evicted =
-      tabs.ids.length === 20 && !tabs.ids.includes(id)
-        ? [...tabs.recent].reverse().find((candidate) => candidate !== tabs.active)
-        : undefined
+    if (tabs.active === id) return
+    const evicted = evictionFor(id)
     setTabs({
       ids: tabs.ids.includes(id) ? tabs.ids : [...tabs.ids.filter((tab) => tab !== evicted), id],
       active: id,
@@ -66,6 +77,7 @@ export function useOpenTabs(space: Space, owner: string) {
   }
 
   function close(id: string) {
+    if (!tabs.ids.includes(id)) return tabs.active
     const ids = tabs.ids.filter((tab) => tab !== id)
     const recent = tabs.recent.filter((tab) => tab !== id)
     const active = tabs.active === id ? (recent[0] ?? null) : tabs.active
@@ -82,5 +94,13 @@ export function useOpenTabs(space: Space, owner: string) {
     })
   }
 
-  return { ...tabs, open, close, move }
+  return { ...tabs, open, close, move, evictionFor }
+}
+
+export const OpenTabsContext = createContext<ReturnType<typeof useOpenTabs> | null>(null)
+
+export function useNoteTabs() {
+  const tabs = useContext(OpenTabsContext)
+  if (!tabs) throw new Error('useNoteTabs requiere un espacio confirmado')
+  return tabs
 }

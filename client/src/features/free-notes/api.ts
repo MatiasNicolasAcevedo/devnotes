@@ -168,7 +168,10 @@ const itemSchema = z.object({
   revision: z.int().positive(),
   updatedAt: z.iso.datetime(),
 })
-const noteSchema = itemSchema.extend({ document: documentSchema, createdAt: z.iso.datetime() })
+export const noteSchema = itemSchema.extend({
+  document: documentSchema,
+  createdAt: z.iso.datetime(),
+})
 const pageSchema = z.object({ items: z.array(itemSchema), next: z.string().nullable() })
 export type FreeNoteItem = z.infer<typeof itemSchema>
 export type FreeNote = z.infer<typeof noteSchema>

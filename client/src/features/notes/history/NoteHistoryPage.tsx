@@ -1,0 +1,228 @@
+import Alert from '@mui/material/Alert'
+import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
+import Paper from '@mui/material/Paper'
+import Stack from '@mui/material/Stack'
+import Typography from '@mui/material/Typography'
+import useMediaQuery from '@mui/material/useMediaQuery'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
+import { z } from 'zod'
+import { ErrorAlert } from '../../../shared/ui/ErrorAlert'
+import { visuallyHidden } from '../../../shared/ui/visuallyHidden'
+import { useSession } from '../../auth/sessionContext'
+import { useFreeNoteList } from '../../free-notes/useFreeNoteQueries'
+import { useFreeNotesScope } from '../../free-notes/useFreeNotesScope'
+import { useOptionalActiveSpace, useSpaceHref } from '../../spaces/spaceContext'
+import { fetchNoteVersions } from '../notesApi'
+import { evictedTabNotice, useNoteTabs, versionTabId } from '../useOpenTabs'
+import { VersionDetail } from './VersionDetail'
+import { VersionList } from './VersionList'
+
+export function NoteHistoryPage() {
+  const { user } = useSession()
+  const space = useOptionalActiveSpace()
+  return (
+    <Stack spacing={1.5}>
+      <Typography component="h1" variant="h5" sx={user ? visuallyHidden : undefined}>
+        Historial de versiones
+      </Typography>
+      {!user ? (
+        <Alert severity="info">Inicia sesión para acceder a tu historial.</Alert>
+      ) : (
+        space && <PrivateHistory key={`${user.id}/${space}`} />
+      )}
+    </Stack>
+  )
+}
+
+function PrivateHistory() {
+  const scope = useFreeNotesScope()
+  const navigate = useNavigate()
+  const href = useSpaceHref()
+  const tabs = useNoteTabs()
+  const desktop = useMediaQuery('(min-width: 768px)', { noSsr: true })
+  const [params, setParams] = useSearchParams()
+  const parsed = z.uuidv7().safeParse(params.get('noteId'))
+  const noteId = parsed.success ? parsed.data : null
+  const [search, setSearch] = useState('')
+  const [selection, setSelection] = useState<{ id: string; noteId: string | null } | null>(null)
+  const back = useRef<HTMLButtonElement>(null)
+  const listPanel = useRef<HTMLDivElement>(null)
+  const returnFocus = useRef<string | null>(null)
+  const versions = useInfiniteQuery({
+    queryKey: [...scope.key, 'note-versions', 'list', noteId],
+    queryFn: ({ pageParam, signal }) =>
+      fetchNoteVersions(scope.space, noteId, pageParam, {
+        signal,
+        sessionIsCurrent: scope.isCurrent,
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  })
+  const notes = useFreeNoteList(scope)
+  const items = [
+    ...new Map(
+      versions.data?.pages.flatMap((page) => page.items.map((item) => [item.id, item] as const)),
+    ).values(),
+  ]
+  const options = new Map(
+    items.map(({ noteId, noteTitle }) => [noteId, { id: noteId, title: noteTitle }]),
+  )
+  for (const page of notes.data?.pages ?? []) {
+    for (const note of page.items) options.set(note.id, note)
+  }
+  const term = search.trim().toLocaleLowerCase('es-AR')
+  const visible = items.filter(
+    ({ noteTitle, preview }) =>
+      noteTitle.toLocaleLowerCase('es-AR').includes(term) ||
+      preview.toLocaleLowerCase('es-AR').includes(term),
+  )
+  const selected =
+    (selection?.noteId === noteId && visible.find(({ id }) => id === selection.id)) ||
+    (desktop ? visible[0] : undefined)
+
+  useLayoutEffect(() => {
+    if (desktop) return
+    if (selected) back.current?.focus()
+    else if (returnFocus.current) {
+      listPanel.current
+        ?.querySelector<HTMLButtonElement>(`[data-version-id="${returnFocus.current}"]`)
+        ?.focus()
+      returnFocus.current = null
+    }
+  }, [desktop, selected])
+
+  const filter = (next: string) => {
+    setSelection(null)
+    setParams(
+      (current) => {
+        const updated = new URLSearchParams(current)
+        if (next) updated.set('noteId', next)
+        else updated.delete('noteId')
+        return updated
+      },
+      { replace: true },
+    )
+  }
+
+  return (
+    <>
+      {(desktop || !selected) && (
+        <Alert severity="info">
+          <strong>Las versiones se guardan 15 días y después se borran solas.</strong>
+          <Typography variant="body2">
+            La última versión de cada nota se conserva siempre. Exportar e importar llevan solo el
+            contenido actual de cada nota.
+          </Typography>
+        </Alert>
+      )}
+      <Paper
+        variant="outlined"
+        sx={{
+          minWidth: 0,
+          display: 'grid',
+          gridTemplateColumns: desktop ? 'minmax(310px, 34%) minmax(0, 1fr)' : 'minmax(0, 1fr)',
+          ...(desktop && { height: 'max(470px, calc(100dvh - 146px))' }),
+          ...(!desktop && selected && { minHeight: 'calc(100dvh - 128px)' }),
+        }}
+      >
+        {(desktop || !selected) && (
+          <Stack
+            ref={listPanel}
+            component="section"
+            aria-label="Versiones guardadas"
+            sx={{ minWidth: 0, minHeight: 0 }}
+          >
+            {notes.isError && (
+              <ErrorAlert
+                error={notes.error}
+                title="No se pudieron cargar las notas del filtro"
+                onRetry={() => void notes.refetch()}
+              />
+            )}
+            {versions.isError && (
+              <ErrorAlert
+                error={versions.error}
+                title="No se pudo cargar el historial"
+                onRetry={() =>
+                  void (versions.isFetchNextPageError
+                    ? versions.fetchNextPage()
+                    : versions.refetch())
+                }
+              />
+            )}
+            {versions.isPending && (
+              <Typography role="status" sx={{ px: 1.5, pt: 1 }}>
+                Cargando versiones…
+              </Typography>
+            )}
+            <VersionList
+              versions={visible}
+              notes={[...options.values()].sort((a, b) => a.title.localeCompare(b.title, 'es-AR'))}
+              noteId={noteId}
+              filter={filter}
+              search={search}
+              setSearch={setSearch}
+              selected={selected?.id}
+              select={(id) => {
+                returnFocus.current = id
+                setSelection({ id, noteId })
+              }}
+              more={versions.hasNextPage ? () => void versions.fetchNextPage() : undefined}
+              moreNotes={notes.hasNextPage ? () => void notes.fetchNextPage() : undefined}
+              busy={
+                versions.isPending ||
+                versions.isFetchingNextPage ||
+                (versions.isError && !versions.data)
+              }
+            />
+          </Stack>
+        )}
+        {(desktop || selected) && (
+          <Box
+            component="section"
+            aria-label="Detalle de versión"
+            sx={{
+              minWidth: 0,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              borderLeft: desktop ? 1 : 0,
+              borderColor: 'divider',
+            }}
+          >
+            {!desktop && (
+              <Button
+                ref={back}
+                onClick={() => setSelection(null)}
+                sx={{ alignSelf: 'flex-start', minHeight: 44 }}
+              >
+                Volver
+              </Button>
+            )}
+            {selected ? (
+              <VersionDetail
+                key={selected.id}
+                id={selected.id}
+                scope={scope}
+                openTab={() => {
+                  const id = versionTabId(selected.id)
+                  const evicted = tabs.open(id)
+                  void navigate(href(`/notes/${id}`), { state: evicted ? evictedTabNotice : null })
+                }}
+              />
+            ) : (
+              !versions.isPending && (
+                <Typography color="text.secondary" sx={{ p: 2 }}>
+                  Elegí una versión para ver su contenido.
+                </Typography>
+              )
+            )}
+          </Box>
+        )}
+      </Paper>
+    </>
+  )
+}

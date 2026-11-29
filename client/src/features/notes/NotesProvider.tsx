@@ -12,8 +12,22 @@ import {
   type ReactNode,
 } from 'react'
 import { useSession } from '../auth/sessionContext'
+import type { Space } from '../spaces/space'
 import { NotesContext, type NoteGuard } from './notesContext'
-import { clearOpenTabs } from './useOpenTabs'
+import { clearOpenTabs, OpenTabsContext, useOpenTabs } from './useOpenTabs'
+
+export function ScopedNoteTabs({
+  owner,
+  space,
+  children,
+}: {
+  owner: string
+  space: Space
+  children: ReactNode
+}) {
+  const tabs = useOpenTabs(space, owner)
+  return <OpenTabsContext.Provider value={tabs}>{children}</OpenTabsContext.Provider>
+}
 
 type LeaveAction = { proceed: () => void; cancel?: () => void }
 
@@ -47,6 +61,10 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const pending = useCallback(() => guard.current?.pending() ?? false, [])
+  const flushNote = useCallback((id: string) => {
+    const note = guard.current
+    return note?.id === id && note.pending() ? note.flush() : undefined
+  }, [])
   const attach = useCallback((note: NoteGuard) => {
     guard.current = note
     return () => {
@@ -86,7 +104,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     setFailed(null)
   }
   return (
-    <NotesContext.Provider value={{ attach, pending, leave }}>
+    <NotesContext.Provider value={{ attach, pending, leave, flushNote }}>
       {children}
       <Dialog
         open={!!confirm}

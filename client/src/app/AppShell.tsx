@@ -16,7 +16,7 @@ import { AiProvider } from '../features/ai/AiProvider'
 import { DemoLink } from '../features/demo/DemoLink'
 import { SessionControls } from '../features/auth/SessionControls'
 import { useSession } from '../features/auth/sessionContext'
-import { NotesProvider } from '../features/notes/NotesProvider'
+import { NotesProvider, ScopedNoteTabs } from '../features/notes/NotesProvider'
 import { ImageDraftContext } from '../features/ocr/imageDraftContext'
 import { SideReadingProvider } from '../features/side-reading/SideReadingProvider'
 import { SpaceNavigation } from '../features/spaces/SpaceNavigation'
@@ -58,13 +58,22 @@ function SpaceWorkspaces({ owner }: { owner: string }) {
   const { pathname } = useLocation()
   const space = useOptionalActiveSpace()
   const voiceActive = status !== 'loading' && matchPath('/voice', pathname) != null
+  const routes = (
+    <SideReadingProvider>
+      <VoiceDraftNavigation>
+        {(outletOverride) => <SpaceNavigation>{outletOverride ?? <Outlet />}</SpaceNavigation>}
+      </VoiceDraftNavigation>
+    </SideReadingProvider>
+  )
   return (
     <VoiceDraftProvider key={`${owner}/${space ?? ''}`} owner={owner} active={voiceActive}>
-      <SideReadingProvider>
-        <VoiceDraftNavigation>
-          {(outletOverride) => <SpaceNavigation>{outletOverride ?? <Outlet />}</SpaceNavigation>}
-        </VoiceDraftNavigation>
-      </SideReadingProvider>
+      {owner && space ? (
+        <ScopedNoteTabs owner={owner} space={space}>
+          {routes}
+        </ScopedNoteTabs>
+      ) : (
+        routes
+      )}
     </VoiceDraftProvider>
   )
 }

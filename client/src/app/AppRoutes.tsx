@@ -2,7 +2,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { AiPage } from '../features/ai/AiPage'
 import { AuthSessionProvider } from '../features/auth/AuthSessionProvider'
 import { NotesWorkspace } from '../features/notes/NotesWorkspace'
-import { DailyHistoryPage } from '../features/daily/DailyHistoryPage'
+import { NoteHistoryPage } from '../features/notes/history/NoteHistoryPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { DemoPage } from '../features/demo/DemoPage'
 import { DataPage } from '../features/portability/DataPage'
@@ -23,7 +23,7 @@ export function AppRoutes() {
           <Route path="login" element={<LoginPage />} />
           <Route path="notes/:id?" element={<NotesRoute />} />
           <Route path="free-notes/:id?" element={<LegacyNotesRoute />} />
-          <Route path="history" element={<DailyHistoryPage />} />
+          <Route path="history" element={<NoteHistoryPage />} />
           <Route path="history/:date" element={<SpaceRedirect pathname="/history" />} />
           <Route path="reference" element={<ReferencePage />} />
           <Route path="image" element={<ImagePage />} />
