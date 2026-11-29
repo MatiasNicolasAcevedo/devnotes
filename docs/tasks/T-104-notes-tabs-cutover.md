@@ -1,6 +1,6 @@
 ---
 id: T-104
-status: in_progress
+status: in_review
 priority: P1
 size: L
 milestone: M10
@@ -9,7 +9,7 @@ depends_on: [T-103]
 branch: codex/t-104-notes-tabs-cutover
 role: implementer
 executor: frontier
-pr: null
+pr: 107
 ---
 # T-104 · Corte: Notas en pestañas y Guardar versión
 
@@ -22,7 +22,7 @@ Cuarta tarea de [S-118](../specs/S-118-notes-tabs.md) y la única que cambia de 
 - se guardan solas;
 - guardan versiones con Ctrl+S o con el botón.
 
-Desaparecen el calendario, «Hoy» y «Copiar del día anterior». Las notas diarias actuales no se migran (F-02: la base no tiene datos productivos). Las notas libres que ya existan aparecen como notas. Es una tarea solo de cliente. `draft` solo porque espera el MERGED de [T-103](T-103-unified-note-editor.md). Siguiente: [T-105](T-105-general-history.md).
+Desaparecen el calendario, «Hoy» y «Copiar del día anterior». Las notas diarias actuales no se migran (F-02: la base no tiene datos productivos). Las notas libres que ya existan aparecen como notas. Es una tarea solo de cliente. La implementación arrancó con el MERGED confirmado de [T-103](T-103-unified-note-editor.md). Siguiente: [T-105](T-105-general-history.md).
 
 ## Alcance y decisiones resueltas
 
@@ -87,13 +87,33 @@ Si el E2E dirigido supera los 20 minutos, partirlo en dos corridas por patrón y
 
 ## Checkpoint vigente
 
-Frontera implementer · Codex (GPT-6). Base verificada: `64ceacf28139029db99387de04fd190b53080715`. Consulta del PR #106, fetch y prueba de ancestría: exit 0. Impacto previsto: navegación y UI de Notas, autosave y consumo de la API de versiones existente. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Frontera implementer · Codex (GPT-6) · 2026-11-29. [PR #107](https://github.com/MatiasNicolasAcevedo/devnotes/pull/107); código publicado hasta `ed359084e2e473c553f18085602a13117b3bac56`. Base `64ceacf28139029db99387de04fd190b53080715`. `gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main` y `git merge-base --is-ancestor 64ceacf28139029db99387de04fd190b53080715 origin/main` salieron 0. El primer commit `5bc3c95` concilió T-103 y activó T-104.
+
+Hecho: pestañas por cuenta y espacio, redirecciones, barra D-05, autosave de título y documento, Guardar versión, guardias de espacio y sesión y regresiones del corte. El cliente consume las APIs existentes y conserva los datos del Diario. Historial mantiene el detalle transitorio mediante `/history?date=AAAA-MM-DD&space=…` hasta T-105.
+
+| Comando / alcance | Resultado |
+|---|---|
+| `npx vitest run src/features/notes src/app/AppRoutes.test.tsx src/features/spaces src/features/auth --maxWorkers 2` en client | Exit 0, 122 pruebas. |
+| `npx vitest run src/features/daily/DailyHistoryPage.test.tsx src/app/AppShell.test.tsx src/features/side-reading/ReadingWorkspace.test.tsx --maxWorkers 1` en client | Exit 0, 30 pruebas complementarias. Menos workers mantuvo los plazos ante la carga simultánea de Docker. |
+| `npx tsc -b`, ESLint dirigido y Prettier de rutas cambiadas | Exit 0. |
+| `STARTER_E2E_PROJECT=starter-e2e-t104 bash scripts/e2e.sh --grep "notes tabs:\|notes editor:\|free-notes:\|CA-0[123]:\|compact\|spaces" --project desktop` | Exit 1. 22 pasaron, incluidos los 11 de espacios y la regresión del editor; 6 fallaron y 2 se omitieron por proyecto. El filtro amplio alcanzó un E2E de lectura lateral con rutas antiguas, reservado a T-106. Los otros cinco fallos se cubrieron en las corridas siguientes. |
+| `STARTER_E2E_PROJECT=starter-e2e-t104-close bash scripts/e2e.sh --grep "notes tabs:\|CA-0[123]:\|compact\|free-notes: a legacy date\|spaces: SP-05 autosave" --project desktop` en `7075b35` | Exit 1 por cabecera compacta a 640 px. Pasaron AC-09 desktop, CA-01/02/03, las otras dos regresiones de ergonomía, el enlace legado y el ACK de espacio. |
+| `STARTER_E2E_PROJECT=starter-e2e-t104-compact bash scripts/e2e.sh --grep "compact writing header" --project desktop` | Exit 0, 1/1 sobre el ajuste `ed35908` de 600–767 px. |
+| `STARTER_E2E_PROJECT=starter-e2e-t104m-close bash scripts/e2e.sh --grep "notes tabs: phone" --project mobile` | Exit 0, 1/1, dos filas a 375 px. Cleanup por namespace propio en las corridas E2E. |
+| `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD`, `bash scripts/verify.sh --policy origin/main` | Exit 0 sobre árbol versionado, perfil APPLICATION. El verificador de docs en el workspace detectó el `trailer/CLAUDE.md` local preexistente. La exportación de Git permitió verificar el árbol publicado y preservar el directorio del dueño. |
+
+Capturas locales: `e2e/artifacts/starter-e2e-t104-close/test-results/notes-tabs-notes-tabs-desk-3ff42-persistent-order-and-Ctrl-S-desktop/notes-tabs-1280.png` y `e2e/artifacts/starter-e2e-t104m-close/test-results/notes-tabs-notes-tabs-phon-e5019-t-version-and-reopen-a-note-mobile/notes-tabs-375.png`. A 1280 px se verificaron el orden de la cabecera, la pestaña ámbar, la barra y el pie de versión de 01. A 375 px se verificaron la navegación inferior de 03, el panel a ancho de pantalla y la barra en dos filas de la base T-104.
+
+Pendiente: revisión independiente y merge. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
-| Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
+| Fecha / SHA | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-11-29 / `ac33e5b` | La ruta previa todavía mostraba Diario/Libres. Una pestaña cerrada se reabría al reconciliar el parámetro anterior. | Corte de rutas y reconciliación por la ubicación que cerró la pestaña. | Dos rojos de ruta antes del corte. Componentes y ciclo desktop verdes. |
+| 2026-11-29 / `b7e2296` | Geometría de párrafo de 21 px, tres filas móviles y recarga antes del PUT del título. | Altura de párrafo de 1,45 em, controles móviles en dos filas y espera del ACK en los fixtures. | CA-01/02/03, redirección de fecha legada y caso mobile verdes en sus corridas dirigidas. |
+| 2026-11-29 / `7075b35` | Una segunda navegación bloqueada invalidaba el callback anterior de React Router durante el mismo PUT. | Resolver la última intención tras un único guardado y esperar la versión en curso. | Rojo con `Invalid blocker state transition`; verde en el componente y en SP-05 contra la API. |
+| 2026-11-29 / `ed35908` | El grupo de guardado saltaba de fila a 640 px y dejaba 237 px de editor. | Reducir espacios y tamaño del indicador para el tramo de 600–767 px. | «compact writing header» desktop 1/1, exit 0. |
 
 ## Prompts de salida
 
