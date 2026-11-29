@@ -4,11 +4,12 @@ import type { Space } from '../spaces/space'
 
 const prefix = 'devnotes.notes.tabs.v1.'
 const schema = z.object({
+  owner: z.string(),
   ids: z.array(z.uuidv7()).max(20),
   active: z.uuidv7().nullable(),
   recent: z.array(z.uuidv7()).max(20),
 })
-type Tabs = z.infer<typeof schema>
+type Tabs = Omit<z.infer<typeof schema>, 'owner'>
 const empty: Tabs = { ids: [], active: null, recent: [] }
 
 export function clearOpenTabs() {
@@ -21,10 +22,10 @@ export function clearOpenTabs() {
   }
 }
 
-function readTabs(key: string): Tabs {
+function readTabs(key: string, owner: string): Tabs {
   try {
     const result = schema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'))
-    if (result.success) {
+    if (result.success && result.data.owner === owner) {
       const ids = [...new Set(result.data.ids)]
       const active = result.data.active
       return {
@@ -39,16 +40,16 @@ function readTabs(key: string): Tabs {
   return empty
 }
 
-export function useOpenTabs(space: Space) {
+export function useOpenTabs(space: Space, owner: string) {
   const key = prefix + space
-  const [tabs, setTabs] = useState(() => readTabs(key))
+  const [tabs, setTabs] = useState(() => readTabs(key, owner))
   useEffect(() => {
     try {
-      localStorage.setItem(key, JSON.stringify(tabs))
+      localStorage.setItem(key, JSON.stringify({ ...tabs, owner }))
     } catch {
       // Mantener las pestañas en memoria.
     }
-  }, [key, tabs])
+  }, [key, owner, tabs])
 
   function open(id: string) {
     if (tabs.active === id) return null

@@ -32,7 +32,9 @@ export function NotesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (guard.current?.pending()) event.preventDefault()
+      if (!guard.current?.pending()) return
+      event.preventDefault()
+      event.returnValue = ''
     }
     window.addEventListener('beforeunload', beforeUnload)
     return () => window.removeEventListener('beforeunload', beforeUnload)

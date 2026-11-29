@@ -1,5 +1,5 @@
 import { createTab } from './notes-tabs-helpers';
-import { csrfHeaders, expect, login, test } from './fixtures';
+import { csrfHeaders, expect, login, savedIndicator, test } from './fixtures';
 
 test('notes editor: formats, numbers and reloads a unified free note', async ({ page, identity }, testInfo) => {
   await login(page, identity);
@@ -57,7 +57,7 @@ test('notes editor: formats, numbers and reloads a unified free note', async ({ 
   await type('SELECT 1');
   await editor.press('Enter');
   await type('SELECT 2');
-  await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
+  await expect(savedIndicator(page)).toBeVisible();
   await page.reload();
 
   await expect(editor.getByRole('heading', { level: 2 })).toHaveText('Guía de lanzamiento');

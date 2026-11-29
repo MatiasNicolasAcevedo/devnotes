@@ -222,16 +222,16 @@ function AppShellContent({
             xs: 'max(8px, env(safe-area-inset-right))',
             sm: 'max(16px, env(safe-area-inset-right))',
           },
-          py: notes ? 0.5 : { xs: 1, sm: 1.5 },
+          py: notes ? 0 : { xs: 1, sm: 1.5 },
         }}
       >
         <Stack
-          spacing={1}
+          spacing={notes ? 0 : 1}
           sx={{
             minWidth: 0,
             '--notes-writing-height': desktop
               ? `calc(100dvh - ${headerHeight}px - 60px - env(safe-area-inset-top))`
-              : `calc(100dvh - ${headerHeight}px - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom))`,
+              : `calc(100dvh - ${headerHeight}px - 118px - env(safe-area-inset-top) - env(safe-area-inset-bottom))`,
           }}
         >
           <SessionAlerts />

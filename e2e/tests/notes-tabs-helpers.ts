@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect } from './fixtures';
+import { expect, savedIndicator } from './fixtures';
 
 export async function createTab(page: Page, title: string) {
   await page.getByRole('button', { name: 'Nueva nota', exact: true }).click();
@@ -9,6 +9,7 @@ export async function createTab(page: Page, title: string) {
   await expect(page.getByRole('tab', { name: title, exact: true })).toHaveAttribute('aria-selected', 'true');
   const content = page.getByRole('textbox', { name: 'Contenido', exact: true });
   await expect(content).toHaveAttribute('contenteditable', 'true');
+  await expect(savedIndicator(page)).toBeVisible();
   return content;
 }
 

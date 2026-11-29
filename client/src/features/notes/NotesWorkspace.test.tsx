@@ -178,4 +178,38 @@ describe('Espacio de pestañas', () => {
     expect(body).toHaveTextContent('Cambios locales')
     expect(await screen.findByRole('tab', { name: 'Principal' })).toBeVisible()
   })
+  it('al abrir la pestaña 21 conserva la activa anterior y cierra la menos usada', async () => {
+    const { rows } = installNotes()
+    const ids = Array.from(
+      { length: 21 },
+      (_, index) => `01900000-0000-7000-8000-${(index + 1).toString().padStart(12, '0')}`,
+    )
+    for (const [index, id] of ids.entries()) rows.set(id, note(id, `Pestaña ${index + 1}`))
+    localStorage.setItem(
+      'devnotes.notes.tabs.v1.work',
+      JSON.stringify({
+        owner: buildAuthUser().id,
+        ids: ids.slice(0, 20),
+        active: ids[0],
+        recent: ids.slice(0, 20),
+      }),
+    )
+    const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${ids[20]}?space=work` })
+    expect(await screen.findByRole('tab', { name: 'Pestaña 21' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(await screen.findByRole('tab', { name: 'Pestaña 1' })).toBeVisible()
+    expect(screen.queryByRole('tab', { name: 'Pestaña 20' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('tab')).toHaveLength(20)
+    expect(await screen.findByText(/Se cerró la pestaña/)).toBeVisible()
+    const tabs = within(screen.getByRole('tablist', { name: 'Notas abiertas' }))
+    tabs.getByRole('tab', { name: 'Pestaña 21' }).focus()
+    await user.keyboard('{Home}')
+    expect(tabs.getByRole('tab', { name: 'Pestaña 1' })).toHaveFocus()
+    await user.keyboard('{Delete}')
+    expect(tabs.queryByRole('tab', { name: 'Pestaña 1' })).not.toBeInTheDocument()
+    expect(tabs.getByRole('tab', { name: 'Pestaña 21' })).toHaveAttribute('aria-selected', 'true')
+    expect(rows.has(ids[0])).toBe(true)
+  })
 })

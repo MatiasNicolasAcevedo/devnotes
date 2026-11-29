@@ -93,7 +93,7 @@ export function useNoteAutosave(
     setFailure(null)
   }, [])
   const discard = useCallback(() => reset(acknowledged.current), [reset])
-  const status = saving ? 'Guardando…' : draft === saved ? 'Guardado' : 'Cambios sin guardar'
+  const status = saving ? 'Guardando…' : draft === saved ? 'Guardado' : 'Pendiente'
   const error = failure?.error
   const conflict = error instanceof ApiError && error.status === 409
 

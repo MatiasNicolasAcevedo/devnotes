@@ -39,6 +39,7 @@ export function NoteTabs({
 }) {
   const controls = useRef(new Map<string, HTMLButtonElement>())
   const dragging = useRef<string | null>(null)
+  const createControl = useRef<HTMLButtonElement>(null)
   const [focused, setFocused] = useState<string | null>(null)
   const restoreFocus = useRef<string | null>(null)
   useLayoutEffect(() => {
@@ -62,8 +63,12 @@ export function NoteTabs({
             ? last
             : (index + delta + tabs.length) % tabs.length
       controls.current.get(tabs[to].id)?.focus()
-    } else if (event.key === 'Delete') close(id)
-    else if (event.key === 'F2') startRename(id)
+    } else if (event.key === 'Delete') {
+      const neighbor = tabs[index + 1] ?? tabs[index - 1]
+      const next = neighbor ? controls.current.get(neighbor.id) : createControl.current
+      next?.focus()
+      close(id)
+    } else if (event.key === 'F2') startRename(id)
     else return
     event.preventDefault()
   }
@@ -156,7 +161,7 @@ export function NoteTabs({
           </Box>
         ))}
       </Box>
-      <IconButton aria-label="Nueva nota" disabled={busy} onClick={create}>
+      <IconButton ref={createControl} aria-label="Nueva nota" disabled={busy} onClick={create}>
         +
       </IconButton>
       <Button

@@ -58,7 +58,7 @@ function PrivateNotesWorkspace() {
   const scope = useFreeNotesScope()
   const notes = useNotesContext()
   const queryClient = useQueryClient()
-  const tabs = useOpenTabs(scope.space)
+  const tabs = useOpenTabs(scope.space, scope.key[1])
   const href = useSpaceHref()
   const navigate = useNavigate()
   const { state, key: locationKey } = useLocation()
@@ -251,7 +251,7 @@ function PrivateNotesWorkspace() {
   }
 
   return (
-    <Stack spacing={0.75} sx={{ minWidth: 0 }}>
+    <Stack sx={{ minWidth: 0 }}>
       <Typography component="h1" sx={visuallyHidden}>
         Notas
       </Typography>
@@ -539,8 +539,22 @@ function ActiveNote({
             saveVersion={saveVersion}
             versionTool={<SaveVersionButton save={saveVersion} busy={versionBusy} />}
             status={
-              <Typography variant="caption" role="status" aria-label="Estado de guardado">
-                {autosave.status}
+              <Typography
+                className="note-save-status"
+                variant="caption"
+                role="status"
+                aria-label="Estado de guardado"
+                data-saved={autosave.status === 'Guardado'}
+              >
+                <Box component="span" className="note-save-status-text">
+                  {autosave.status}
+                </Box>
+                <Box
+                  component="span"
+                  className="note-save-dot"
+                  role="img"
+                  aria-label={autosave.status}
+                />
               </Typography>
             }
             toolsTriggerRef={tools?.triggerRef}

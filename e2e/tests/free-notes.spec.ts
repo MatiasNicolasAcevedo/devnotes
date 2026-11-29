@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Browser, Page } from '@playwright/test';
 import { createTab, notesResource, openAllNotes } from './notes-tabs-helpers';
-import { csrfHeaders, expect, login, readiness, test } from './fixtures';
+import { csrfHeaders, expect, login, readiness, savedIndicator, test } from './fixtures';
 
 // Dos identidades con las mismas claves OIDC, sin reiniciar el stack durante la restauración.
 const restoreTest = test.extend({ oidcMode: 'interactive' });
@@ -229,7 +229,7 @@ restoreTest('free-notes: lists support editing, clipboard, reload and XLSX v4 re
     await expect(editor.locator('li ul, li ol')).toHaveCount(0);
   };
   await expectLists(body);
-  await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
+  await expect(savedIndicator(page)).toBeVisible();
   await page.reload();
   await expectLists(body);
 
@@ -342,7 +342,7 @@ restoreTest('free-notes: code blocks preserve clipboard, undo and XLSX v4', asyn
   await expect.poll(codeOffset).toBe(existingOffset);
   await expect(paragraph).toHaveText(['Después']);
 
-  await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
+  await expect(savedIndicator(page)).toBeVisible();
   await page.reload();
   await expect(card).toHaveAttribute('data-language', 'sql');
   await expectCode(code, snippet);
@@ -459,7 +459,7 @@ test('free-notes: headings preserve selection, lists, code and reload', async ({
   await expect(body.locator('code')).toHaveText('SELECT 1');
   await expect(body.locator('code strong')).toHaveCount(0);
 
-  await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
+  await expect(savedIndicator(page)).toBeVisible();
   await page.reload();
   await expectFreeNoteFormat(page, title);
 
@@ -521,7 +521,7 @@ test('free-notes: lifecycle keeps autosaved work private to the space and delete
   expect((await page.request.get(wrongSpace)).status()).toBe(404);
   const personal = await createTab(page, 'Nota de Personal');
   await personal.fill('Texto privado de Personal');
-  await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
+  await expect(savedIndicator(page)).toBeVisible();
 
   await page.getByRole('button', { name: 'Espacio: Personal' }).click();
   await page.getByRole('menuitemradio', { name: 'Trabajo' }).click();
@@ -550,7 +550,7 @@ test('free-notes: lifecycle recovers from a conflicting revision', async ({ page
   await login(page, identity);
   const editor = await createTab(page, 'Nota inicial');
   await editor.fill('Texto original');
-  await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
+  await expect(savedIndicator(page)).toBeVisible();
   const path = notesResource(page);
   const remote = await context.newPage();
   try {
@@ -562,7 +562,7 @@ test('free-notes: lifecycle recovers from a conflicting revision', async ({ page
     await title.fill('Nota remota');
     await title.press('Enter');
     await remoteEditor.fill('Texto remoto');
-    await expect(remote.getByText('Guardado', { exact: true })).toBeVisible();
+    await expect(savedIndicator(remote)).toBeVisible();
     const rejected = page.waitForResponse(result =>
       new URL(result.url()).pathname === path && result.request().method() === 'PUT',
     );

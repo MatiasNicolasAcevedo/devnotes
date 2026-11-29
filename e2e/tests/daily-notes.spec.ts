@@ -207,6 +207,39 @@ test('CA-02: select text, Mod-k link dialog, create/edit/remove link and save th
   await expect(link).toBeVisible();
   await expect(link).toHaveText('ABC-1279');
 
+  // Wait for autosave
+  await page.waitForTimeout(1000);
+
+  // Edit the link: select text and Ctrl+K again
+  await page.keyboard.press('Control+a');
+  await page.keyboard.down('Control');
+  await page.keyboard.press('k');
+  await page.keyboard.up('Control');
+  await expect(dialog).toBeVisible({ timeout: 5000 });
+
+  // Change URL
+  await urlInput.fill('https://jira.ejemplo.test/browse/ABC-9999');
+  await dialog.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(dialog).not.toBeVisible({ timeout: 5000 });
+
+  await expect(link).toHaveAttribute('href', 'https://jira.ejemplo.test/browse/ABC-9999');
+
+  // Remove link: select text, Ctrl+K, remove
+  await page.keyboard.press('Control+a');
+  await page.keyboard.down('Control');
+  await page.keyboard.press('k');
+  await page.keyboard.up('Control');
+  await expect(dialog).toBeVisible({ timeout: 5000 });
+  await dialog.getByRole('button', { name: 'Quitar enlace', exact: true }).click();
+  await expect(dialog).not.toBeVisible({ timeout: 5000 });
+
+  // Text remains but without link
+  await expect(page.locator('.daily-editor-content a')).toHaveCount(0);
+  await expect(page.locator('.daily-editor-content')).toContainText('ABC-1279');
+
+  // Wait for autosave
+  await page.waitForTimeout(1000);
+
   const posted = page.waitForResponse(response =>
     new URL(response.url()).pathname === notesResource(page) + '/versions'
     && response.request().method() === 'POST',

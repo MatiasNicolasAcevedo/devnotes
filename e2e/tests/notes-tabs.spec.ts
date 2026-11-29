@@ -65,6 +65,12 @@ test('notes tabs: phone can edit, version and reopen a note', async ({ page, ide
   await page.getByRole('button', { name: 'Guardar versión', exact: true }).click();
   await expect(page.getByText(/^Versión guardada/)).toBeVisible();
   await layout(page);
+  const toolbar = page.getByRole('toolbar', { name: 'Herramientas del editor' });
+  const toolRows = await toolbar.getByRole('button').evaluateAll((buttons) =>
+    new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top / 8))).size,
+  );
+  expect(toolRows).toBeLessThanOrEqual(2);
+  await content.focus();
   await page.screenshot({ path: testInfo.outputPath('notes-tabs-375.png') });
   await page.getByRole('button', { name: 'Cerrar pestaña Nota móvil ficticia' }).click();
   await (await openAllNotes(page)).getByRole('button', { name: /^Nota móvil ficticia/ }).click();
