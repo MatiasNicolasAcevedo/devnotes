@@ -34,10 +34,12 @@ export function VersionDetail({
   id,
   scope,
   openTab,
+  initialMode = openTab ? 'changes' : 'version',
 }: {
   id: string
   scope: Scope
   openTab?: () => void
+  initialMode?: 'changes' | 'version'
 }) {
   const query = useQuery(versionQuery(scope, id))
   if (query.isError) {
@@ -57,22 +59,32 @@ export function VersionDetail({
         Cargando versión…
       </Typography>
     )
-  return <LoadedVersion key={id} version={query.data} scope={scope} openTab={openTab} />
+  return (
+    <LoadedVersion
+      key={id}
+      version={query.data}
+      scope={scope}
+      openTab={openTab}
+      initialMode={initialMode}
+    />
+  )
 }
 
 function LoadedVersion({
   version,
   scope,
   openTab,
+  initialMode,
 }: {
   version: NoteVersion
   scope: Scope
   openTab?: () => void
+  initialMode: 'changes' | 'version'
 }) {
   const notes = useNotesContext()
   const queryClient = useQueryClient()
   const current = useFreeNoteDetail(scope, version.noteId, true)
-  const [mode, setMode] = useState(openTab ? 'changes' : 'version')
+  const [mode, setMode] = useState(initialMode)
   const [confirmedNote, setConfirmedNote] = useState<FreeNote>()
   const [busy, setBusy] = useState(false)
   const [reloading, setReloading] = useState(false)

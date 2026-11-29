@@ -20,8 +20,8 @@ async function openTools(page: Page, action: 'Abrir al lado' | 'Ver consulta') {
   await option.press('Enter');
 }
 
-async function createNote(page: Page, title: string, content: { type: string; content: unknown[] }) {
-  const response = await page.request.post(freePath, {
+async function createNote(page: Page, title: string, content: { type: string; content: unknown[] }, space = 'work') {
+  const response = await page.request.post(`/api/spaces/${space}/free-notes`, {
     headers: await csrfHeaders(page),
     data: {
       attemptId: randomUUID().replace(/^(.{14})./, (_, prefix: string) => `${prefix}7`),
@@ -127,14 +127,14 @@ test('side reading: preserves the editor, restores consultation on reflow and op
   await expect(editor).toContainText('Renglón ficticio 60');
   await openTools(page, 'Abrir al lado');
   await expect(selector.getByRole('button', { name: title })).toHaveCount(0);
-  await selector.getByRole('button', { name: new RegExp(versionTitle) }).press('Enter');
+  await selector.getByRole('region', { name: 'Versiones guardadas' }).getByRole('button', { name: new RegExp(versionTitle) }).press('Enter');
   const savedReader = page.getByRole('complementary', { name: new RegExp(versionTitle) });
   await expect(savedReader.getByRole('textbox', { name: 'Versión en consulta' })).toHaveText('Versión manual ficticia');
   await page.setViewportSize({ width: 1120, height: viewport.height });
   await expect(savedReader).toHaveCount(0);
   await openTools(page, 'Ver consulta');
   await expect(page).toHaveURL(`/history?versionId=${versionId}&space=work`);
-  await expect(page.getByRole('region', { name: 'Detalle de versión' })).toContainText('Versión manual ficticia');
+  await expect(page.getByRole('textbox', { name: 'Versión de solo lectura' })).toHaveText('Versión manual ficticia');
 });
 
 test('side reading: a deleted source can be replaced and consultations never cross spaces', async ({
@@ -161,7 +161,7 @@ test('side reading: a deleted source can be replaced and consultations never cro
   await page.setViewportSize({ width: 1280, height: 812 });
   await reader.getByRole('button', { name: 'Elegir otra nota' }).click();
   await expect(selector.getByRole('button', { name: title })).toHaveCount(0);
-  await selector.getByRole('button', { name: new RegExp(versionTitle) }).click();
+  await selector.getByRole('region', { name: 'Versiones guardadas' }).getByRole('button', { name: new RegExp(versionTitle) }).click();
   const savedReader = page.getByRole('complementary', { name: new RegExp(versionTitle) });
   await expect(savedReader).toBeVisible();
 
@@ -170,6 +170,7 @@ test('side reading: a deleted source can be replaced and consultations never cro
     await page.getByRole('menuitemradio', { name: to }).click();
     await expect(page.getByRole('button', { name: `Espacio: ${to}` })).toBeVisible();
   };
+  await createNote(page, 'Nota de Personal', document('Inicial'), 'personal');
   await switchSpace('Trabajo', 'Personal');
   await expect(savedReader).toHaveCount(0);
   await openTools(page, 'Abrir al lado');
@@ -180,7 +181,7 @@ test('side reading: a deleted source can be replaced and consultations never cro
   await switchSpace('Personal', 'Trabajo');
   await expect(savedReader).toHaveCount(0);
   await openTools(page, 'Abrir al lado');
-  await selector.getByRole('button', { name: new RegExp(versionTitle) }).click();
+  await selector.getByRole('region', { name: 'Versiones guardadas' }).getByRole('button', { name: new RegExp(versionTitle) }).click();
   await expect(savedReader).toBeVisible();
 });
 
@@ -196,7 +197,7 @@ test('side reading: signing out discards the consultation before a second accoun
   await page.goto(`/notes/${writing.id}?space=work`);
   const selector = page.getByRole('dialog', { name: 'Elegir una consulta' });
   await openTools(page, 'Abrir al lado');
-  await selector.getByRole('button', { name: new RegExp(versionTitle) }).click();
+  await selector.getByRole('region', { name: 'Versiones guardadas' }).getByRole('button', { name: new RegExp(versionTitle) }).click();
   const savedReader = page.getByRole('complementary', { name: new RegExp(versionTitle) });
   await expect(savedReader.getByRole('textbox', { name: 'Versión en consulta' })).toHaveText('Versión manual ficticia');
   await logout(page);
@@ -204,7 +205,8 @@ test('side reading: signing out discards the consultation before a second accoun
   await expect(savedReader).toHaveCount(0);
   expect((await page.request.get(`${versionsPath}/${versionId}`)).status()).toBe(401);
   expect(await interactiveLogin(page, randomUUID())).not.toBe(account);
-  await page.goto('/notes?space=work');
+  const otherWriting = await createNote(page, 'Nota de la otra cuenta', document('Inicial'));
+  await page.goto(`/notes/${otherWriting.id}?space=work`);
   await expect(savedReader).toHaveCount(0);
   await openTools(page, 'Abrir al lado');
   await expect(selector.getByText('No hay versiones guardadas.')).toBeVisible();

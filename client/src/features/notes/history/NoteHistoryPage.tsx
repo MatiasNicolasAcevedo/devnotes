@@ -225,6 +225,7 @@ function PrivateHistory() {
                 key={selectedId}
                 id={selectedId}
                 scope={scope}
+                initialMode={directVersion.success ? 'version' : 'changes'}
                 openTab={() => {
                   const id = versionTabId(selectedId)
                   const evicted = tabs.open(id)

@@ -86,10 +86,14 @@ describe('Consulta al lado', () => {
     expect(tools).toHaveFocus()
     const selector = await open()
     expect(selector.getByRole('region', { name: 'Notas' })).toBeVisible()
-    await user.click(await selector.findByRole('button', { name: 'Versión del 20/11/2026' }))
-    const heading = screen.getByRole('heading', { name: 'Versión del 20/11/2026' })
+    await user.click(
+      await selector.findByRole('button', { name: 'Consulta de Trabajo · 20/11/2026' }),
+    )
+    const heading = screen.getByRole('heading', { name: 'Consulta de Trabajo · 20/11/2026' })
     expect(heading).toHaveFocus()
-    const panel = within(screen.getByRole('complementary', { name: 'Versión del 20/11/2026' }))
+    const panel = within(
+      screen.getByRole('complementary', { name: 'Consulta de Trabajo · 20/11/2026' }),
+    )
     expect(await panel.findByRole('textbox', { name: 'Versión en consulta' })).toHaveAttribute(
       'contenteditable',
       'false',
@@ -97,7 +101,9 @@ describe('Consulta al lado', () => {
     await user.keyboard('{Tab}{Enter}')
     expect(body).toHaveFocus()
     resize(1099)
-    expect(screen.queryByRole('complementary', { name: 'Versión del 20/11/2026' })).toBeNull()
+    expect(
+      screen.queryByRole('complementary', { name: 'Consulta de Trabajo · 20/11/2026' }),
+    ).toBeNull()
     expect(body).toHaveFocus()
     await user.click(tools)
     expect(screen.getByRole('menuitem', { name: 'Ver consulta' })).toHaveAttribute(
@@ -111,7 +117,9 @@ describe('Consulta al lado', () => {
     await user.click(guard.getByRole('button', { name: 'Cancelar' }))
     await screen.findByRole('textbox', { name: 'Contenido' })
     resize(1100)
-    const restored = within(screen.getByRole('complementary', { name: 'Versión del 20/11/2026' }))
+    const restored = within(
+      screen.getByRole('complementary', { name: 'Consulta de Trabajo · 20/11/2026' }),
+    )
     expect(await restored.findByRole('textbox', { name: 'Versión en consulta' })).toBeVisible()
     await user.click(restored.getByRole('button', { name: 'Cerrar consulta' }))
     expect(tools).toHaveFocus()
