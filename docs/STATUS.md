@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-105](tasks/T-105-general-history.md) · quinta de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_review` |
-| Siguiente acción | Revisar de forma independiente AC-11 y el gate del PR #108 |
+| Estado | `changes_requested` |
+| Siguiente acción | Corregir los dos hallazgos de la ronda 1 del PR #108 |
 | Rama / PR | `codex/t-105-general-history` desde `main` · [PR #108](https://github.com/MatiasNicolasAcevedo/devnotes/pull/108) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -35,10 +35,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera reviewer independiente de T-105 en MatiasNicolasAcevedo/devnotes. Sesión nueva y distinta de la implementer.
-LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Historial), media/design/notes-tabs/README.md y docs/tasks/T-105-general-history.md.
-PRECONDICIÓN: gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, listo y verify-required SUCCESS. Guardá headRefOid en $reviewHead, ejecutá git fetch origin main codex/t-105-general-history y comprobá que HEAD y base del PR coinciden con las referencias remotas. git diff --name-only 8238848d7889474ba63dc7a031771218dc939760 $reviewHead debe listar solo docs/STATUS.md y docs/tasks/T-105-general-history.md.
-ACCIÓN: compará con la maqueta 02 y revisá etiquetas de vencimiento con reloj fijo, LCS y costo, restauración con confirmación, autosave previo y 409, pestaña temporal de solo lectura y Copiar. Repetí las pruebas de componente y el E2E «note history:» desktop con un namespace propio. Si aprobás, hacé squash ligado al HEAD revisado y confirmá MERGED con gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Máximo dos rondas.
-GATE: diario. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: veredicto y prompt vigente.
+Actuá como frontera implementer de corrección de T-105 en MatiasNicolasAcevedo/devnotes. Sesión nueva y distinta de la reviewer.
+LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Historial) y docs/tasks/T-105-general-history.md (ronda 1).
+PRECONDICIÓN: gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,headRefName,headRefOid,baseRefOid confirma OPEN en codex/t-105-general-history. Hacé fetch y verificá que el HEAD remoto incluye el checkpoint changes_requested de la ronda 1.
+ACCIÓN: en el mismo PR, corregí los dos hallazgos. En el 409 de Restaurar, «Copiar mi texto» debe copiar el contenido de trabajo previo al conflicto, incluido el autosave propio si completó, y «Copiar texto» debe seguir copiando la versión histórica. Evitá que el LCS y la presentación de listas válidas cercanas a 1 MiB bloqueen la interacción, conservando el LCS exacto. Agregá las regresiones indicadas en la tarea y publicá el HEAD corregido para la segunda revisión independiente.
+GATE: diario con componentes de Historial, typecheck, E2E «note history:» desktop con namespace propio, docs-check y verify-required. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: PR #108 actualizado, evidencia por hallazgo y prompt de reviewer para la ronda 2.
 ```

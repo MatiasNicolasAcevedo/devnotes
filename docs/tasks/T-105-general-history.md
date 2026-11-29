@@ -1,6 +1,6 @@
 ---
 id: T-105
-status: in_review
+status: changes_requested
 priority: P1
 size: M
 milestone: M10
@@ -63,22 +63,26 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Frontera implementer, Codex (GPT-6), 2026-11-29. [PR #108](https://github.com/MatiasNicolasAcevedo/devnotes/pull/108). SHA técnico `8238848d7889474ba63dc7a031771218dc939760`, base `288472cf659399812b9226c07acd87c02577614c`. T-104 conciliada como done y T-105 iniciada en `4c647c2`.
-
-`/history` muestra las versiones del espacio confirmado con retención, filtro y búsqueda local sobre páginas cargadas. La comparación usa el documento de trabajo vigente y LCS con filas tipadas. La consulta en pestaña usa el editor de solo lectura y vive en memoria de la sesión y el espacio. Restaurar usa la revisión confirmada o la revisión reconocida por el autosave propio, exige recargar y confirmar de nuevo ante 409 e invalida la nota para que el editor abra el resultado nuevo. El cambio afecta comportamiento y UI del cliente mediante el contrato vigente de API, permisos y datos.
+Frontera reviewer independiente, Codex (GPT-6), 2026-11-29, ronda 1 de 2. [PR #108](https://github.com/MatiasNicolasAcevedo/devnotes/pull/108). HEAD revisado `d8c2dfd67ea8f8c1dccc11664f1bc259905c73ed`, base `288472cf659399812b9226c07acd87c02577614c`, SHA técnico `8238848d7889474ba63dc7a031771218dc939760`. Veredicto: **CAMBIOS REQUERIDOS**. Pendiente: corregir los dos hallazgos en el mismo PR y repetir el gate. La revisión aborda comportamiento y UI de cliente bajo el contrato vigente de API, permisos y datos.
 
 | Comando / alcance | Resultado |
 |---|---|
-| `gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main`, `git merge-base --is-ancestor $mergeOid origin/main` | Exit 0. MERGED el 2026-11-29 a las 21:05:53 UTC y squash incluido en origin/main. |
-| `npx --no-install vitest run src/features/notes/history --maxWorkers 2` en client/ | Exit 1 inicial: Historial seguía consultando Diario y faltaba LCS. Exit 0 final: 7 pruebas, incluido detalle angosto con retorno de foco y LCS disjunto de 2.000 líneas en menos de 200 ms. |
-| `npx --no-install vitest run src/features/notes src/app/AppRoutes.test.tsx src/features/spaces src/features/auth --maxWorkers 2` en client/ | Exit 0. 132 pruebas sobre `00c21db`, antes del ajuste de hora y altura. |
-| `npx --no-install tsc -b` en client/ y ESLint dirigido | Exit 0. |
-| `STARTER_E2E_PROJECT=starter-e2e-t105 bash scripts/e2e.sh --grep "note history:" --project desktop` | Exit 0. 1/1 contra PostgreSQL, OIDC y API del stack aislado. Verifica cuatro versiones de dos notas, filtro, autosave al salir, comparación, pestaña temporal, restauración y respaldo previo. Cleanup de contenedores, red y volumen del proyecto. |
-| Captura ficticia de 1280 × 800, comparada con maqueta 02 | `e2e/artifacts/starter-e2e-t105/test-results/note-history-note-history--fb5a8--backup-of-the-working-note-desktop/note-history-1280.png`. Incluye aviso arriba, lista a la izquierda, comparación a la derecha y acciones completas al pie. Conserva los márgenes y el tema del shell y muestra previews como requiere la spec. |
-| `node scripts/docs-check.mjs` y `git diff --check origin/main...HEAD` | Exit 0 sobre los archivos versionados. El árbol original tiene un `trailer/CLAUDE.md` local sin seguimiento fuera de T-105. |
-| `bash scripts/verify.sh --policy origin/main` | Exit 0, perfil APPLICATION. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
+| `gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup`; `git fetch origin main codex/t-105-general-history` | Exit 0. OPEN, listo, `verify-required SUCCESS`. Ambas referencias remotas coinciden. |
+| `git diff --name-only 8238848d7889474ba63dc7a031771218dc939760 $reviewHead` | Exit 0. Solo STATUS y T-105. |
+| `npx --no-install vitest run src/features/notes/history`; `npx --no-install tsc -b` en client/ | Exit 0. Siete pruebas, incluidas etiquetas con reloj fijo, confirmación, 409, pestaña temporal, Copiar y el presupuesto de 2.000 líneas. |
+| `STARTER_E2E_PROJECT=starter-e2e-t105-review-d8c2dfd bash scripts/e2e.sh --grep "note history:" --project desktop` | Exit 0, 1/1. Demostró autosave al salir, comparación con el trabajo, restauración, respaldo y pestaña de solo lectura que desaparece al recargar. Cero contenedores, redes y volúmenes por label al término. |
+| Captura independiente de 1280 × 800 versus maqueta 02 | Aviso arriba, búsqueda y lista a la izquierda, comparación y acciones visibles a la derecha. Márgenes, navegación y controles del shell MUI. Captura local `.orchestrator/t105-review-evidence/note-history-1280.png`. |
+| `node scripts/docs-check.mjs`; `git diff --check origin/main...HEAD`; `bash scripts/verify.sh --policy origin/main` | Exit 0 en el worktree aislado. Perfil APPLICATION. El docs-check del checkout del dueño devuelve exit 1 por el archivo local sin seguimiento `trailer/CLAUDE.md`. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
+| `npx --no-install vitest run src/features/notes/history/ReviewerConflict.test.tsx -t 'tras un 409'` | Exit 1 en una copia temporal de la prueba existente: «Copiar mi texto» devolvió «Texto anterior» y se esperaba «Contenido de trabajo». |
+| `npx --no-install vitest run src/features/notes/history/ReviewerCost.test.ts` | Sonda temporal: ambos documentos pasan el esquema, 930.060 bytes por documento, 10.000 ítems por lista y 20.000 filas correctas. Aplanado y LCS tardaron 574 ms sin montaje del DOM. Exit 1 al comparar con 200 ms como sonda, un umbral contractual solo para el caso de 2.000 líneas. |
 
-Pendiente: revisión independiente y confirmación del squash. Las comprobaciones que aún apuntan a la vista legada del Diario en `daily-helpers.ts`, `spaces.spec.ts` y `portability.spec.ts` quedan identificadas para el retiro del Diario y su portabilidad en T-106/T-108.
+### Hallazgos de la ronda 1
+
+1. **P2 · «Copiar mi texto» entrega el contenido histórico tras un 409.** En `VersionDetail.tsx:194–203`, ambos botones de copia usan `version.document`. Preservar el texto de trabajo previo a la operación, con la revisión reconocida por el autosave si terminó, y usarlo en el aviso de conflicto antes de recargar. Cierre observable: en la prueba 409 con textos distintos, «Copiar mi texto» copia el trabajo, «Copiar texto» copia la versión histórica y Recargar sigue exigiendo una confirmación nueva.
+2. **P2 · Comparar listas válidas largas bloquea el hilo de la interfaz.** `noteDocumentText.ts:9–17` expande cada ítem, pero los 2.000 bloques del contrato se cuentan en el primer nivel y una lista es un bloque. `VersionDetail.tsx:91–94` calcula el LCS cuadrático durante render y monta todas las filas. Mantener el LCS exacto y hacer que el cálculo y la presentación mantengan el panel interactivo con listas válidas cercanas a 1 MiB. Cierre observable: regresión con documentos válidos de 10.000 ítems que comprueba que se puede cambiar de vista durante el cálculo y que la comparación completa conserva las filas esperadas. Mantener la prueba existente de 2.000 líneas en menos de 200 ms.
+
+Las comprobaciones que aún apuntan a la vista legada del Diario en `daily-helpers.ts`, `spaces.spec.ts` y `portability.spec.ts` siguen identificadas para T-106/T-108.
+
 
 ## Correcciones significativas
 
