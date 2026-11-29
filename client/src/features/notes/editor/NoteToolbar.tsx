@@ -49,7 +49,7 @@ function Tool({
   children: ReactNode
 }) {
   return (
-    <Tooltip title={shortcut ? `${label} (${shortcut})` : label} describeChild>
+    <Tooltip title={shortcut ? `${label} (${shortcut})` : label} describeChild disableInteractive>
       <span className="note-tool">
         <IconButton
           aria-label={label}
@@ -172,7 +172,7 @@ export function NoteToolbar({
           <Tool label="Insertar referencia" disabled={!active.canReference} action={openReference}>
             <ReferenceIcon />
           </Tool>
-          <Tooltip title="Más herramientas" describeChild>
+          <Tooltip title="Más herramientas" describeChild disableInteractive>
             <IconButton
               ref={toolsTriggerRef}
               aria-label="Más herramientas"
