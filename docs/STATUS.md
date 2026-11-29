@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-103](tasks/T-103-unified-note-editor.md) · tercera de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_review` |
-| Siguiente acción | Frontera reviewer verifica el HEAD publicado de T-103 y sus regresiones |
+| Estado | `changes_requested` |
+| Siguiente acción | Frontera implementer corrige la pérdida de contenido con Enter y verifica la restauración XLSX de listas en el mismo PR |
 | Rama / PR | `codex/t-103-unified-note-editor` desde `main` · [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -35,9 +35,9 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera reviewer independiente de T-103 en MatiasNicolasAcevedo/devnotes, sesión nueva y distinta de la implementer. Leé AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Editor único), media/design/notes-tabs/README.md y docs/tasks/T-103-unified-note-editor.md.
-PRECONDICIÓN: gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, isDraft=false, base 727f6ab4b01863b66ee657f4fd9ff3c682f7a227 y verify-required SUCCESS para el HEAD. Verificá que headRefOid coincide con la rama remota y que su padre es c30505223c50bb7f2e352709f3ed92f1e925bb9e, con solo el checkpoint y STATUS en el commit de cierre. Si cambió el HEAD o la base, devolvé el estado vigente.
-ACCIÓN: compará la barra con la maqueta 01 y verificá el orden de controles, los tamaños de 32 y 44 px, los tooltips, aria-pressed, los atajos, la numeración y la reutilización de extensiones. Revisá el guardado manual y las regresiones de Libres y Diario. Repetí las pruebas de componente y el filtro «notes editor:|free-notes:» en desktop con un proyecto propio. Verificá los casos de restauración XLSX cuyo entorno agotó el plazo. Si aprobás con el gate diario verde, hacé squash ligado al SHA revisado y confirmá MERGED con gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit.
-GATE: diario. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: veredicto y prompt vigente. Máximo dos rondas.
+Frontera implementer de corrección de T-103 en MatiasNicolasAcevedo/devnotes, sesión nueva, para los hallazgos de la primera revisión del PR #106. Leé AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Editor único), media/design/notes-tabs/README.md y el checkpoint de docs/tasks/T-103-unified-note-editor.md.
+PRECONDICIÓN: gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid confirma OPEN, isDraft=false y base 727f6ab4b01863b66ee657f4fd9ff3c682f7a227. Comprobá que el HEAD coincide con la rama remota codex/t-103-unified-note-editor y contiene el cierre documental de esta revisión sobre 0aa40d4579491ea6cba0ffd941f7294494a03044. Si cambiaron las fuentes o la base, devolvé el estado vigente.
+ACCIÓN: agregá primero pruebas rojas para Enter al final de un párrafo que contiene una referencia seguida de tres guiones y al final de un párrafo con «constructor». Corregí el conversor compartido para que solo reconozca un comando exacto de texto sin marcas ni átomos. Conservá los cuatro anchos y sus regresiones en Diario y Libres. Diagnosticá el vencimiento del recorrido XLSX de listas y verificá las tres restauraciones del checkpoint con API, PostgreSQL y OIDC ficticio. Conservá los plazos, reintentos y aserciones. Registrá evidencia y publicá la corrección en la misma rama y el mismo PR.
+GATE: diario, con las pruebas de componente, typecheck, E2E «notes editor:|free-notes:» desktop en proyecto propio, docs-check y verify-required del nuevo HEAD. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: HEAD/base verificados, resultados y prompt de frontera reviewer independiente para la segunda y última ronda.
 ```

@@ -1,6 +1,6 @@
 ---
 id: T-103
-status: in_review
+status: changes_requested
 priority: P1
 size: M
 milestone: M10
@@ -62,23 +62,24 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-2026-11-29 · Frontera implementer en Codex (GPT-6, esfuerzo no expuesto). [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106). Base probada `727f6ab4b01863b66ee657f4fd9ff3c682f7a227`. Fuentes `c30505223c50bb7f2e352709f3ed92f1e925bb9e`. El primer commit `15ada36` concilió T-102 como done.
+2026-11-29 · Frontera reviewer independiente en Codex (GPT-6, esfuerzo no expuesto). **Cambios requeridos, primera revisión** del [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106). HEAD revisado `0aa40d4579491ea6cba0ffd941f7294494a03044`, base `727f6ab4b01863b66ee657f4fd9ff3c682f7a227`. La rama remota coincidió con el HEAD. Su padre `c30505223c50bb7f2e352709f3ed92f1e925bb9e` contiene las fuentes probadas por el implementer. La diferencia hasta el HEAD solo toca esta tarea y STATUS. El checkpoint del implementer está en `0aa40d4`.
 
-Libres usa el editor unificado con guardado manual, consulta al lado y selección para IA. Admite las extensiones del documento de T-101 en edición y consulta. El contador cubre descendientes de listas en el DOM. El esquema persistido de T-101 conserva la validación de listas planas. Alcance en UI y edición, sobre la API y el contrato de datos existentes. El menú de cuenta vuelve a acceder a la protección del borrador al pedir cerrar sesión.
+El orden de la barra coincide con la maqueta 01 y la spec. El menú final, el estado y Copiar nota siguen el alcance de T-103. Las pruebas y capturas propias de 1280 y 375 px verificaron 32 y 44 px, dos filas de herramientas en ancho angosto y un número por bloque e ítem, con un solo número para las líneas SQL. Se revisaron tooltips, estados activos, atajos, reutilización de extensiones y guardado manual. El esquema de listas persistido sigue siendo plano.
+
+### Hallazgo que bloquea el merge
+
+**P1 · Enter convierte párrafos que contienen otros datos en separadores.** En `client/src/features/daily/editor/separator.ts`, `tryConvertToSeparator` omite los átomos al extraer texto y acepta propiedades heredadas del objeto de comandos. Con el cursor al final de un párrafo que contiene una referencia seguida de `---`, Enter sustituye el párrafo y elimina la referencia. Con `constructor` en un párrafo, Enter también reemplaza el texto y produce un ancho inválido para el documento. El defecto del conversor compartido alcanza a Libres al incorporarlo en T-103. Solo deben convertirse los cuatro comandos exactos cuando el párrafo contiene exclusivamente texto sin marcas. Cierra con pruebas negativas para ambos casos y con los cuatro atajos válidos y los comportamientos de Diario conservados.
 
 | Comando | Exit y evidencia |
 |---|---|
-| `gh pr view 105 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main` y `git merge-base --is-ancestor $mergeOid origin/main` | 0. MERGED el 2026-11-29T03:05:56Z, squash `727f6ab4`. La primera consulta en sandbox salió 1 por conexión y se completó con acceso de red. |
-| En client/: `npx vitest run src/features/notes/editor/NoteEditor.test.tsx src/features/free-notes/FreeNotesPage.test.tsx src/features/daily/editor/DailyEditor.test.tsx` | 0, 30 pruebas. El primer intento de la prueba nueva salió 1 antes de crear NoteEditor. |
-| En client/: `npx tsc -b`, ESLint y Prettier dirigidos a los archivos tocados | 0. |
-| `STARTER_E2E_PROJECT=starter-e2e-t103-editor bash scripts/e2e.sh --grep 'notes editor:' --project desktop` | 0, 1/1 sobre `f3f94b2`. API y PostgreSQL reales, OIDC ficticio. Guardado, recarga, enlace, referencia, listas, casilla, código SQL y numeración. |
-| `STARTER_E2E_PROJECT=starter-e2e-t103-final bash scripts/e2e.sh --grep 'notes editor:\|free-notes: headings preserve' --project desktop` | 0, 2/2 sobre `c305052`. Pasaron el editor unificado y la regresión de selección de títulos, listas, código y recarga. Cleanup por label exacto en los stacks propios. |
-| `STARTER_E2E_PROJECT=starter-e2e-t103 bash scripts/e2e.sh --grep 'notes editor:\|free-notes:' --project desktop` | 1, 5/9 en la primera revisión. Tres casos de restauración XLSX agotaron el plazo en `Real provider/JWKS/API readiness`. El cuarto timeout fue el tooltip de Negrita. El caso nuevo y los tres recorridos de ciclo de vida pasaron, igual que el límite de nginx. |
-| `node scripts/docs-check.mjs`, `git diff --check` y `bash scripts/verify.sh --policy origin/main` | 0 en el checkout limpio. En la raíz local, docs-check sale 1 por el `CLAUDE.md` del `trailer/` preexistente. El perfil informativo es `policy=FULL`, `profile=APPLICATION`. |
+| `gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup`, `git ls-remote origin refs/heads/codex/t-103-unified-note-editor refs/heads/main` y `git show --format='%H %P' --name-only HEAD` | 0. OPEN, listo, SHA y base coincidentes. La ejecución vigente de `verify-required` pasó. La consulta inicial sin acceso de red salió 1. |
+| En client/: `npx vitest run src/features/notes/editor/NoteEditor.test.tsx src/features/free-notes/FreeNotesPage.test.tsx src/features/daily/editor/DailyEditor.test.tsx` y `npx tsc -b` | 0 y 0, 30 pruebas. |
+| En client/: `npx vitest run src/features/notes/editor/NoteEditor.reviewer.test.tsx` | 1. Reproducción temporal en el worktree sobre `0aa40d4`: dos negativos rojos y `---` solo verde. Se fijó explícitamente el cursor al final y se comprobó el JSON después de Enter. |
+| `STARTER_E2E_PROJECT=starter-e2e-t103-review106 bash scripts/e2e.sh --grep 'notes editor:\|free-notes:' --project desktop` | 1, 6/9. XLSX de títulos y negrita pasó. Listas y código expiraron a los 30 s en `checkFreeNoteRestore` durante `Real provider/JWKS/API readiness`, antes de importar. Pasaron el límite nginx, títulos/selección/recarga y los tres ciclos de vida. El caso del editor nuevo falló en el selector de la vista previa de referencia tras recargar (`notes-editor.spec.ts:64`), aunque la captura al fallo mostraba el texto de la referencia. |
+| `STARTER_E2E_PROJECT=starter-e2e-t103-review106-retry bash scripts/e2e.sh --grep 'notes editor:\|free-notes: (lists support\|code blocks)' --project desktop` | 1, 2/3. Pasaron el editor unificado completo, incluida la referencia tras recargar, y la restauración de código. Listas volvió a agotar el plazo de 30 s y quedó sin acreditar. Ambos proyectos completaron cleanup por label propio. |
+| `node scripts/docs-check.mjs`, `git diff --check 727f6ab4..HEAD` y `bash scripts/verify.sh --policy origin/main` | 0 en worktree aislado. Perfil informativo `policy=FULL`, `profile=APPLICATION`. |
 
-Capturas comparadas con la maqueta 01 en `e2e/artifacts/starter-e2e-t103-final/test-results/notes-editor-notes-editor--2c023-reloads-a-unified-free-note-desktop/`, archivos `t103-1280.png` y `t103-375.png`. Orden de herramientas y estilo de trazo verificados. La numeración va de 1 a 8 con un número para las dos líneas SQL. A 375 px hay dos filas de herramientas de 44 px y el estado queda debajo.
-
-Pendiente: revisión independiente y confirmación de las regresiones XLSX con un proyecto propio. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Pendiente la corrección en el mismo PR y el gate diario de las fuentes corregidas, incluida la restauración XLSX de listas con los plazos y aserciones actuales. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
