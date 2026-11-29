@@ -1,6 +1,6 @@
 ---
 id: T-104
-status: draft
+status: in_progress
 priority: P1
 size: L
 milestone: M10
@@ -87,7 +87,7 @@ Si el E2E dirigido supera los 20 minutos, partirlo en dos corridas por patrón y
 
 ## Checkpoint vigente
 
-Sin iniciar. Espera el MERGED de T-103.
+Frontera implementer · Codex (GPT-6). Base verificada: `64ceacf28139029db99387de04fd190b53080715`. Consulta del PR #106, fetch y prueba de ancestría: exit 0. Impacto previsto: navegación y UI de Notas, autosave y consumo de la API de versiones existente. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
