@@ -1,6 +1,6 @@
 ---
 id: T-105
-status: draft
+status: mergeable
 priority: P1
 size: M
 milestone: M10
@@ -9,7 +9,7 @@ depends_on: [T-104]
 branch: codex/t-105-general-history
 role: implementer
 executor: frontier
-pr: null
+pr: 108
 ---
 # T-105 · Historial general de versiones
 
@@ -63,13 +63,37 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Sin iniciar. Espera el MERGED de T-104.
+Frontera reviewer independiente, ronda 2 de 2, Codex (GPT-6), 2026-11-29. Veredicto técnico: APROBADO sobre el HEAD de entrada `49250f0d404d614ffbd3213e778fa7c9434eeb0f` y la base `288472cf659399812b9226c07acd87c02577614c` del PR #108. El SHA técnico es `d3defc9400b7cfd0cb1a78d49102a6ec384d8efb`. Impacto en comportamiento y UI del cliente. API, datos y permisos mantienen el contrato vigente. Pendientes al escribir este checkpoint: publicar la transición documental, verificar CI de ese HEAD y confirmar el squash en GitHub.
+
+| Comando / alcance | Resultado |
+|---|---|
+| `gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefName,headRefOid,baseRefOid,statusCheckRollup`, `git fetch origin main codex/t-105-general-history` y `git diff --name-only d3defc9400b7cfd0cb1a78d49102a6ec384d8efb 49250f0d404d614ffbd3213e778fa7c9434eeb0f` | Exit 0. OPEN, listo, HEAD/base verificados, verify-required SUCCESS. Solo cambiaron STATUS y la tarea desde el SHA técnico. GitHub reportó cero conversaciones de revisión sin resolver. |
+| `npx --no-install vitest run src/features/notes/history` y `npx --no-install vitest run src/features/notes/NotesWorkspace.test.tsx` | Exit 0 en ambos, 10/10 y 8/8. El 409 conserva ambas copias, el autosave reconocido aporta revisión 9 y Recargar exige confirmar otra vez antes de enviar la revisión 12. Dos listas válidas de 10.000 ítems permiten alternar vistas durante el cálculo y acceder a la fila 19.999. |
+| `npx --no-install tsc -b` | Exit 0. |
+| Sonda independiente del LCS, con Node | Exit 0. Longitud exacta frente a una tabla de referencia y reconstrucción de ambas entradas en 16.129 pares de secuencias cortas. La ruta del worker llama al mismo LCS sobre las líneas aplanadas. |
+| `STARTER_E2E_PROJECT=starter-e2e-t105-review2-49250f0 bash scripts/e2e.sh --grep "note history:" --project desktop` | Exit 0, 1/1 contra API real con worker compilado. Cero contenedores, redes y volúmenes por etiqueta tras el cleanup. Captura a 1280 px contrastada con la maqueta 02: dos paneles, selector de vistas, colores y marcas del diff, y las tres acciones completas. |
+| `node scripts/docs-check.mjs`, `git diff --check` y `bash scripts/verify.sh --policy origin/main` | Exit 0. Perfil APPLICATION. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
+
+El sandbox inicial bloqueó la conexión de `gh`, la resolución de npm y el arranque de Git Bash. La repetición autorizada permitió completar las tres comprobaciones en el worktree aislado.
+
+### Hallazgos de la ronda 1
+
+1. **P2 · «Copiar mi texto» entrega el contenido histórico tras un 409.** En `VersionDetail.tsx:194–203`, ambos botones de copia usan `version.document`. Preservar el texto de trabajo previo a la operación, con la revisión reconocida por el autosave si terminó, y usarlo en el aviso de conflicto antes de recargar. Cierre observable: en la prueba 409 con textos distintos, «Copiar mi texto» copia el trabajo, «Copiar texto» copia la versión histórica y Recargar sigue exigiendo una confirmación nueva.
+2. **P2 · Comparar listas válidas largas bloquea el hilo de la interfaz.** `noteDocumentText.ts:9–17` expande cada ítem, pero los 2.000 bloques del contrato se cuentan en el primer nivel y una lista es un bloque. `VersionDetail.tsx:91–94` calcula el LCS cuadrático durante render y monta todas las filas. Mantener el LCS exacto y hacer que el cálculo y la presentación mantengan el panel interactivo con listas válidas cercanas a 1 MiB. Cierre observable: regresión con documentos válidos de 10.000 ítems que comprueba que se puede cambiar de vista durante el cálculo y que la comparación completa conserva las filas esperadas. Mantener la prueba existente de 2.000 líneas en menos de 200 ms.
+
+En la ronda 1, el caso de 2.000 líneas quedó verde. La sonda independiente de 10.000 ítems por lista (930.060 bytes por documento) tardó 574 ms en aplanar y calcular el LCS en el hilo principal, antes de montar las 20.000 filas. El caso se reprodujo en el SHA técnico de la ronda 1.
+
+Las comprobaciones que aún apuntan a la vista legada del Diario en `daily-helpers.ts`, `spaces.spec.ts` y `portability.spec.ts` siguen identificadas para T-106/T-108.
+
 
 ## Correcciones significativas
 
 | Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-11-29 / `00c21db` | La primera compilación E2E encontró una opción ajena a Testing Library y ESLint señaló actualizaciones locales dentro del efecto de pestañas. | Selector de rol exacto con expresión regular y reconciliación de pestañas que separa el estado del componente de la actualización del contexto. | Typecheck, ESLint, regresión de 132 casos y E2E desktop en verde. |
+| 2026-11-29 / `8238848` | La captura mostraba el pie al ras del viewport y el formateador usaba 12 horas. | Ajuste de altura y horas en formato local de 24 h. El E2E exige el botón completo en el viewport antes de capturar. | 7 casos dirigidos y E2E desktop en verde. Captura final revisada a 1280 px. |
+| 2026-11-29 / `d3defc9` | El 409 ofrecía la versión histórica en ambas copias. | La confirmación preserva el trabajo y su revisión. El autosave reconocido actualiza ambos juntos. Si el guardado da 409, se ofrece el borrador local válido. | Tres escenarios comprueban el portapapeles, la revisión 9 del autosave exitoso y la confirmación nueva con revisión 12 tras Recargar. |
+| 2026-11-29 / `d3defc9` | Aplanado y LCS exacto en render, seguidos de un montaje simultáneo de todas las filas. | Web Worker cancelable y páginas de hasta 100 filas, con acceso al resultado completo y al editor histórico. | Dos listas válidas de 10.000 ítems, cambio de modo mientras se calcula, coincidencia exacta, 19.999 filas y navegación hasta la última. Se conserva el umbral previo para 2.000 líneas. |
 
 ## Prompts de salida
 

@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Tarea y contrato | [T-104](tasks/T-104-notes-tabs-cutover.md) · cuarta de [S-118](specs/S-118-notes-tabs.md) |
+| Tarea y contrato | [T-105](tasks/T-105-general-history.md) · quinta de [S-118](specs/S-118-notes-tabs.md) |
 | Estado | `mergeable` |
-| Siguiente acción | Confirmar squash del PR #107 y conciliar T-104 al iniciar T-105 |
-| Rama / PR | `codex/t-104-notes-tabs-cutover` desde `main` · [PR #107](https://github.com/MatiasNicolasAcevedo/devnotes/pull/107) |
+| Siguiente acción | Confirmar el squash del PR #108 y habilitar T-106 |
+| Rama / PR | `codex/t-105-general-history` desde `main` · [PR #108](https://github.com/MatiasNicolasAcevedo/devnotes/pull/108) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -35,10 +35,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de T-105 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
-LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Historial), media/design/notes-tabs/README.md y docs/tasks/T-105-general-history.md.
-PRECONDICIÓN: gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED con mergedAt y mergeCommit.oid válidos. Guardá el mergeCommit.oid que devuelve GitHub en $mergeOid, ejecutá git fetch origin main y comprobá que git merge-base --is-ancestor $mergeOid origin/main sale 0.
-ACCIÓN: creá codex/t-105-general-history desde origin/main. Conciliá T-104 como done y pasá T-105 a in_progress en el primer commit. Reemplazá Historial por el historial general según el contrato de T-105.
-GATE: diario con E2E «note history:» desktop. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: PR publicado y prompt del reviewer en STATUS y al final de la respuesta.
+Actuá como frontera implementer de T-106 en MatiasNicolasAcevedo/devnotes, en una sesión nueva.
+LEER: AGENTS.md, client/AGENTS.md, server/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Retiro del Diario) y docs/tasks/T-106-retire-daily.md.
+PRECONDICIÓN: gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED, con fecha y OID válidos. Guardá mergeCommit.oid en $mergeOid, hacé git fetch origin main y comprobá que git merge-base --is-ancestor $mergeOid origin/main sale 0.
+ACCIÓN: abrí codex/t-106-retire-daily desde main actualizado. Conciliá T-105 como done y pasá T-106 a in_progress en el primer commit. Pasá la lectura lateral y la IA a notas y versiones, y retirá el código y los endpoints del Diario.
+GATE: diario con E2E «side reading:|ai workspace:» desktop. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: PR publicado y prompt del reviewer.
 ```

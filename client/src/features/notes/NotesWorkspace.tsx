@@ -22,6 +22,8 @@ import { useOptionalActiveSpace, useSpaceHref } from '../spaces/spaceContext'
 import { AllNotesPanel } from './AllNotesPanel'
 import { DeleteNoteDialog } from './DeleteNoteDialog'
 import { NoteEditor } from './editor/NoteEditor'
+import { VersionDetail } from './history/VersionDetail'
+import { versionDate } from './history/versionDates'
 import { NoteTabs } from './NoteTabs'
 import { SaveVersionButton } from './SaveVersionButton'
 import {
@@ -31,13 +33,14 @@ import {
   fetchLatestNoteVersion,
   freeNoteInput,
   saveNoteVersion,
+  versionQuery,
   type FreeNote,
   type FreeNoteInput,
   type FreeNoteItem,
 } from './notesApi'
 import { useNotesContext } from './notesContext'
 import { useNoteAutosave } from './useNoteAutosave'
-import { useOpenTabs } from './useOpenTabs'
+import { evictedTabNotice, useNoteTabs, versionIdFromTab, versionTabId } from './useOpenTabs'
 import type { Editor } from '@tiptap/react'
 import MenuItem from '@mui/material/MenuItem'
 
@@ -69,7 +72,7 @@ function PrivateNotesWorkspace() {
   const scope = useFreeNotesScope()
   const notes = useNotesContext()
   const queryClient = useQueryClient()
-  const tabs = useOpenTabs(scope.space, scope.key[1])
+  const tabs = useNoteTabs()
   const href = useSpaceHref()
   const navigate = useNavigate()
   const { state, key: locationKey } = useLocation()
@@ -80,7 +83,10 @@ function PrivateNotesWorkspace() {
       list.data?.pages.flatMap((page) => page.items.map((item) => [item.id, item] as const)),
     ).values(),
   ]
-  const requestedValid = !requestedId || noteIdSchema.safeParse(requestedId).success
+  const requestedValid =
+    !requestedId ||
+    noteIdSchema.safeParse(requestedId).success ||
+    (!!versionIdFromTab(requestedId) && tabs.ids.includes(requestedId))
   const id =
     requestedValid && state !== noActiveTab
       ? (requestedId ?? tabs.active ?? items[0]?.id ?? null)
@@ -108,7 +114,17 @@ function PrivateNotesWorkspace() {
   const registerActiveNote = useCallback((actions: ActiveNoteActions | null) => {
     activeNote.current = actions
   }, [])
-  const ids = [...new Set([...tabs.ids, ...(id ? [id] : [])])]
+  const versionId = id ? versionIdFromTab(id) : null
+  const ids = [...new Set([...tabs.ids, ...(id ? [id] : [])])].filter(
+    (tabId) => !versionIdFromTab(tabId),
+  )
+  const versionIds = tabs.ids.flatMap((tabId) => {
+    const versionId = versionIdFromTab(tabId)
+    return versionId ? [versionId] : []
+  })
+  const versions = useQueries({
+    queries: versionIds.map((versionId) => versionQuery(scope, versionId)),
+  })
   const details = useQueries({
     queries: ids.map((tabId) => ({
       queryKey: freeNoteDetailKey(scope.key, tabId),
@@ -117,9 +133,13 @@ function PrivateNotesWorkspace() {
     })),
   })
   const current = id ? details[ids.indexOf(id)] : undefined
-  const missing = ids.find(
-    (_, index) => details[index].error instanceof ApiError && details[index].error.status === 404,
+  const expired = versionIds.find(
+    (_, index) => versions[index].error instanceof ApiError && versions[index].error.status === 404,
   )
+  const missing =
+    ids.find(
+      (_, index) => details[index].error instanceof ApiError && details[index].error.status === 404,
+    ) ?? (expired ? versionTabId(expired) : undefined)
   const [loaded, setLoaded] = useState<{ id: string; note: FreeNote } | null>(null)
   if (
     loaded?.id !== id &&
@@ -150,29 +170,45 @@ function PrivateNotesWorkspace() {
 
   // Reconciliar la URL y las preferencias del dispositivo con las respuestas de esta cuenta.
   const missingKey = missing ? `${locationKey}/${missing}` : null
-  const dismissed = removed?.id === id && removed.locationKey === locationKey
-  if (!requestedValid && redirect?.locationKey !== locationKey) {
-    setAnnouncement('La nota ya no existe')
-    setRedirect({ locationKey, next: tabs.active })
-  } else if (missing && missingKey !== lastMissing) {
-    setLastMissing(missingKey)
-    setAnnouncement('La nota ya no existe')
-    const next = tabs.close(missing)
-    if (missing === id) setRedirect({ locationKey, next })
-  } else if (
+  const dismissed = removed?.id === (requestedId ?? id) && removed.locationKey === locationKey
+  const tabToOpen =
     !dismissed &&
     !missing &&
     id &&
-    current?.data &&
-    !current.isError &&
+    (versionId || (current?.data && !current.isError)) &&
     tabs.active !== id
-  ) {
-    const evicted = tabs.open(id)
-    if (evicted) {
-      const title = titles[evicted] ?? details[ids.indexOf(evicted)]?.data?.title
-      setAnnouncement(title ? `Se cerró la pestaña ${title}` : 'Se cerró la pestaña menos usada')
+      ? id
+      : null
+  const evicted = tabToOpen ? tabs.evictionFor(tabToOpen) : undefined
+  if (!requestedValid && !dismissed && redirect?.locationKey !== locationKey) {
+    setAnnouncement(
+      requestedId && versionIdFromTab(requestedId)
+        ? 'La pestaña de versión ya no está abierta'
+        : 'La nota ya no existe',
+    )
+    setRedirect({ locationKey, next: tabs.active })
+  } else if (missing && missingKey !== lastMissing) {
+    setLastMissing(missingKey)
+    setAnnouncement(
+      versionIdFromTab(missing) ? 'Esta versión ya no está disponible' : 'La nota ya no existe',
+    )
+    if (missing === id) {
+      const next =
+        tabs.active === missing
+          ? (tabs.recent.find((tabId) => tabId !== missing) ?? null)
+          : tabs.active
+      setRedirect({ locationKey, next })
     }
+  } else if (evicted) {
+    const title = titles[evicted] ?? details[ids.indexOf(evicted)]?.data?.title
+    const notice = title ? `Se cerró la pestaña ${title}` : evictedTabNotice
+    if (announcement !== notice) setAnnouncement(notice)
   }
+  const missingOpenTab = missing && tabs.ids.includes(missing) ? missing : null
+  useLayoutEffect(() => {
+    if (missingOpenTab) tabs.close(missingOpenTab)
+    else if (tabToOpen) tabs.open(tabToOpen)
+  }, [missingOpenTab, tabToOpen, tabs])
 
   useEffect(() => {
     if (redirect?.locationKey === locationKey) go(redirect.next, true)
@@ -260,6 +296,7 @@ function PrivateNotesWorkspace() {
       if (!scope.isCurrent()) return
       forget(note.id)
       scope.invalidate(note.id, true)
+      void queryClient.invalidateQueries({ queryKey: [...scope.key, 'note-versions'] })
       setSelected(null)
     } catch (error) {
       if (!scope.isCurrent()) return
@@ -301,20 +338,33 @@ function PrivateNotesWorkspace() {
         Notas
       </Typography>
       <NoteTabs
-        tabs={tabs.ids.map((tabId) => ({
-          id: tabId,
-          title:
-            titles[tabId] ??
-            details[ids.indexOf(tabId)]?.data?.title ??
-            items.find((item) => item.id === tabId)?.title ??
-            'Nota',
-        }))}
+        tabs={tabs.ids.map((tabId) => {
+          const versionId = versionIdFromTab(tabId)
+          if (versionId) {
+            const version = versions[versionIds.indexOf(versionId)]?.data
+            return {
+              id: tabId,
+              title: version
+                ? `${version.noteTitle} · versión del ${versionDate(version.savedAt)}`
+                : 'Versión',
+            }
+          }
+          return {
+            id: tabId,
+            title:
+              titles[tabId] ??
+              details[ids.indexOf(tabId)]?.data?.title ??
+              items.find((item) => item.id === tabId)?.title ??
+              'Nota',
+          }
+        })}
         active={id}
         editing={readyId === renameId && id === renameId ? renameId : null}
         select={select}
         close={close}
         move={tabs.move}
         startRename={(target) => {
+          if (versionIdFromTab(target)) return
           setRenameId(target)
           select(target)
         }}
@@ -329,8 +379,10 @@ function PrivateNotesWorkspace() {
         panelTrigger={panelTrigger}
         count={list.isSuccess && !list.hasNextPage ? items.length : undefined}
       />
-      <Box aria-live="polite" sx={{ minHeight: announcement ? undefined : 0 }}>
-        {announcement && <Typography variant="caption">{announcement}</Typography>}
+      <Box aria-live="polite">
+        {(announcement || state === evictedTabNotice) && (
+          <Typography variant="caption">{announcement || evictedTabNotice}</Typography>
+        )}
       </Box>
       {createError != null && !panel && (
         <ErrorAlert
@@ -338,7 +390,16 @@ function PrivateNotesWorkspace() {
           onRetry={() => void create(attempt.current?.input.title ?? 'Sin título', true)}
         />
       )}
-      {loaded && loaded.id === id && missing !== id ? (
+      {id && versionId ? (
+        <Box
+          role="tabpanel"
+          id="note-tab-panel"
+          aria-labelledby={`note-tab-${id}`}
+          sx={{ display: 'flex', height: 'var(--notes-writing-height)', minHeight: 300 }}
+        >
+          <VersionDetail key={versionId} id={versionId} scope={scope} />
+        </Box>
+      ) : loaded && loaded.id === id && missing !== id ? (
         <Box role="tabpanel" id="note-tab-panel" aria-labelledby={`note-tab-${id}`}>
           <ActiveNote
             key={`${id}/${loaded.note.revision}`}
@@ -437,6 +498,7 @@ function ActiveNote({
   onMissing: () => void
 }) {
   const notes = useNotesContext()
+  const queryClient = useQueryClient()
   const [versionBusy, setVersionBusy] = useState(false)
   const autosave = useNoteAutosave(initial, scope, versionBusy)
   const [editor, setEditor] = useState<Editor | null>(null)
@@ -469,7 +531,9 @@ function ActiveNote({
       },
     })
     const detach = notes?.attach({
+      id: initial.id,
       pending: () => autosave.pending() || savingVersion.current !== null,
+      draftDocument: () => autosave.draft.document,
       flush: async () => {
         await autosave.flush()
         await savingVersion.current
@@ -500,6 +564,7 @@ function ActiveNote({
       if (!scope.isCurrent()) return
       setVersion(result)
       void lastVersion.refetch()
+      void queryClient.invalidateQueries({ queryKey: [...scope.key, 'note-versions'] })
     })()
       .catch((error: unknown) => {
         if (!scope.isCurrent()) return
