@@ -1,6 +1,6 @@
 ---
 id: T-105
-status: changes_requested
+status: in_review
 priority: P1
 size: M
 milestone: M10
@@ -63,23 +63,25 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Frontera reviewer independiente, Codex (GPT-6), 2026-11-29, ronda 1 de 2. [PR #108](https://github.com/MatiasNicolasAcevedo/devnotes/pull/108). HEAD revisado `d8c2dfd67ea8f8c1dccc11664f1bc259905c73ed`, base `288472cf659399812b9226c07acd87c02577614c`, SHA técnico `8238848d7889474ba63dc7a031771218dc939760`. Veredicto: **CAMBIOS REQUERIDOS**. Pendiente: corregir los dos hallazgos en el mismo PR y repetir el gate. La revisión aborda comportamiento y UI de cliente bajo el contrato vigente de API, permisos y datos.
+Frontera implementer de corrección, Codex (GPT-6), 2026-11-29, preparación de la ronda 2 de 2 del [PR #108](https://github.com/MatiasNicolasAcevedo/devnotes/pull/108). Se verificó el checkpoint de la ronda 1 en el HEAD remoto `f01d1f8caa1acc0617871178a1b7ff5504d46a03` y en la base `288472cf659399812b9226c07acd87c02577614c`. SHA técnico corregido `d3defc9400b7cfd0cb1a78d49102a6ec384d8efb`. Impacto en comportamiento y UI del cliente. API, permisos y persistencia siguen el contrato vigente. Pendiente: veredicto de la revisión independiente sobre el HEAD publicado.
 
 | Comando / alcance | Resultado |
 |---|---|
-| `gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup`; `git fetch origin main codex/t-105-general-history` | Exit 0. OPEN, listo, `verify-required SUCCESS`. Ambas referencias remotas coinciden. |
-| `git diff --name-only 8238848d7889474ba63dc7a031771218dc939760 $reviewHead` | Exit 0. Solo STATUS y T-105. |
-| `npx --no-install vitest run src/features/notes/history`; `npx --no-install tsc -b` en client/ | Exit 0. Siete pruebas, incluidas etiquetas con reloj fijo, confirmación, 409, pestaña temporal, Copiar y el presupuesto de 2.000 líneas. |
-| `STARTER_E2E_PROJECT=starter-e2e-t105-review-d8c2dfd bash scripts/e2e.sh --grep "note history:" --project desktop` | Exit 0, 1/1. Demostró autosave al salir, comparación con el trabajo, restauración, respaldo y pestaña de solo lectura que desaparece al recargar. Cero contenedores, redes y volúmenes por label al término. |
-| Captura independiente de 1280 × 800 versus maqueta 02 | Aviso arriba, búsqueda y lista a la izquierda, comparación y acciones visibles a la derecha. Márgenes, navegación y controles del shell MUI. Captura local `.orchestrator/t105-review-evidence/note-history-1280.png`. |
-| `node scripts/docs-check.mjs`; `git diff --check origin/main...HEAD`; `bash scripts/verify.sh --policy origin/main` | Exit 0 en el worktree aislado. Perfil APPLICATION. El docs-check del checkout del dueño devuelve exit 1 por el archivo local sin seguimiento `trailer/CLAUDE.md`. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
-| `npx --no-install vitest run src/features/notes/history/ReviewerConflict.test.tsx -t 'tras un 409'` | Exit 1 en una copia temporal de la prueba existente: «Copiar mi texto» devolvió «Texto anterior» y se esperaba «Contenido de trabajo». |
-| `npx --no-install vitest run src/features/notes/history/ReviewerCost.test.ts` | Sonda temporal: ambos documentos pasan el esquema, 930.060 bytes por documento, 10.000 ítems por lista y 20.000 filas correctas. Aplanado y LCS tardaron 574 ms sin montaje del DOM. Exit 1 al comparar con 200 ms como sonda, un umbral contractual solo para el caso de 2.000 líneas. |
+| `gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,headRefName,headRefOid,baseRefOid` y `git fetch origin main codex/t-105-general-history` | Exit 0. OPEN. HEAD y base locales coinciden con el PR. |
+| `npx --no-install vitest run src/features/notes/history -t 'tras un 409\|autosave propio\|listas largas'` antes del arreglo | Exit 1. Las dos regresiones de copia reprodujeron la entrega del texto histórico. La evidencia previa del costo de comparación está en los hallazgos de ronda 1. |
+| `npx --no-install vitest run src/features/notes/history` y `npx --no-install vitest run src/features/notes/NotesWorkspace.test.tsx` en client/ | Exit 0 en corridas separadas, 10/10 en Historial y 8/8 en pestañas. El intento combinado durante la compilación E2E había dado exit 1 por esperas vencidas de roles preexistentes. Se mantuvieron los deadlines. |
+| `npx --no-install tsc -b` y `npx --no-install eslint src/features/notes/history src/features/notes/NotesProvider.tsx src/features/notes/NotesWorkspace.tsx src/features/notes/notesContext.ts --max-warnings 0` en client/ | Exit 0 en ambos. |
+| `STARTER_E2E_PROJECT=starter-e2e-t105-r2-d3defc9 bash scripts/e2e.sh --grep "note history:" --project desktop` | Exit 0, 1/1 contra la API real sobre el SHA técnico. El navegador ejecutó el worker compilado. Cero contenedores, redes y volúmenes por etiqueta después del cleanup. |
+| `node scripts/docs-check.mjs` | Exit 0 en una copia limpia de los archivos versionados con este checkpoint. En el checkout del dueño, exit 1 por el archivo local sin seguimiento `trailer/CLAUDE.md`. |
+| `git diff --check` y `bash scripts/verify.sh --policy origin/main` | Exit 0. Perfil APPLICATION. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
+| CI | `verify-required` en el HEAD del PR. El prompt de ronda 2 exige verificar la ejecución exacta en GitHub. |
 
 ### Hallazgos de la ronda 1
 
 1. **P2 · «Copiar mi texto» entrega el contenido histórico tras un 409.** En `VersionDetail.tsx:194–203`, ambos botones de copia usan `version.document`. Preservar el texto de trabajo previo a la operación, con la revisión reconocida por el autosave si terminó, y usarlo en el aviso de conflicto antes de recargar. Cierre observable: en la prueba 409 con textos distintos, «Copiar mi texto» copia el trabajo, «Copiar texto» copia la versión histórica y Recargar sigue exigiendo una confirmación nueva.
 2. **P2 · Comparar listas válidas largas bloquea el hilo de la interfaz.** `noteDocumentText.ts:9–17` expande cada ítem, pero los 2.000 bloques del contrato se cuentan en el primer nivel y una lista es un bloque. `VersionDetail.tsx:91–94` calcula el LCS cuadrático durante render y monta todas las filas. Mantener el LCS exacto y hacer que el cálculo y la presentación mantengan el panel interactivo con listas válidas cercanas a 1 MiB. Cierre observable: regresión con documentos válidos de 10.000 ítems que comprueba que se puede cambiar de vista durante el cálculo y que la comparación completa conserva las filas esperadas. Mantener la prueba existente de 2.000 líneas en menos de 200 ms.
+
+En la ronda 1, el caso de 2.000 líneas quedó verde. La sonda independiente de 10.000 ítems por lista (930.060 bytes por documento) tardó 574 ms en aplanar y calcular el LCS en el hilo principal, antes de montar las 20.000 filas. El caso se reprodujo en el SHA técnico de la ronda 1.
 
 Las comprobaciones que aún apuntan a la vista legada del Diario en `daily-helpers.ts`, `spaces.spec.ts` y `portability.spec.ts` siguen identificadas para T-106/T-108.
 
@@ -90,6 +92,8 @@ Las comprobaciones que aún apuntan a la vista legada del Diario en `daily-helpe
 |---|---|---|---|
 | 2026-11-29 / `00c21db` | La primera compilación E2E encontró una opción ajena a Testing Library y ESLint señaló actualizaciones locales dentro del efecto de pestañas. | Selector de rol exacto con expresión regular y reconciliación de pestañas que separa el estado del componente de la actualización del contexto. | Typecheck, ESLint, regresión de 132 casos y E2E desktop en verde. |
 | 2026-11-29 / `8238848` | La captura mostraba el pie al ras del viewport y el formateador usaba 12 horas. | Ajuste de altura y horas en formato local de 24 h. El E2E exige el botón completo en el viewport antes de capturar. | 7 casos dirigidos y E2E desktop en verde. Captura final revisada a 1280 px. |
+| 2026-11-29 / `d3defc9` | El 409 ofrecía la versión histórica en ambas copias. | La confirmación preserva el trabajo y su revisión. El autosave reconocido actualiza ambos juntos. Si el guardado da 409, se ofrece el borrador local válido. | Tres escenarios comprueban el portapapeles, la revisión 9 del autosave exitoso y la confirmación nueva con revisión 12 tras Recargar. |
+| 2026-11-29 / `d3defc9` | Aplanado y LCS exacto en render, seguidos de un montaje simultáneo de todas las filas. | Web Worker cancelable y páginas de hasta 100 filas, con acceso al resultado completo y al editor histórico. | Dos listas válidas de 10.000 ítems, cambio de modo mientras se calcula, coincidencia exacta, 19.999 filas y navegación hasta la última. Se conserva el umbral previo para 2.000 líneas. |
 
 ## Prompts de salida
 

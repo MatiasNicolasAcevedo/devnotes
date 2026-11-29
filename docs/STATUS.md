@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-105](tasks/T-105-general-history.md) · quinta de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `changes_requested` |
-| Siguiente acción | Corregir los dos hallazgos de la ronda 1 del PR #108 |
+| Estado | `in_review` |
+| Siguiente acción | Segunda revisión independiente del PR #108 |
 | Rama / PR | `codex/t-105-general-history` desde `main` · [PR #108](https://github.com/MatiasNicolasAcevedo/devnotes/pull/108) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -35,10 +35,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de corrección de T-105 en MatiasNicolasAcevedo/devnotes. Sesión nueva y distinta de la reviewer.
-LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Historial) y docs/tasks/T-105-general-history.md (ronda 1).
-PRECONDICIÓN: gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,headRefName,headRefOid,baseRefOid confirma OPEN en codex/t-105-general-history. Hacé fetch y verificá que el HEAD remoto incluye el checkpoint changes_requested de la ronda 1.
-ACCIÓN: en el mismo PR, corregí los dos hallazgos. En el 409 de Restaurar, «Copiar mi texto» debe copiar el contenido de trabajo previo al conflicto, incluido el autosave propio si completó, y «Copiar texto» debe seguir copiando la versión histórica. Evitá que el LCS y la presentación de listas válidas cercanas a 1 MiB bloqueen la interacción, conservando el LCS exacto. Agregá las regresiones indicadas en la tarea y publicá el HEAD corregido para la segunda revisión independiente.
-GATE: diario con componentes de Historial, typecheck, E2E «note history:» desktop con namespace propio, docs-check y verify-required. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: PR #108 actualizado, evidencia por hallazgo y prompt de reviewer para la ronda 2.
+Actuá como frontera reviewer independiente de T-105, ronda 2 de 2, en MatiasNicolasAcevedo/devnotes. Abrí una sesión nueva y distinta de la implementer.
+LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Historial), media/design/notes-tabs/README.md y docs/tasks/T-105-general-history.md.
+PRECONDICIÓN: gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefName,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, listo, rama codex/t-105-general-history y verify-required SUCCESS. Guardá headRefOid en $reviewHead. Hacé fetch de la rama y main, verificá que las referencias coincidan con los OID del PR y comprobá git diff --name-only d3defc9400b7cfd0cb1a78d49102a6ec384d8efb $reviewHead. Solo se admiten docs/STATUS.md y docs/tasks/T-105-general-history.md entre el SHA técnico y el HEAD publicado.
+ACCIÓN: comprobá las dos copias separadas ante el 409, el autosave propio y la nueva confirmación tras Recargar. Revisá que el Web Worker ejecute el LCS exacto y que se pueda cambiar de vista con la comparación pendiente y recorrer sus 19.999 filas. Contrastá el detalle con la maqueta 02. Repetí los componentes, typecheck y el E2E «note history:» desktop con un namespace propio. Si aprobás, hacé squash ligado al headRefOid revisado y confirmá MERGED con gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Si quedan hallazgos, entregalos a frontera o al dueño.
+GATE: diario. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: veredicto de la ronda 2, evidencia por hallazgo y prompt vigente.
 ```
