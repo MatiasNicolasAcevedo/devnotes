@@ -9,16 +9,14 @@ import Toolbar from '@mui/material/Toolbar'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import Typography from '@mui/material/Typography'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Link as RouterLink, matchPath, useLocation } from 'react-router'
+import { Link as RouterLink, Outlet, matchPath, useLocation } from 'react-router'
 import { SessionAlerts } from '../features/auth/SessionAlerts'
 import { AiNavbar } from '../features/ai/AiNavbar'
 import { AiProvider } from '../features/ai/AiProvider'
 import { DemoLink } from '../features/demo/DemoLink'
 import { SessionControls } from '../features/auth/SessionControls'
 import { useSession } from '../features/auth/sessionContext'
-import { DailyDraftWorkspace } from '../features/daily/DailyDraftNavigation'
-import { DailyCopyRecoveryProvider } from '../features/daily/DailyDraftProvider'
-import { FreeNotesProvider } from '../features/free-notes/FreeNotesProvider'
+import { NotesProvider } from '../features/notes/NotesProvider'
 import { ImageDraftContext } from '../features/ocr/imageDraftContext'
 import { SideReadingProvider } from '../features/side-reading/SideReadingProvider'
 import { SpaceNavigation } from '../features/spaces/SpaceNavigation'
@@ -44,27 +42,18 @@ export function AppShell() {
     <SpaceProvider owner={owner}>
       <ImageDraftContext.Provider value={{ imageEdited, setImageEdited }}>
         <AiProvider>
-          <FreeNotesProvider key={owner}>
+          <NotesProvider>
             <AppShellContent navigationRoot={navigationRoot}>
-              <DailyCopyRecoveryProvider key={owner}>
-                <SpaceWorkspaces owner={owner} navigationRoot={navigationRoot} />
-              </DailyCopyRecoveryProvider>
+              <SpaceWorkspaces owner={owner} />
             </AppShellContent>
-          </FreeNotesProvider>
+          </NotesProvider>
         </AiProvider>
       </ImageDraftContext.Provider>
     </SpaceProvider>
   )
 }
 
-/** Borradores de voz y diario de una identidad en el espacio confirmado, con el coordinador de transición encima del outlet. */
-function SpaceWorkspaces({
-  owner,
-  navigationRoot,
-}: {
-  owner: string
-  navigationRoot: RefObject<HTMLDivElement | null>
-}) {
+function SpaceWorkspaces({ owner }: { owner: string }) {
   const { status } = useSession()
   const { pathname } = useLocation()
   const space = useOptionalActiveSpace()
@@ -73,17 +62,7 @@ function SpaceWorkspaces({
     <VoiceDraftProvider key={`${owner}/${space ?? ''}`} owner={owner} active={voiceActive}>
       <SideReadingProvider>
         <VoiceDraftNavigation>
-          {(outletOverride, bypassDailyLinks) => (
-            <DailyDraftWorkspace
-              owner={owner}
-              space={space}
-              outletOverride={outletOverride}
-              bypassLinkFlush={bypassDailyLinks}
-              navigationRoot={navigationRoot}
-            >
-              {(outlet) => <SpaceNavigation>{outlet}</SpaceNavigation>}
-            </DailyDraftWorkspace>
-          )}
+          {(outletOverride) => <SpaceNavigation>{outletOverride ?? <Outlet />}</SpaceNavigation>}
         </VoiceDraftNavigation>
       </SideReadingProvider>
     </VoiceDraftProvider>
@@ -173,11 +152,10 @@ function AppShellContent({
 }) {
   const { status } = useSession()
   const { pathname } = useLocation()
-  const daily = matchPath('/notes/:date?', pathname) != null
-  const freeNotes = matchPath({ path: '/free-notes', end: false }, pathname) != null
+  const notes = matchPath('/notes/:id?', pathname) != null
   const narrowFinePointer = useMediaQuery(COMPACT_WRITING_VIEWPORT, { noSsr: true })
-  const compactWriting = status === 'authenticated' && (daily || freeNotes) && narrowFinePointer
-  const headerHeight = compactWriting ? 32 : daily ? 48 : 56
+  const compactWriting = status === 'authenticated' && notes && narrowFinePointer
+  const headerHeight = compactWriting ? 32 : notes ? 48 : 56
   const desktop = useMediaQuery('(min-width: 768px)', { noSsr: true })
   // Datos sigue siendo un enlace del shell para el coordinador de navegación diaria.
   const menuContainer = () => navigationRoot.current
@@ -221,8 +199,8 @@ function AppShellContent({
             spacing={desktop ? 1 : 0.5}
             sx={{ ml: 'auto', flexShrink: 0, alignItems: 'center' }}
           >
-            {!desktop && <DemoLink />}
             <ServerStatus compact={!desktop} />
+            {!desktop && <DemoLink />}
             <AiNavbar />
             <SessionControls menuContainer={menuContainer} />
           </Stack>
@@ -230,7 +208,7 @@ function AppShellContent({
       </AppBar>
       <Container
         component="main"
-        maxWidth="lg"
+        maxWidth={notes ? false : 'lg'}
         disableGutters
         sx={{
           flexGrow: 1,
@@ -244,21 +222,16 @@ function AppShellContent({
             xs: 'max(8px, env(safe-area-inset-right))',
             sm: 'max(16px, env(safe-area-inset-right))',
           },
-          py: daily ? 0.5 : { xs: 1, sm: 1.5 },
+          py: notes ? 0.5 : { xs: 1, sm: 1.5 },
         }}
       >
         <Stack
           spacing={1}
           sx={{
-            height: daily && !desktop ? '100%' : undefined,
-            // En escritorio el Diario suma 8 px del main y 8 px de separación antes de la tarjeta.
-            '--daily-editor-height':
-              daily && desktop
-                ? `calc(100dvh - ${headerHeight}px - env(safe-area-inset-top) - 16px)`
-                : undefined,
-            '--free-writing-height': desktop
-              ? `calc(100dvh - ${headerHeight}px - env(safe-area-inset-top) - 24px)`
-              : `calc(100dvh - ${headerHeight}px - 48px - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))`,
+            minWidth: 0,
+            '--notes-writing-height': desktop
+              ? `calc(100dvh - ${headerHeight}px - 60px - env(safe-area-inset-top))`
+              : `calc(100dvh - ${headerHeight}px - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom))`,
           }}
         >
           <SessionAlerts />

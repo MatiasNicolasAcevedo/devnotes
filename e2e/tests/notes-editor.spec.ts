@@ -1,3 +1,4 @@
+import { createTab } from './notes-tabs-helpers';
 import { csrfHeaders, expect, login, test } from './fixtures';
 
 test('notes editor: formats, numbers and reloads a unified free note', async ({ page, identity }, testInfo) => {
@@ -8,9 +9,7 @@ test('notes editor: formats, numbers and reloads a unified free note', async ({ 
   });
   expect(reference.status()).toBe(201);
 
-  await page.goto('/free-notes/new?space=work');
-  await page.getByRole('textbox', { name: 'Título' }).fill('Nota ficticia T-103');
-  const editor = page.getByRole('textbox', { name: 'Contenido' });
+  const editor = await createTab(page, 'Nota ficticia T-103');
   const toolbar = page.getByRole('toolbar', { name: 'Herramientas del editor' });
   const button = (name: string) => toolbar.getByRole('button', { name, exact: true });
   const type = (text: string) => page.keyboard.insertText(text);
@@ -58,8 +57,7 @@ test('notes editor: formats, numbers and reloads a unified free note', async ({ 
   await type('SELECT 1');
   await editor.press('Enter');
   await type('SELECT 2');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Editar nota' })).toBeVisible();
+  await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
   await page.reload();
 
   await expect(editor.getByRole('heading', { level: 2 })).toHaveText('Guía de lanzamiento');

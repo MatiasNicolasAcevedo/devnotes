@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Browser, Page } from '@playwright/test';
+import { createTab, notesResource, openAllNotes } from './notes-tabs-helpers';
 import { csrfHeaders, expect, login, readiness, test } from './fixtures';
 
 // Dos identidades con las mismas claves OIDC, sin reiniciar el stack durante la restauración.
@@ -117,8 +118,8 @@ async function checkFreeNoteRestore(
       headers, multipart: { file },
     });
     expect(result.status()).toBe(201);
-    await restored.goto('/free-notes?space=work');
-    await restored.getByRole('link', { name: title }).click();
+    await restored.goto('/notes?space=work');
+    await expect(restored.getByRole('tab', { name: title })).toHaveAttribute('aria-selected', 'true');
     await checkNote(restored);
   } finally {
     await restore.close();
@@ -129,9 +130,7 @@ restoreTest('free-notes: lists support editing, clipboard, reload and XLSX v4 re
   page, context, browser, identity, isMobile, oidcMode,
 }) => {
   const sourceUser = await login(page, identity, oidcMode);
-  await page.goto('/free-notes/new?space=work');
-  const title = page.getByRole('textbox', { name: 'Título' });
-  const body = page.getByRole('textbox', { name: 'Contenido' });
+  const body = await createTab(page, 'T-082 listas ficticias');
   const format = async (name: string) => {
     if (name === 'Sin lista') {
       await page.getByRole('button', { name: 'Más herramientas' }).click();
@@ -141,7 +140,6 @@ restoreTest('free-notes: lists support editing, clipboard, reload and XLSX v4 re
     }
     await expect(body).toBeFocused();
   };
-  await title.fill('T-082 listas ficticias');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.evaluate(() => navigator.clipboard.writeText('Preparar\nComprobar'));
   await body.press('Control+v');
@@ -231,8 +229,7 @@ restoreTest('free-notes: lists support editing, clipboard, reload and XLSX v4 re
     await expect(editor.locator('li ul, li ol')).toHaveCount(0);
   };
   await expectLists(body);
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Editar nota' })).toBeVisible();
+  await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
   await page.reload();
   await expectLists(body);
 
@@ -261,10 +258,8 @@ restoreTest('free-notes: code blocks preserve clipboard, undo and XLSX v4', asyn
   const width = isMobile ? 320 : 768;
   await page.setViewportSize({ width, height: 700 });
   const sourceUser = await login(page, identity, oidcMode);
-  await page.goto('/free-notes/new?space=work');
   const title = 'T-083 código ficticio';
-  await page.getByRole('textbox', { name: 'Título' }).fill(title);
-  const editor = page.getByRole('textbox', { name: 'Contenido' });
+  const editor = await createTab(page, title);
   const card = editor.locator('.free-note-code');
   const code = card.locator('code');
   const paragraph = editor.locator(':scope > p');
@@ -347,8 +342,7 @@ restoreTest('free-notes: code blocks preserve clipboard, undo and XLSX v4', asyn
   await expect.poll(codeOffset).toBe(existingOffset);
   await expect(paragraph).toHaveText(['Después']);
 
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Editar nota' })).toBeVisible();
+  await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
   await page.reload();
   await expect(card).toHaveAttribute('data-language', 'sql');
   await expectCode(code, snippet);
@@ -371,7 +365,7 @@ restoreTest('free-notes: code blocks preserve clipboard, undo and XLSX v4', asyn
 
 async function expectFreeNoteFormat(note: Page, title: string) {
   const content = note.getByRole('textbox', { name: 'Contenido' });
-  await expect(note.getByRole('textbox', { name: 'Título' })).toHaveValue(title);
+  await expect(note.getByRole('tab', { name: title })).toHaveAttribute('aria-selected', 'true');
   await expect(content.locator('h1')).toHaveText('Alfa beta gamma');
   await expect(content.locator('h1 strong')).toHaveText('beta');
   await expect(content.locator('h2 strong')).toHaveText('Tema');
@@ -384,10 +378,8 @@ test('free-notes: headings preserve selection, lists, code and reload', async ({
   page, context, identity,
 }) => {
   await login(page, identity);
-  await page.goto('/free-notes/new?space=work');
   const title = 'T-084 formato ficticio';
-  await page.getByRole('textbox', { name: 'Título' }).fill(title);
-  const body = page.getByRole('textbox', { name: 'Contenido' });
+  const body = await createTab(page, title);
   const paragraphs = body.locator(':scope > p');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.evaluate(() => navigator.clipboard.writeText('Alfa beta gamma\nTema\nDetalle\nPunto\nSELECT 1'));
@@ -467,8 +459,7 @@ test('free-notes: headings preserve selection, lists, code and reload', async ({
   await expect(body.locator('code')).toHaveText('SELECT 1');
   await expect(body.locator('code strong')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Editar nota' })).toBeVisible();
+  await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
   await page.reload();
   await expectFreeNoteFormat(page, title);
 
@@ -516,146 +507,74 @@ restoreTest('free-notes: headings and bold restore from XLSX v4', async ({ page,
   await checkFreeNoteRestore(page, browser, sourceUser, title, (note) => expectFreeNoteFormat(note, title));
 });
 
-test('free-notes: lifecycle with draft guard, space and diary date', async ({ page, identity, isMobile }) => {
-  await page.setViewportSize({ width: isMobile ? 320 : 768, height: 700 });
+test('free-notes: lifecycle keeps autosaved work private to the space and deletes only on confirmation', async ({ page, identity }) => {
   await login(page, identity);
-  await page.goto('/notes/2025-06-17?space=work');
-  await page.getByRole('link', { name: 'Libres', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: 'Navegación principal' })
-    .getByRole('link', { name: 'Notas' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText('Todavía no hay notas libres')).toBeVisible();
-  const fresh = page.getByRole('link', { name: 'Nueva nota' });
-  await fresh.click();
-
-  const title = page.getByRole('textbox', { name: 'Título' });
-  const body = page.getByRole('textbox', { name: 'Contenido' });
-  await expect(title).toBeFocused();
-  await title.fill('T-080 borrador');
-  await body.pressSequentially('Primer parrafo');
-  await body.press('Enter');
-  await body.pressSequentially('Segundo parrafo');
-  await page.getByRole('link', { name: 'Libres', exact: true }).click();
-  const guard = page.getByRole('dialog', { name: /Guardar los cambios/ });
-  await guard.getByRole('button', { name: 'Seguir editando' }).click();
-  await expect(title).toHaveValue('T-080 borrador');
-  await page.getByRole('link', { name: 'Libres', exact: true }).click();
-  await guard.getByRole('button', { name: 'Guardar', exact: true }).click();
-
-  await page.getByRole('link', { name: /T-080 borrador/ }).click();
-  await title.fill('T-080 renombrada');
-  await body.locator('p').last().click();
-  await body.press('End');
-  await body.pressSequentially(' guardado');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByText('Guardada', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Libres', exact: true }).click();
-  await page.getByRole('link', { name: /T-080 renombrada/ }).click();
-  await expect(title).toHaveValue('T-080 renombrada');
-  await expect(body.locator('p')).toHaveText(['Primer parrafo', 'Segundo parrafo guardado']);
-  await title.fill('T-080 segunda edición');
-  await body.locator('p').last().click();
-  await body.press('End');
-  await body.pressSequentially(' otra vez');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByText('Guardada', { exact: true })).toBeVisible();
-  const savedUrl = page.url();
-  await page.reload();
-  await expect(title).toHaveValue('T-080 segunda edición');
-  await expect(body.locator('p')).toHaveText(['Primer parrafo', 'Segundo parrafo guardado otra vez']);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(isMobile ? 320 : 768);
-
-  await title.fill('Cambio que se descarta');
+  const editor = await createTab(page, 'Nota de Trabajo');
+  await editor.fill('Texto privado de Trabajo');
+  const work = notesResource(page);
   await page.getByRole('button', { name: 'Espacio: Trabajo' }).click();
   await page.getByRole('menuitemradio', { name: 'Personal' }).click();
-  await guard.getByRole('button', { name: 'Descartar' }).click();
-  await expect(page.getByText('Todavía no hay notas libres')).toBeVisible();
-  const personalUrl = new URL(savedUrl);
-  personalUrl.searchParams.set('space', 'personal');
-  await page.goto(personalUrl.href);
-  await expect(page.getByText('La nota libre no está disponible.')).toBeVisible();
-  await page.goto(savedUrl);
-  await expect(title).toHaveValue('T-080 segunda edición');
-  await page.getByRole('link', { name: 'Libres', exact: true }).click();
+  await expect(page).toHaveURL(/\/notes\?space=personal$/);
+  await expect(page.getByText('Todavía no hay notas')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Nota de Trabajo' })).toHaveCount(0);
+  const wrongSpace = work.replace('/work/', '/personal/');
+  expect((await page.request.get(wrongSpace)).status()).toBe(404);
+  const personal = await createTab(page, 'Nota de Personal');
+  await personal.fill('Texto privado de Personal');
+  await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
 
-  await fresh.click();
-  await title.fill('T-080 posterior');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Editar nota' })).toBeVisible();
-  await page.getByRole('link', { name: 'Libres', exact: true }).click();
-
-  await page.getByRole('button', { name: 'Borrar T-080 segunda edición' }).click();
-  const deletion = page.getByRole('dialog', { name: '¿Borrar la nota libre?' });
-  await deletion.getByRole('button', { name: 'Borrar', exact: true }).click();
-  await expect(fresh).toBeFocused();
-  await expect(page.getByRole('link', { name: /T-080 posterior/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Borrar T-080 posterior' }).click();
-  await deletion.getByRole('button', { name: 'Borrar', exact: true }).click();
-  await expect(page.getByText('Todavía no hay notas libres')).toBeVisible();
-  await page.reload();
-  await expect(page.getByText('Todavía no hay notas libres')).toBeVisible();
+  await page.getByRole('button', { name: 'Espacio: Personal' }).click();
+  await page.getByRole('menuitemradio', { name: 'Trabajo' }).click();
+  await expect(editor).toHaveText('Texto privado de Trabajo');
+  const panel = await openAllNotes(page);
+  await panel.getByRole('button', { name: 'Eliminar Nota de Trabajo' }).click();
+  const dialog = page.getByRole('alertdialog', { name: '¿Eliminar «Nota de Trabajo»?' });
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  expect((await page.request.get(work)).status()).toBe(200);
+  await panel.getByRole('button', { name: 'Eliminar Nota de Trabajo' }).click();
+  await dialog.getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await expect(panel.getByRole('button', { name: /^Nota de Trabajo/ })).toHaveCount(0);
+  expect((await page.request.get(work)).status()).toBe(404);
 });
 
-test('free-notes: lifecycle returns to the original diary date', async ({ page, identity }) => {
+test('free-notes: a legacy date URL returns to the active tab in the same space', async ({ page, identity }) => {
   await login(page, identity);
+  await createTab(page, 'Nota abierta');
   await page.goto('/notes/2025-06-17?space=work');
-  await page.getByRole('link', { name: 'Libres', exact: true }).click();
-  await page.reload();
-  await page.getByRole('link', { name: 'Diario' }).click();
-  await expect(page.getByLabel('Fecha', { exact: true })).toHaveValue('2025-06-17');
+  await expect(page).toHaveURL(/\/notes\?space=work$/);
+  await expect(page.getByRole('tab', { name: 'Nota abierta' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('Fecha', { exact: true })).toHaveCount(0);
 });
 
-test('free-notes: lifecycle recovers from a conflicting revision', async ({ page, context, identity, isMobile }) => {
-  test.skip(isMobile, 'La recuperación en dos pestañas se verifica en desktop.');
+test('free-notes: lifecycle recovers from a conflicting revision', async ({ page, context, identity }) => {
   await login(page, identity);
-  await page.goto('/free-notes/new?space=work');
-  const title = page.getByRole('textbox', { name: 'Título' });
-  const body = page.getByRole('textbox', { name: 'Contenido' });
-  const save = page.getByRole('button', { name: 'Guardar', exact: true });
-  await title.fill('Nota inicial');
-  await body.fill('Cuerpo inicial');
-  await save.click();
-  await expect(page.getByRole('heading', { name: 'Editar nota' })).toBeVisible();
-  const notePath = `/api/spaces/work/free-notes/${new URL(page.url()).pathname.split('/').at(-1)}`;
-
+  const editor = await createTab(page, 'Nota inicial');
+  await editor.fill('Texto original');
+  await expect(page.getByText('Guardado', { exact: true })).toBeVisible();
+  const path = notesResource(page);
   const remote = await context.newPage();
   try {
     await remote.goto(page.url());
-    await remote.getByRole('textbox', { name: 'Título' }).fill('Nota remota');
-    await remote.getByRole('textbox', { name: 'Contenido' }).fill('Cuerpo remoto');
-    await remote.getByRole('button', { name: 'Guardar', exact: true }).click();
-    await expect(remote.getByText('Guardada', { exact: true })).toBeVisible();
+    const remoteEditor = remote.getByRole('textbox', { name: 'Contenido' });
+    await expect(remoteEditor).toHaveText('Texto original');
+    await remote.getByRole('tab', { name: 'Nota inicial' }).press('F2');
+    const title = remote.getByRole('textbox', { name: 'Título' });
+    await title.fill('Nota remota');
+    await title.press('Enter');
+    await remoteEditor.fill('Texto remoto');
+    await expect(remote.getByText('Guardado', { exact: true })).toBeVisible();
+    const rejected = page.waitForResponse(result =>
+      new URL(result.url()).pathname === path && result.request().method() === 'PUT',
+    );
+    await editor.fill('Borrador local');
+    expect((await rejected).status()).toBe(409);
+    await expect(page.getByText('La nota cambió en otro dispositivo')).toBeVisible();
+    await expect(editor).toHaveText('Borrador local');
+    await expect(page.getByRole('button', { name: 'Copiar mi texto' })).toBeVisible();
+    await page.getByRole('button', { name: 'Recargar', exact: true }).click();
+    await expect(editor).toHaveText('Texto remoto');
+    await expect(page.getByRole('tab', { name: 'Nota remota' })).toBeVisible();
   } finally {
     await remote.close();
   }
-
-  const waitForSave = () => page.waitForResponse(response =>
-    response.request().method() === 'PUT' && new URL(response.url()).pathname === notePath);
-  await title.fill('Nota local');
-  await body.fill('Cuerpo local');
-  const conflict = waitForSave();
-  await save.click();
-  expect((await conflict).status()).toBe(409);
-  await expect(page.getByText('La nota cambió en otra sesión.')).toBeVisible();
-
-  const openLatest = page.getByRole('button', { name: 'Abrir versión reciente' });
-  const confirmation = page.getByRole('dialog');
-  await openLatest.click();
-  await confirmation.getByRole('button', { name: 'Seguir editando' }).click();
-  await expect(title).toHaveValue('Nota local');
-  await expect(body).toHaveText('Cuerpo local');
-  await openLatest.click();
-  await confirmation.getByRole('button', { name: 'Descartar y abrir' }).click();
-  await expect(title).toHaveValue('Nota remota');
-  await expect(body).toHaveText('Cuerpo remoto');
-
-  await body.fill('Cuerpo reconciliado');
-  const saved = waitForSave();
-  await save.click();
-  const response = await saved;
-  expect(response.status()).toBe(200);
-  expect(response.request().postDataJSON()).toMatchObject({ expectedRevision: 2 });
-  await expect(page.getByText('Guardada', { exact: true })).toBeVisible();
-  await page.reload();
-  await expect(title).toHaveValue('Nota remota');
-  await expect(body).toHaveText('Cuerpo reconciliado');
 });

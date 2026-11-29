@@ -1,7 +1,7 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { AiPage } from '../features/ai/AiPage'
 import { AuthSessionProvider } from '../features/auth/AuthSessionProvider'
-import { DailyNotesPage } from '../features/daily/DailyNotesPage'
+import { NotesWorkspace } from '../features/notes/NotesWorkspace'
 import { DailyHistoryPage } from '../features/daily/DailyHistoryPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { DemoPage } from '../features/demo/DemoPage'
@@ -9,7 +9,6 @@ import { DataPage } from '../features/portability/DataPage'
 import { ReferencePage } from '../features/reference/ReferencePage'
 import { VoicePage } from '../features/voice/VoicePage'
 import { ImagePage } from '../features/ocr/ImagePage'
-import { FreeNotesPage } from '../features/free-notes/FreeNotesPage'
 import { AppShell } from './AppShell'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -22,12 +21,10 @@ export function AppRoutes() {
           {/* Sin pantalla de inicio: la aplicación abre en Notas, también para un visitante. */}
           <Route index element={<Navigate to="/notes" replace />} />
           <Route path="login" element={<LoginPage />} />
-          <Route path="notes" element={<DailyNotesPage />} />
-          <Route path="notes/:date" element={<DailyNotesPage />} />
-          <Route path="free-notes" element={<FreeNotesPage />} />
-          <Route path="free-notes/:id" element={<FreeNotesPage />} />
+          <Route path="notes/:id?" element={<NotesRoute />} />
+          <Route path="free-notes/:id?" element={<LegacyNotesRoute />} />
           <Route path="history" element={<DailyHistoryPage />} />
-          <Route path="history/:date" element={<DailyHistoryPage />} />
+          <Route path="history/:date" element={<SpaceRedirect pathname="/history" />} />
           <Route path="reference" element={<ReferencePage />} />
           <Route path="image" element={<ImagePage />} />
           <Route path="voice" element={<VoicePage />} />
@@ -39,5 +36,26 @@ export function AppRoutes() {
         </Route>
       </Routes>
     </AuthSessionProvider>
+  )
+}
+
+function SpaceRedirect({ pathname }: { pathname: string }) {
+  const { search, hash } = useLocation()
+  return <Navigate to={{ pathname, search, hash }} replace />
+}
+
+function NotesRoute() {
+  const { id } = useParams()
+  return id && /^\d{4}-\d{2}-\d{2}$/.test(id) ? (
+    <SpaceRedirect pathname="/notes" />
+  ) : (
+    <NotesWorkspace />
+  )
+}
+
+function LegacyNotesRoute() {
+  const { id } = useParams()
+  return (
+    <SpaceRedirect pathname={id && id !== 'new' ? `/notes/${encodeURIComponent(id)}` : '/notes'} />
   )
 }

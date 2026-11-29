@@ -48,5 +48,5 @@ export function renderWithProviders(
     )
   }
 
-  return { user, queryClient, ...render(ui, { wrapper: Wrapper, ...options }) }
+  return { user, queryClient, router, ...render(ui, { wrapper: Wrapper, ...options }) }
 }

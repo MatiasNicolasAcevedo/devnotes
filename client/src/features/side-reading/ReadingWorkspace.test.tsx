@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/AppRoutes'
@@ -8,6 +8,7 @@ import { server } from '../../test/msw/server'
 import { renderWithProviders } from '../../test/render'
 
 const id = '01900000-0000-7000-8000-000000000011'
+const writingId = '01900000-0000-7000-8000-000000000012'
 const stamp = '2026-11-20T12:00:00Z'
 const date = '2026-11-20'
 const freePath = '/api/spaces/work/free-notes'
@@ -30,9 +31,20 @@ beforeEach(() => {
       disconnect() {}
     },
   )
+  Object.defineProperties(Range.prototype, {
+    getClientRects: { configurable: true, value: () => [] },
+    getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
+  })
   installAuthBackend({ user: buildAuthUser() })
   server.use(
     http.get(freePath, () => HttpResponse.json({ items: [note], next: null })),
+    http.get(`${freePath}/${writingId}`, () =>
+      HttpResponse.json({ ...note, id: writingId, title: 'Borrador', document: content }),
+    ),
+    http.get('/api/spaces/work/note-versions', () =>
+      HttpResponse.json({ items: [], nextCursor: null }),
+    ),
+    http.put(`${freePath}/${writingId}`, () => problemResponse(503)),
     http.get('/api/v1/daily-versions', () =>
       HttpResponse.json({
         content: [version],
@@ -47,15 +59,19 @@ beforeEach(() => {
     ),
   )
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  localStorage.clear()
+  Reflect.deleteProperty(Range.prototype, 'getClientRects')
+  Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+})
 
 describe('Consulta al lado', () => {
   it('mide el ancho interno, conserva el editor y enfoca el destino correcto', async () => {
-    const { user } = renderWithProviders(<AppRoutes />, { route: '/free-notes/new?space=work' })
-    const title = await screen.findByRole('textbox', { name: 'Título' })
-    const tools = screen.getByRole('button', { name: 'Herramientas' })
+    const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${writingId}?space=work` })
+    const tools = await screen.findByRole('button', { name: 'Más herramientas' })
     const body = screen.getByRole('textbox', { name: 'Contenido' })
-    await user.type(title, 'Borrador sin guardar')
+    fireEvent.paste(body, { clipboardData: { getData: () => 'Borrador sin guardar ' } })
     resize(1099)
     await user.click(tools)
     expect(screen.queryByRole('menuitem', { name: 'Abrir al lado' })).toBeNull()
@@ -86,18 +102,21 @@ describe('Consulta al lado', () => {
     await user.click(tools)
     expect(screen.getByRole('menuitem', { name: 'Ver consulta' })).toHaveAttribute(
       'href',
-      `/history/${date}?space=work`,
+      `/history?date=${date}&space=work`,
     )
     await user.click(screen.getByRole('menuitem', { name: 'Ver consulta' }))
-    const guard = within(await screen.findByRole('dialog', { name: /Guardar los cambios/ }))
-    await user.click(guard.getByRole('button', { name: 'Seguir editando' }))
+    const guard = within(
+      await screen.findByRole('alertdialog', { name: 'Hay cambios sin guardar' }),
+    )
+    await user.click(guard.getByRole('button', { name: 'Cancelar' }))
+    await screen.findByRole('textbox', { name: 'Contenido' })
     resize(1100)
     const restored = within(screen.getByRole('complementary', { name: 'Versión del 20/11/2026' }))
     expect(await restored.findByRole('textbox', { name: 'Versión en consulta' })).toBeVisible()
     await user.click(restored.getByRole('button', { name: 'Cerrar consulta' }))
     expect(tools).toHaveFocus()
     expect(screen.getByRole('textbox', { name: 'Contenido' })).toBe(body)
-    expect(title).toHaveValue('Borrador sin guardar')
+    expect(body).toHaveTextContent('Borrador sin guardar')
   })
 
   it('ofrece elegir otra fuente después de un 404 y pierde la consulta al cambiar de espacio', async () => {
@@ -107,8 +126,8 @@ describe('Consulta al lado', () => {
         HttpResponse.json({ items: [], next: null }),
       ),
     )
-    const { user } = renderWithProviders(<AppRoutes />, { route: '/free-notes/new?space=work' })
-    const tools = await screen.findByRole('button', { name: 'Herramientas' })
+    const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${writingId}?space=work` })
+    const tools = await screen.findByRole('button', { name: 'Más herramientas' })
     resize(1200)
     await user.click(tools)
     await user.click(screen.getByRole('menuitem', { name: 'Abrir al lado' }))

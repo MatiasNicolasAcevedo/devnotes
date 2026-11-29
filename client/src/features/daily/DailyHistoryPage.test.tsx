@@ -16,11 +16,11 @@ it('una versión propia ausente muestra Sin versión guardada y permite volver s
       HttpResponse.json({ status: 404, title: 'Not Found' }, { status: 404 }),
     ),
   )
-  renderWithProviders(<AppRoutes />, { route: '/history/2024-01-15' })
+  renderWithProviders(<AppRoutes />, { route: '/history?date=2024-01-15' })
   expect(await screen.findByText('Sin versión guardada')).toBeVisible()
   expect(screen.getByRole('link', { name: /Volver a mi nota/ })).toHaveAttribute(
     'href',
-    '/notes/2024-01-15?space=work',
+    '/notes?space=work',
   )
   expect(screen.queryByLabelText('Versión de solo lectura')).not.toBeInTheDocument()
 })
@@ -76,7 +76,7 @@ describe('DailyHistoryPage — sin sesión', () => {
     const detailHandler = vi.fn()
     server.use(mock.get('/api/v1/daily-versions/2024-01-15', detailHandler))
 
-    renderWithProviders(<AppRoutes />, { route: '/history/2024-01-15' })
+    renderWithProviders(<AppRoutes />, { route: '/history?date=2024-01-15' })
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Inicia sesión')
@@ -157,13 +157,13 @@ describe('DailyHistoryPage — detalle readonly', () => {
       mock.get('/api/v1/daily-versions/2024-01-15', () => HttpResponse.json(buildDetail())),
     )
 
-    renderWithProviders(<AppRoutes />, { route: '/history/2024-01-15' })
+    renderWithProviders(<AppRoutes />, { route: '/history?date=2024-01-15' })
 
     // Esperar a que la Query cargue el contenido del editor (evidencia de que los datos llegaron)
     expect(await screen.findByText('Versión de prueba')).toBeInTheDocument()
     expect(screen.getByText(/Revisión: 3/)).toBeInTheDocument()
     expect(screen.getByText('Volver al historial')).toBeInTheDocument()
-    expect(screen.getByText(/Volver a mi nota del 15\/01\/2024/)).toBeInTheDocument()
+    expect(screen.getByText(/Volver a Notas/)).toBeInTheDocument()
   })
 
   it('muestra 404 cuando no hay versión guardada', async () => {
@@ -177,7 +177,7 @@ describe('DailyHistoryPage — detalle readonly', () => {
       ),
     )
 
-    renderWithProviders(<AppRoutes />, { route: '/history/2024-01-20' })
+    renderWithProviders(<AppRoutes />, { route: '/history?date=2024-01-20' })
 
     await screen.findByRole('alert')
     expect(screen.getByText('Reintentar')).toBeInTheDocument()
@@ -191,7 +191,7 @@ describe('DailyHistoryPage — detalle readonly', () => {
       mock.put('/api/v1/daily-notes/2024-01-15', saveHandler),
     )
 
-    renderWithProviders(<AppRoutes />, { route: '/history/2024-01-15' })
+    renderWithProviders(<AppRoutes />, { route: '/history?date=2024-01-15' })
 
     // Esperar a que el contenido cargue (el editor renderiza el texto)
     expect(await screen.findByText('Versión de prueba')).toBeInTheDocument()
@@ -226,7 +226,7 @@ describe('DailyHistoryPage — detalle readonly', () => {
       mock.get('/api/v1/daily-versions/2024-01-15', () => HttpResponse.json(detailWithLinks)),
     )
 
-    renderWithProviders(<AppRoutes />, { route: '/history/2024-01-15' })
+    renderWithProviders(<AppRoutes />, { route: '/history?date=2024-01-15' })
 
     expect(await screen.findByText('Enlace de prueba')).toBeInTheDocument()
     expect(screen.getByText('Después del separador')).toBeInTheDocument()

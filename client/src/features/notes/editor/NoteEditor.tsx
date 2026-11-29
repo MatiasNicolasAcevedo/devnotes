@@ -132,6 +132,7 @@ export function NoteEditor({
           return true
         }
         if (event.key.toLowerCase() === 's' && saveVersion) {
+          event.preventDefault()
           saveVersion()
           return true
         }

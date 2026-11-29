@@ -105,3 +105,10 @@
     width: 24px;
   }
 }
+
+.note-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--editor-bg);
+}

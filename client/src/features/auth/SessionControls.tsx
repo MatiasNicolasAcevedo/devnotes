@@ -11,8 +11,7 @@ import {
   useServiceActivityCapabilities,
 } from '../serviceActivity/useServiceActivity'
 import { texts as dataTexts } from '../portability/messages'
-import { FreeNoteExitDialog } from '../free-notes/FreeNoteExitDialog'
-import { useFreeNotesContext } from '../free-notes/freeNotesContext'
+import { useNotesContext } from '../notes/notesContext'
 import { DiscardImageChanges } from '../ocr/DiscardImageChanges'
 import { ImageDraftContext } from '../ocr/imageDraftContext'
 import { sessionLabel, useSession } from './sessionContext'
@@ -57,7 +56,7 @@ function AccountMenu({
 }) {
   const { logout, logoutPending, csrfReady } = useSession()
   const { imageEdited } = useContext(ImageDraftContext)
-  const freeDraft = useFreeNotesContext()?.draft
+  const notes = useNotesContext()
   const [confirmLogout, setConfirmLogout] = useState(false)
   const location = useLocation()
   const [menu, setMenu] = useState<{ anchor: HTMLElement; location: string } | null>(null)
@@ -132,27 +131,21 @@ function AccountMenu({
           </MenuItem>
         ) : null}
         <MenuItem
-          disabled={logoutPending || !csrfReady || freeDraft?.busy}
+          disabled={logoutPending || !csrfReady}
           onClick={() => {
             closeMenu()
-            if (imageEdited || freeDraft) setConfirmLogout(true)
-            else logout()
+            const leave = () => {
+              if (imageEdited) setConfirmLogout(true)
+              else logout()
+            }
+            if (notes) notes.leave(leave)
+            else leave()
           }}
         >
           {logoutPending ? 'Cerrando sesión…' : 'Cerrar sesión'}
         </MenuItem>
       </Menu>
-      {confirmLogout && freeDraft && (
-        <FreeNoteExitDialog
-          draft={freeDraft}
-          cancel={() => setConfirmLogout(false)}
-          proceed={() => {
-            setConfirmLogout(false)
-            logout()
-          }}
-        />
-      )}
-      {confirmLogout && !freeDraft && imageEdited && (
+      {confirmLogout && imageEdited && (
         <DiscardImageChanges
           cancel={() => setConfirmLogout(false)}
           discard={() => {

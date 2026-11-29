@@ -12,12 +12,13 @@ import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
-import { Link as RouterLink, useParams } from 'react-router'
+import { Link as RouterLink, useSearchParams } from 'react-router'
 import { useSession } from '../../features/auth/sessionContext'
 import type { Space } from '../spaces/space'
 import { useActiveSpace, useSpaceHref } from '../spaces/spaceContext'
 import { DailyEditor } from '../../features/daily/editor/DailyEditor'
 import { useDailyVersionListQuery, useDailyVersionDetailQuery } from './useDailyVersionQuery'
+import { isValidIsoDate } from './dateUtils'
 import { ApiError } from '../../services/http'
 
 /** Formatea una fecha ISO YYYY-MM-DD como dd/MM/yyyy (local). */
@@ -97,7 +98,7 @@ function HistoryDetailInner({
         <Alert severity="info">
           <AlertTitle>Sin versión guardada</AlertTitle>
           No hay una versión guardada para esta fecha.{' '}
-          <Link component={RouterLink} to={href(`/notes/${date}`)}>
+          <Link component={RouterLink} to={href('/notes')}>
             Volver a mi nota
           </Link>
           {' · '}
@@ -131,8 +132,8 @@ function HistoryDetailInner({
             />
           </Paper>
           <Box>
-            <Link component={RouterLink} to={href(`/notes/${date}`)}>
-              Volver a mi nota del {formatDateLocal(date)}
+            <Link component={RouterLink} to={href('/notes')}>
+              Volver a Notas
             </Link>
           </Box>
         </>
@@ -185,7 +186,7 @@ function HistoryListInner({
           <List dense>
             {query.data!.content.map((item) => (
               <ListItem key={item.date} disablePadding>
-                <ListItemButton component={RouterLink} to={href(`/history/${item.date}`)}>
+                <ListItemButton component={RouterLink} to={href(`/history?date=${item.date}`)}>
                   <ListItemText
                     primary={formatDateLocal(item.date)}
                     secondary={`Guardada: ${formatSavedAt(item.savedAt)} · Revisión ${item.sourceRevision}`}
@@ -221,7 +222,8 @@ function HistoryListInner({
 // ——— Página principal ———
 
 export function DailyHistoryPage() {
-  const { date: paramDate } = useParams<{ date?: string }>()
+  const [search] = useSearchParams()
+  const paramDate = search.get('date')
   const { user } = useSession()
 
   // Sin sesión: login required
@@ -229,7 +231,12 @@ export function DailyHistoryPage() {
     return <HistoryLoginRequired />
   }
 
-  return <HistoryInSpace owner={user.id} date={paramDate} />
+  return (
+    <HistoryInSpace
+      owner={user.id}
+      date={paramDate && isValidIsoDate(paramDate) ? paramDate : undefined}
+    />
+  )
 }
 
 /** Historial del espacio confirmado: las versiones se listan y abren solo dentro de él. */
