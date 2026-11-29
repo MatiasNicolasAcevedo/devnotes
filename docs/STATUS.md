@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-104](tasks/T-104-notes-tabs-cutover.md) · cuarta de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_review` |
-| Siguiente acción | Frontera reviewer revisa el corte de Notas en el PR #107 |
+| Estado | `changes_requested` |
+| Siguiente acción | Frontera implementer corrige el borrado concurrente y el reintento de logout del PR #107 |
 | Rama / PR | `codex/t-104-notes-tabs-cutover` desde `main` · [PR #107](https://github.com/MatiasNicolasAcevedo/devnotes/pull/107) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -35,10 +35,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera reviewer independiente de T-104 en MatiasNicolasAcevedo/devnotes. Sesión nueva y distinta de la implementer.
-LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md, media/design/notes-tabs/README.md y docs/tasks/T-104-notes-tabs-cutover.md.
-PRECONDICIÓN: gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, isDraft false y verify-required SUCCESS. Ejecutá git fetch origin main codex/t-104-notes-tabs-cutover. El headRefOid debe coincidir con git rev-parse origin/codex/t-104-notes-tabs-cutover y el baseRefOid con git rev-parse origin/main. Guardá el headRefOid consultado en $reviewHead y exigí exit 0 de git diff --exit-code ed359084e2e473c553f18085602a13117b3bac56 $reviewHead -- client e2e server.
-ACCIÓN: revisá el HEAD publicado contra la maqueta 01 y el contrato AC-09/AC-10. Comprobá teclado y arrastre, cierre y reapertura, límite F-06, renombrado, panel y borrado, autosave con 409, Guardar versión con Ctrl+S, redirecciones, barra D-05, guardias de espacio y logout, y que el diff no incluye servidor ni migraciones. Si aprobás, hacé squash ligado al HEAD aprobado y confirmá MERGED con gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Máximo dos rondas.
-GATE: repetí las pruebas de componente dirigidas y el E2E «notes tabs:» desktop con un namespace propio. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: veredicto y prompt vigente, según docs/agents/reviewer.md.
+Actuá como frontera implementer de corrección de T-104 en MatiasNicolasAcevedo/devnotes. Sesión nueva, misma rama codex/t-104-notes-tabs-cutover y mismo PR #107.
+LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md y el checkpoint de docs/tasks/T-104-notes-tabs-cutover.md.
+PRECONDICIÓN: gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid confirma OPEN, isDraft false y base 64ceacf28139029db99387de04fd190b53080715. Hacé fetch de main y de la rama del PR y verificá que el HEAD publicado coincide con la rama remota y contiene el checkpoint de la revisión 1.
+ACCIÓN: (1) Ligá el borrado a la revisión confirmada y al ACK de guardados propios, si corresponde. Si otra sesión cambió la nota después de abrir la confirmación, conservá la nota y sus versiones y pedí ver y confirmar la revisión nueva. Cubrí el negativo y el borrado normal tras autosave. (2) Pasá Reintentar del error de logout por la misma guardia de Notas que el menú Cuenta. Cubrí logout inicial fallido, edición posterior y reintento con PUT 409: el borrador queda visible, la sesión sigue activa y no se envía el segundo POST hasta guardar o descartar. Reproducí ambos casos en rojo antes de corregir.
+GATE: componentes dirigidos, typecheck, E2E «notes tabs:» desktop con namespace propio, docs-check, diff check y verify-required SUCCESS. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: publicá el HEAD corregido en el mismo PR y entregá el prompt de la segunda revisión independiente con SHA exacto, sin mergear.
 ```

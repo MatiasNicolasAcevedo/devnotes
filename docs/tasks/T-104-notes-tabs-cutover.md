@@ -1,6 +1,6 @@
 ---
 id: T-104
-status: in_review
+status: changes_requested
 priority: P1
 size: L
 milestone: M10
@@ -87,24 +87,24 @@ Si el E2E dirigido supera los 20 minutos, partirlo en dos corridas por patrón y
 
 ## Checkpoint vigente
 
-Frontera implementer · Codex (GPT-6) · 2026-11-29. [PR #107](https://github.com/MatiasNicolasAcevedo/devnotes/pull/107); código publicado hasta `ed359084e2e473c553f18085602a13117b3bac56`. Base `64ceacf28139029db99387de04fd190b53080715`. `gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main` y `git merge-base --is-ancestor 64ceacf28139029db99387de04fd190b53080715 origin/main` salieron 0. El primer commit `5bc3c95` concilió T-103 y activó T-104.
+Frontera reviewer independiente, Codex (GPT-6), 2026-11-29. Ronda 1, **CAMBIOS REQUERIDOS** en el [PR #107](https://github.com/MatiasNicolasAcevedo/devnotes/pull/107). HEAD revisado `2534d8fa3d26a428ec85fe3a72bef28342ca5381`, base `64ceacf28139029db99387de04fd190b53080715`. La evidencia del implementer queda en el checkpoint de ese HEAD.
 
-Hecho: pestañas por cuenta y espacio, redirecciones, barra D-05, autosave de título y documento, Guardar versión, guardias de espacio y sesión y regresiones del corte. El cliente consume las APIs existentes y conserva los datos del Diario. Historial mantiene el detalle transitorio mediante `/history?date=AAAA-MM-DD&space=…` hasta T-105.
+### Hallazgos y condiciones de cierre
+
+1. **P1 · Eliminar la nota activa acepta una revisión posterior a la confirmación.** En `client/src/features/notes/NotesWorkspace.tsx:239`, tras confirmar, la UI pide el detalle y usa esa revisión para el DELETE. Con la confirmación abierta para la revisión 1, una edición desde otra sesión sube la nota a revisión 2. Al confirmar el diálogo original, se envía `expectedRevision=2` y se borra la nota, incluidas sus versiones por cascada. Ligar la confirmación a la revisión presentada y, cuando corresponda, al ACK del guardado local propio. El caso concurrente debe conservar la nota y pedir una nueva confirmación sobre la revisión actualizada. El borrado normal tras autosave debe seguir funcionando.
+2. **P1 · Reintentar el logout evita la guardia de Notas.** En `client/src/features/auth/SessionAlerts.tsx:46`, Reintentar llama directamente a `session.logout`. Si falla el primer logout, el usuario edita una nota y reintenta desde el aviso, el segundo POST cierra la sesión y desmonta el editor sin resolver el borrador. Pasar por la misma guardia que Cuenta. Con un primer POST 500 y un guardado posterior 409, el reintento debe conservar texto y sesión, mostrar el diálogo y posponer el segundo POST hasta guardar o descartar.
 
 | Comando / alcance | Resultado |
 |---|---|
-| `npx vitest run src/features/notes src/app/AppRoutes.test.tsx src/features/spaces src/features/auth --maxWorkers 2` en client | Exit 0, 122 pruebas. |
-| `npx vitest run src/features/daily/DailyHistoryPage.test.tsx src/app/AppShell.test.tsx src/features/side-reading/ReadingWorkspace.test.tsx --maxWorkers 1` en client | Exit 0, 30 pruebas complementarias. Menos workers mantuvo los plazos ante la carga simultánea de Docker. |
-| `npx tsc -b`, ESLint dirigido y Prettier de rutas cambiadas | Exit 0. |
-| `STARTER_E2E_PROJECT=starter-e2e-t104 bash scripts/e2e.sh --grep "notes tabs:\|notes editor:\|free-notes:\|CA-0[123]:\|compact\|spaces" --project desktop` | Exit 1. 22 pasaron, incluidos los 11 de espacios y la regresión del editor; 6 fallaron y 2 se omitieron por proyecto. El filtro amplio alcanzó un E2E de lectura lateral con rutas antiguas, reservado a T-106. Los otros cinco fallos se cubrieron en las corridas siguientes. |
-| `STARTER_E2E_PROJECT=starter-e2e-t104-close bash scripts/e2e.sh --grep "notes tabs:\|CA-0[123]:\|compact\|free-notes: a legacy date\|spaces: SP-05 autosave" --project desktop` en `7075b35` | Exit 1 por cabecera compacta a 640 px. Pasaron AC-09 desktop, CA-01/02/03, las otras dos regresiones de ergonomía, el enlace legado y el ACK de espacio. |
-| `STARTER_E2E_PROJECT=starter-e2e-t104-compact bash scripts/e2e.sh --grep "compact writing header" --project desktop` | Exit 0, 1/1 sobre el ajuste `ed35908` de 600–767 px. |
-| `STARTER_E2E_PROJECT=starter-e2e-t104m-close bash scripts/e2e.sh --grep "notes tabs: phone" --project mobile` | Exit 0, 1/1, dos filas a 375 px. Cleanup por namespace propio en las corridas E2E. |
-| `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD`, `bash scripts/verify.sh --policy origin/main` | Exit 0 sobre árbol versionado, perfil APPLICATION. El verificador de docs en el workspace detectó el `trailer/CLAUDE.md` local preexistente. La exportación de Git permitió verificar el árbol publicado y preservar el directorio del dueño. |
+| `gh pr view 107 --repo MatiasNicolasAcevedo/devnotes` con estado, draft, SHA y checks, y `git fetch origin main codex/t-104-notes-tabs-cutover` | Exit 0. OPEN, isDraft false, HEAD/base iguales a las referencias remotas. El intento anterior de CI quedó CANCELLED y el último `verify-required` terminó SUCCESS. |
+| `git diff --exit-code ed359084e2e473c553f18085602a13117b3bac56 $reviewHead -- client e2e server` y diff base/HEAD de `server` | Exit 0 ambos. El corte no modifica servidor, API ni migraciones. |
+| `npx vitest run src/features/notes src/app/AppRoutes.test.tsx src/features/spaces src/features/auth --maxWorkers 2` | Exit 0, 122 pruebas. |
+| `npx tsc -b` | Exit 0 sobre las fuentes publicadas. La primera ejecución coincidió con la escritura de la prueba temporal y salió 2 para ese archivo; se repitió con el árbol limpio. |
+| `node node_modules/vitest/vitest.mjs run src/features/notes/NotesWorkspace.review-probe.test.tsx --maxWorkers 1 --reporter=dot` | Exit 1 esperado. Arrastre y persistencia verdes. Los negativos de borrado concurrente y reintento de logout reprodujeron los dos hallazgos. Prueba temporal en el worktree de revisión. |
+| `STARTER_E2E_PROJECT=starter-e2e-t104-review-2534d8f bash scripts/e2e.sh --grep "notes tabs:" --project desktop` | Exit 0. 1 desktop verde y 1 caso mobile omitido por proyecto. Cleanup del namespace propio. Captura de 1280 px contrastada con maqueta 01: barra D-05, pestaña ámbar, herramientas, Guardar versión y pie. |
+| `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | Exit 0 sobre el checkout aislado y perfil APPLICATION. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
 
-Capturas locales: `e2e/artifacts/starter-e2e-t104-close/test-results/notes-tabs-notes-tabs-desk-3ff42-persistent-order-and-Ctrl-S-desktop/notes-tabs-1280.png` y `e2e/artifacts/starter-e2e-t104m-close/test-results/notes-tabs-notes-tabs-phon-e5019-t-version-and-reopen-a-note-mobile/notes-tabs-375.png`. A 1280 px se verificaron el orden de la cabecera, la pestaña ámbar, la barra y el pie de versión de 01. A 375 px se verificaron la navegación inferior de 03, el panel a ancho de pantalla y la barra en dos filas de la base T-104.
-
-Pendiente: revisión independiente y merge. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Impacto: la UI, la persistencia de notas y la guardia de sesión requieren corrección de cliente. Pendiente: implementer corrige los dos hallazgos en el mismo PR y entrega el SHA publicado a una segunda revisión independiente.
 
 ## Correcciones significativas
 
