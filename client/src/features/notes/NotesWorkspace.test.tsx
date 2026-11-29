@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http as mock, HttpResponse } from 'msw'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { AppRoutes } from '../../app/AppRoutes'
@@ -31,6 +31,7 @@ function installNotes() {
   const rows = new Map([[first, note(first, 'Principal')]])
   const calls: { action: string; revision: number }[] = []
   let saveError: number | undefined
+  let saveHold: Promise<void> | undefined
   server.use(
     mock.get(collection, () =>
       HttpResponse.json({ items: [...rows.values()].reverse(), next: null }),
@@ -47,6 +48,7 @@ function installNotes() {
       return HttpResponse.json(fresh, { status: 201 })
     }),
     mock.put(`${collection}/:id`, async ({ params, request }) => {
+      await saveHold
       if (saveError) return problemResponse(saveError)
       const id = String(params.id)
       const body = (await request.json()) as Pick<ReturnType<typeof note>, 'title' | 'document'> & {
@@ -84,6 +86,9 @@ function installNotes() {
   return {
     rows,
     calls,
+    hold: (promise: Promise<void>) => {
+      saveHold = promise
+    },
     fail: (status: number) => {
       saveError = status
     },
@@ -211,5 +216,38 @@ describe('Espacio de pestañas', () => {
     expect(tabs.queryByRole('tab', { name: 'Pestaña 1' })).not.toBeInTheDocument()
     expect(tabs.getByRole('tab', { name: 'Pestaña 21' })).toHaveAttribute('aria-selected', 'true')
     expect(rows.has(ids[0])).toBe(true)
+  })
+  it('una navegación nueva durante el mismo guardado abre el último destino', async () => {
+    const { rows, calls, hold } = installNotes()
+    const third = '01900000-0000-7000-8000-000000000003'
+    rows.set(second, note(second, 'Segundo destino'))
+    rows.set(third, note(third, 'Último destino'))
+    let release = () => {}
+    hold(
+      new Promise<void>((resolve) => {
+        release = resolve
+      }),
+    )
+    const { router } = renderWithProviders(<AppRoutes />, { route: `/notes/${first}?space=work` })
+    const body = await screen.findByRole('textbox', { name: 'Contenido' })
+    fireEvent.paste(body, { clipboardData: { getData: () => 'Guardar antes de salir' } })
+    try {
+      await act(async () => {
+        void router.navigate(`/notes/${second}?space=work`)
+      })
+      expect(await screen.findByText('Guardando la nota antes de continuar…')).toBeVisible()
+      await act(async () => {
+        void router.navigate(`/notes/${third}?space=work`)
+      })
+      expect(router.state.location.pathname).toBe(`/notes/${first}`)
+    } finally {
+      release()
+    }
+    expect(await screen.findByRole('tab', { name: 'Último destino' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(calls).toEqual([{ action: 'put', revision: 1 }])
+    expect(router.state.location.pathname).toBe(`/notes/${third}`)
   })
 })

@@ -175,7 +175,9 @@ export async function logout(page: Page) {
 /** «Guardado» en la barra del editor: texto en ancho, icono con nombre accesible en angosto. */
 export function savedIndicator(page: Page) {
   const status = page.getByRole('status', { name: 'Estado de guardado', exact: true });
-  return status.getByText('Guardado', { exact: true }).or(status.getByRole('img', { name: 'Guardado', exact: true }));
+  return status.getByText('Guardado', { exact: true })
+    .or(status.getByRole('img', { name: 'Guardado', exact: true }))
+    .filter({ visible: true });
 }
 
 /** Indicador del servidor en la barra superior, por su nombre accesible. */

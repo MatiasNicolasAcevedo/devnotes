@@ -15,18 +15,24 @@ import { useSession } from '../auth/sessionContext'
 import { NotesContext, type NoteGuard } from './notesContext'
 import { clearOpenTabs } from './useOpenTabs'
 
+type LeaveAction = { proceed: () => void; cancel?: () => void }
+
 export function NotesProvider({ children }: { children: ReactNode }) {
   const { user, status } = useSession()
   const owner = user?.id
   const previous = useRef(owner)
   const guard = useRef<NoteGuard | null>(null)
-  const running = useRef(false)
+  const running = useRef<{ action: LeaveAction } | null>(null)
   const title = useId()
-  const [confirm, setConfirm] = useState<{ proceed: () => void; cancel?: () => void } | null>(null)
+  const [failed, setFailed] = useState<{ action: LeaveAction; owner: string | undefined } | null>(
+    null,
+  )
+  const confirm = failed?.owner === owner ? failed?.action : null
 
   useLayoutEffect(() => {
     if (status === 'loading' || status === 'error') return
     if (!owner || (previous.current && previous.current !== owner)) clearOpenTabs()
+    if (previous.current !== owner) running.current = null
     previous.current = owner
   }, [owner, status])
 
@@ -48,8 +54,12 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     }
   }, [])
   const leave = useCallback((proceed: () => void, cancel?: () => void) => {
+    const action = { proceed, cancel }
     if (running.current) {
-      cancel?.()
+      // React Router reemplaza el destino bloqueado al recibir otra navegación.
+      // Una acción local sustituye el destino anterior y cancela ese bloqueo.
+      if (!cancel) running.current.action.cancel?.()
+      running.current.action = action
       return
     }
     const note = guard.current
@@ -57,18 +67,23 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       proceed()
       return
     }
-    running.current = true
-    void note
-      .flush()
-      .then(proceed, () => setConfirm({ proceed, cancel }))
-      .finally(() => {
-        running.current = false
-      })
+    const transition = { action }
+    running.current = transition
+    const finish = (saved: boolean) => {
+      if (running.current !== transition) return
+      running.current = null
+      if (saved) transition.action.proceed()
+      else setFailed({ action: transition.action, owner: previous.current })
+    }
+    void note.flush().then(
+      () => finish(true),
+      () => finish(false),
+    )
   }, [])
 
   const cancel = () => {
     confirm?.cancel?.()
-    setConfirm(null)
+    setFailed(null)
   }
   return (
     <NotesContext.Provider value={{ attach, pending, leave }}>
@@ -87,7 +102,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
           <Button
             onClick={() => {
               guard.current?.discard()
-              setConfirm(null)
+              setFailed(null)
               confirm?.proceed()
             }}
           >
@@ -95,7 +110,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
           </Button>
           <Button
             onClick={() => {
-              setConfirm(null)
+              setFailed(null)
               if (confirm) leave(confirm.proceed, confirm.cancel)
             }}
           >
