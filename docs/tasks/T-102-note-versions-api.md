@@ -1,6 +1,6 @@
 ---
 id: T-102
-status: mergeable
+status: done
 priority: P1
 size: M
 milestone: M10
@@ -95,4 +95,4 @@ Frontera implementer de T-103 en MatiasNicolasAcevedo/devnotes, sesión nueva. L
 
 ## Cierre y siguiente tarea
 
-No está done hasta comprobar el MERGED. El implementer de T-103 la concilia.
+2026-11-29 · PR #105 MERGED (2026-11-29T03:05:56Z), squash 727f6ab4b01863b66ee657f4fd9ff3c682f7a227. La consulta explícita a GitHub y git merge-base --is-ancestor contra origin/main salieron 0. T-103 concilia el cierre.

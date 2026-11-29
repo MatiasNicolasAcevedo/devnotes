@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Tarea y contrato | [T-102](tasks/T-102-note-versions-api.md) · segunda de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `mergeable` |
-| Siguiente acción | Frontera reviewer publica el veredicto tras el CI del cierre documental y hace el squash del PR #105 |
-| Rama / PR | `codex/t-102-note-versions-api` desde `main` · [PR #105](https://github.com/MatiasNicolasAcevedo/devnotes/pull/105) |
+| Tarea y contrato | [T-103](tasks/T-103-unified-note-editor.md) · tercera de [S-118](specs/S-118-notes-tabs.md) |
+| Estado | `in_progress` |
+| Siguiente acción | Frontera implementer construye el editor en Libres y corre el gate diario |
+| Rama / PR | `codex/t-103-unified-note-editor` desde `main` · PR pendiente |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 

@@ -1,6 +1,6 @@
 ---
 id: T-103
-status: draft
+status: in_progress
 priority: P1
 size: M
 milestone: M10
@@ -62,7 +62,7 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Sin iniciar. Espera el MERGED de T-102.
+Frontera implementer en Codex (GPT-6). PR #105 MERGED y squash ancestro de origin/main, ambos comandos exit 0. Base 727f6ab4. Impacto previsto en UI y edición de Libres, sobre el contrato de documento existente. Pendiente la implementación y el gate diario.
 
 ## Correcciones significativas
 
