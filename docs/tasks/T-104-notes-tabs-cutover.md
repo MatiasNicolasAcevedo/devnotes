@@ -1,6 +1,6 @@
 ---
 id: T-104
-status: changes_requested
+status: in_review
 priority: P1
 size: L
 milestone: M10
@@ -87,24 +87,21 @@ Si el E2E dirigido supera los 20 minutos, partirlo en dos corridas por patrón y
 
 ## Checkpoint vigente
 
-Frontera reviewer independiente, Codex (GPT-6), 2026-11-29. Ronda 1, **CAMBIOS REQUERIDOS** en el [PR #107](https://github.com/MatiasNicolasAcevedo/devnotes/pull/107). HEAD revisado `2534d8fa3d26a428ec85fe3a72bef28342ca5381`, base `64ceacf28139029db99387de04fd190b53080715`. La evidencia del implementer queda en el checkpoint de ese HEAD.
-
-### Hallazgos y condiciones de cierre
-
-1. **P1 · Eliminar la nota activa acepta una revisión posterior a la confirmación.** En `client/src/features/notes/NotesWorkspace.tsx:239`, tras confirmar, la UI pide el detalle y usa esa revisión para el DELETE. Con la confirmación abierta para la revisión 1, una edición desde otra sesión sube la nota a revisión 2. Al confirmar el diálogo original, se envía `expectedRevision=2` y se borra la nota, incluidas sus versiones por cascada. Ligar la confirmación a la revisión presentada y, cuando corresponda, al ACK del guardado local propio. El caso concurrente debe conservar la nota y pedir una nueva confirmación sobre la revisión actualizada. El borrado normal tras autosave debe seguir funcionando.
-2. **P1 · Reintentar el logout evita la guardia de Notas.** En `client/src/features/auth/SessionAlerts.tsx:46`, Reintentar llama directamente a `session.logout`. Si falla el primer logout, el usuario edita una nota y reintenta desde el aviso, el segundo POST cierra la sesión y desmonta el editor sin resolver el borrador. Pasar por la misma guardia que Cuenta. Con un primer POST 500 y un guardado posterior 409, el reintento debe conservar texto y sesión, mostrar el diálogo y posponer el segundo POST hasta guardar o descartar.
+Frontera implementer de corrección, Codex (GPT-6), 2026-11-29. Ronda 2 del [PR #107](https://github.com/MatiasNicolasAcevedo/devnotes/pull/107). Corrección probada en `44376c2ad5249a0126f192dff80287cc746523b2`, base `64ceacf28139029db99387de04fd190b53080715`. El checkpoint de la primera revisión está en `626bcf2e6140b88a2e4f86055e2f84bc48335c60`.
 
 | Comando / alcance | Resultado |
 |---|---|
-| `gh pr view 107 --repo MatiasNicolasAcevedo/devnotes` con estado, draft, SHA y checks, y `git fetch origin main codex/t-104-notes-tabs-cutover` | Exit 0. OPEN, isDraft false, HEAD/base iguales a las referencias remotas. El intento anterior de CI quedó CANCELLED y el último `verify-required` terminó SUCCESS. |
-| `git diff --exit-code ed359084e2e473c553f18085602a13117b3bac56 $reviewHead -- client e2e server` y diff base/HEAD de `server` | Exit 0 ambos. El corte no modifica servidor, API ni migraciones. |
-| `npx vitest run src/features/notes src/app/AppRoutes.test.tsx src/features/spaces src/features/auth --maxWorkers 2` | Exit 0, 122 pruebas. |
-| `npx tsc -b` | Exit 0 sobre las fuentes publicadas. La primera ejecución coincidió con la escritura de la prueba temporal y salió 2 para ese archivo; se repitió con el árbol limpio. |
-| `node node_modules/vitest/vitest.mjs run src/features/notes/NotesWorkspace.review-probe.test.tsx --maxWorkers 1 --reporter=dot` | Exit 1 esperado. Arrastre y persistencia verdes. Los negativos de borrado concurrente y reintento de logout reprodujeron los dos hallazgos. Prueba temporal en el worktree de revisión. |
-| `STARTER_E2E_PROJECT=starter-e2e-t104-review-2534d8f bash scripts/e2e.sh --grep "notes tabs:" --project desktop` | Exit 0. 1 desktop verde y 1 caso mobile omitido por proyecto. Cleanup del namespace propio. Captura de 1280 px contrastada con maqueta 01: barra D-05, pestaña ámbar, herramientas, Guardar versión y pie. |
-| `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | Exit 0 sobre el checkout aislado y perfil APPLICATION. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
+| `gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid` y `git fetch origin main codex/t-104-notes-tabs-cutover` | Exit 0. OPEN, isDraft false, HEAD inicial `626bcf2` y base iguales a las referencias remotas. |
+| `node node_modules/vitest/vitest.mjs run src/features/notes/NotesWorkspace.test.tsx --maxWorkers 1 -t 'otra sesión\|reintenta el logout\|ACK del autosave' --reporter=dot` en client/ | Exit 1 esperado antes del arreglo. Dos negativos rojos: el DELETE usaba revisión 2 y Reintentar cerraba la sesión sin abrir la guardia. El borrado tras autosave propio pasó. |
+| `npx vitest run src/features/notes src/app/AppRoutes.test.tsx src/features/spaces src/features/auth --maxWorkers 2` en client/ | Exit 0, 125 pruebas en 10 archivos. Incluye los tres casos de regresión. |
+| `npx tsc -b` en client/ y ESLint dirigido sobre los ocho archivos modificados | Exit 0 en ambos. |
+| `STARTER_E2E_PROJECT=starter-e2e-t104-r2-626bcf2 bash scripts/e2e.sh --grep "notes tabs:" --project desktop` | Exit 0. Ciclo desktop verde, caso de teléfono omitido por proyecto. Cleanup del namespace propio. |
+| `node scripts/docs-check.mjs` | Exit 0 en el checkout aislado con los archivos de entrega. Exit 1 en el checkout del dueño por `trailer/CLAUDE.md`, archivo no versionado preexistente. |
+| `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | Exit 0, perfil APPLICATION. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
 
-Impacto: la UI, la persistencia de notas y la guardia de sesión requieren corrección de cliente. Pendiente: implementer corrige los dos hallazgos en el mismo PR y entrega el SHA publicado a una segunda revisión independiente.
+Impacto de cliente: el borrado usa la revisión confirmada y, si corresponde, los ACK de guardado del mismo editor. Un conflicto de revisión conserva la nota y sus versiones y ofrece ver la nota actualizada antes de volver a confirmar. El reintento de logout pasa por la guardia de Notas. El contrato de API, permisos y esquema de persistencia se conserva.
+
+Pendiente: segunda revisión independiente. El traspaso exige `verify-required: SUCCESS` sobre el HEAD publicado del PR.
 
 ## Correcciones significativas
 
@@ -114,6 +111,8 @@ Impacto: la UI, la persistencia de notas y la guardia de sesión requieren corre
 | 2026-11-29 / `b7e2296` | Geometría de párrafo de 21 px, tres filas móviles y recarga antes del PUT del título. | Altura de párrafo de 1,45 em, controles móviles en dos filas y espera del ACK en los fixtures. | CA-01/02/03, redirección de fecha legada y caso mobile verdes en sus corridas dirigidas. |
 | 2026-11-29 / `7075b35` | Una segunda navegación bloqueada invalidaba el callback anterior de React Router durante el mismo PUT. | Resolver la última intención tras un único guardado y esperar la versión en curso. | Rojo con `Invalid blocker state transition`; verde en el componente y en SP-05 contra la API. |
 | 2026-11-29 / `ed35908` | El grupo de guardado saltaba de fila a 640 px y dejaba 237 px de editor. | Reducir espacios y tamaño del indicador para el tramo de 600–767 px. | «compact writing header» desktop 1/1, exit 0. |
+| 2026-11-29 / `44376c2` | El GET posterior a confirmar podía autorizar otra revisión. | Usar la revisión confirmada o el ACK del mismo editor. Ante 409, abrir la nota actualizada y pedir otra confirmación. | Negativo rojo antes del arreglo. Nota y versión se conservan, el nuevo diálogo borra la revisión 2 y el autosave propio permite el borrado normal. |
+| 2026-11-29 / `44376c2` | El aviso de error llamaba al logout directamente. | Usar la misma guardia de Notas en el aviso y en Cuenta. | Negativo rojo antes del arreglo. Tras POST 500 y PUT 409, el editor conserva el borrador y la sesión. Descartar permite el segundo POST. |
 
 ## Prompts de salida
 
