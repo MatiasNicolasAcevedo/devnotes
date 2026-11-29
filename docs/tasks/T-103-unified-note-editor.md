@@ -1,6 +1,6 @@
 ---
 id: T-103
-status: changes_requested
+status: in_review
 priority: P1
 size: M
 milestone: M10
@@ -62,24 +62,23 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-2026-11-29 · Frontera reviewer independiente en Codex (GPT-6, esfuerzo no expuesto). **Cambios requeridos, primera revisión** del [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106). HEAD revisado `0aa40d4579491ea6cba0ffd941f7294494a03044`, base `727f6ab4b01863b66ee657f4fd9ff3c682f7a227`. La rama remota coincidió con el HEAD. Su padre `c30505223c50bb7f2e352709f3ed92f1e925bb9e` contiene las fuentes probadas por el implementer. La diferencia hasta el HEAD solo toca esta tarea y STATUS. El checkpoint del implementer está en `0aa40d4`.
+2026-11-29 · Frontera implementer de corrección en Codex (GPT-6, versión y esfuerzo no expuestos). [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106), segunda ronda pendiente. La consulta inicial de GitHub y `git ls-remote` confirmaron OPEN, listo, HEAD `6e63357f9e9e1e2ba54d79d80d18a7e907318e3a` y base `727f6ab4b01863b66ee657f4fd9ff3c682f7a227`. El HEAD inicial agregó el [checkpoint de la primera revisión](https://github.com/MatiasNicolasAcevedo/devnotes/blob/6e63357f9e9e1e2ba54d79d80d18a7e907318e3a/docs/tasks/T-103-unified-note-editor.md#checkpoint-vigente) y la actualización de STATUS sobre `0aa40d4579491ea6cba0ffd941f7294494a03044`.
 
-El orden de la barra coincide con la maqueta 01 y la spec. El menú final, el estado y Copiar nota siguen el alcance de T-103. Las pruebas y capturas propias de 1280 y 375 px verificaron 32 y 44 px, dos filas de herramientas en ancho angosto y un número por bloque e ítem, con un solo número para las líneas SQL. Se revisaron tooltips, estados activos, atajos, reutilización de extensiones y guardado manual. El esquema de listas persistido sigue siendo plano.
-
-### Hallazgo que bloquea el merge
-
-**P1 · Enter convierte párrafos que contienen otros datos en separadores.** En `client/src/features/daily/editor/separator.ts`, `tryConvertToSeparator` omite los átomos al extraer texto y acepta propiedades heredadas del objeto de comandos. Con el cursor al final de un párrafo que contiene una referencia seguida de `---`, Enter sustituye el párrafo y elimina la referencia. Con `constructor` en un párrafo, Enter también reemplaza el texto y produce un ancho inválido para el documento. El defecto del conversor compartido alcanza a Libres al incorporarlo en T-103. Solo deben convertirse los cuatro comandos exactos cuando el párrafo contiene exclusivamente texto sin marcas. Cierra con pruebas negativas para ambos casos y con los cuatro atajos válidos y los comportamientos de Diario conservados.
+Fuentes corregidas en `ebfe1652542464afafa50ac723803be3c01d290d`. En Diario y Libres, Enter convierte únicamente un párrafo de texto sin marcas cuyo contenido coincide con uno de los cuatro comandos. El impacto de producto se limita a la edición y al contenido que se conserva. El ajuste de restauración solo cambia la preparación del OIDC ficticio de los tres casos XLSX.
 
 | Comando | Exit y evidencia |
 |---|---|
-| `gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup`, `git ls-remote origin refs/heads/codex/t-103-unified-note-editor refs/heads/main` y `git show --format='%H %P' --name-only HEAD` | 0. OPEN, listo, SHA y base coincidentes. La ejecución vigente de `verify-required` pasó. La consulta inicial sin acceso de red salió 1. |
-| En client/: `npx vitest run src/features/notes/editor/NoteEditor.test.tsx src/features/free-notes/FreeNotesPage.test.tsx src/features/daily/editor/DailyEditor.test.tsx` y `npx tsc -b` | 0 y 0, 30 pruebas. |
-| En client/: `npx vitest run src/features/notes/editor/NoteEditor.reviewer.test.tsx` | 1. Reproducción temporal en el worktree sobre `0aa40d4`: dos negativos rojos y `---` solo verde. Se fijó explícitamente el cursor al final y se comprobó el JSON después de Enter. |
-| `STARTER_E2E_PROJECT=starter-e2e-t103-review106 bash scripts/e2e.sh --grep 'notes editor:\|free-notes:' --project desktop` | 1, 6/9. XLSX de títulos y negrita pasó. Listas y código expiraron a los 30 s en `checkFreeNoteRestore` durante `Real provider/JWKS/API readiness`, antes de importar. Pasaron el límite nginx, títulos/selección/recarga y los tres ciclos de vida. El caso del editor nuevo falló en el selector de la vista previa de referencia tras recargar (`notes-editor.spec.ts:64`), aunque la captura al fallo mostraba el texto de la referencia. |
-| `STARTER_E2E_PROJECT=starter-e2e-t103-review106-retry bash scripts/e2e.sh --grep 'notes editor:\|free-notes: (lists support\|code blocks)' --project desktop` | 1, 2/3. Pasaron el editor unificado completo, incluida la referencia tras recargar, y la restauración de código. Listas volvió a agotar el plazo de 30 s y quedó sin acreditar. Ambos proyectos completaron cleanup por label propio. |
-| `node scripts/docs-check.mjs`, `git diff --check 727f6ab4..HEAD` y `bash scripts/verify.sh --policy origin/main` | 0 en worktree aislado. Perfil informativo `policy=FULL`, `profile=APPLICATION`. |
+| `gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid` y `git ls-remote origin refs/heads/codex/t-103-unified-note-editor refs/heads/main` | 0 y 0 con red autorizada. La primera consulta sin red salió 1. |
+| En client/: `npx vitest run src/features/notes/editor/NoteEditor.test.tsx` antes del arreglo | 1, dos rojos y siete verdes. La referencia se reemplazó por un separador de 100 % y `constructor` produjo un ancho inválido. Los cuatro anchos y el negativo con negrita ya pasaban. |
+| En client/: `npx vitest run --maxWorkers=1 src/features/notes/editor/NoteEditor.test.tsx src/features/free-notes/FreeNotesPage.test.tsx src/features/daily/editor/DailyEditor.test.tsx src/features/daily/editor/separator.test.ts` y `npx tsc -b` | 0 y 0, 55 pruebas. La primera corrida paralela dio 54/55: venció a 10 s el caso de cambio de espacio de Libres y React Router informó `Invalid blocker state transition`. La corrida en serie pasó con el plazo y las aserciones vigentes. |
+| Typecheck adicional de `e2e/tests/fixtures.ts` y `e2e/tests/free-notes.spec.ts` en e2e/: `../client/node_modules/.bin/tsc.cmd --ignoreConfig --noEmit --strict --target es2022 --module esnext --moduleResolution bundler --skipLibCheck --typeRoots ../client/node_modules/@types --types node tests/fixtures.ts tests/free-notes.spec.ts` | 0. |
+| E2E de diagnóstico, antes del ajuste de OIDC: `STARTER_E2E_PROJECT=starter-e2e-t103-fix106 bash scripts/e2e.sh --grep 'notes editor:\|free-notes:\|CA-03:' --project desktop` | 0, 10/10 sobre las fuentes de `9b25d2d`, con CA-03 y las tres restauraciones verdes. Listas tardó 27,048 s sobre 30 s. Docker registró 16 s desde el segundo reinicio del backend hasta `healthy`. Cleanup por label propio. |
+| E2E con OIDC interactivo: `STARTER_E2E_PROJECT=starter-e2e-t103-fix106-final bash scripts/e2e.sh --grep 'notes editor:\|free-notes:' --project desktop` | 1, 8/9 sobre las fuentes de `b082522`. Código y títulos/negrita restauraron en 7,038 y 5,779 s. Listas se detuvo a los 3,632 s: la copia parcial contenía el texto y el HTML traía cero casillas. Cleanup por label propio. |
+| E2E de cierre: `STARTER_E2E_PROJECT=starter-e2e-t103-fix106-gate bash scripts/e2e.sh --grep 'notes editor:\|free-notes:' --project desktop` | 0, 9/9 sobre `ebfe165` con API, PostgreSQL 18 y OIDC ficticio. Restauraron listas en 7,414 s, código en 6,550 s y títulos/negrita en 5,405 s. Informe saneado en `e2e/artifacts/starter-e2e-t103-fix106-gate/sanitized/index.html`; cleanup por label propio. |
+| `node scripts/docs-check.mjs`, `git diff --check 727f6ab4..HEAD` y `bash scripts/verify.sh --policy origin/main` | 0, 0 y 0. Docs-check en worktree aislado porque el árbol principal contiene el directorio no rastreado `trailer/` y su `CLAUDE.md` provoca exit 1. Perfil informativo `policy=FULL`, `profile=APPLICATION`. |
+| `verify-required` | Verificar en el [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106/checks) sobre el HEAD de publicación, que agrega solo este checkpoint y STATUS a `ebfe165`. |
 
-Pendiente la corrección en el mismo PR y el gate diario de las fuentes corregidas, incluida la restauración XLSX de listas con los plazos y aserciones actuales. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Pendiente el veredicto de la segunda y última revisión independiente. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
@@ -87,6 +86,9 @@ Pendiente la corrección en el mismo PR y el gate diario de las fuentes corregid
 |---|---|---|---|
 | 2026-11-29 / `f3f94b2` | Dos fallos reproducidos en el checkout limpio de `origin/main`: el menú de cuenta quedaba fuera del proveedor del borrador y una prueba conservaba el antiguo tope de 60.000 puntos. | El proveedor incluye al menú y la prueba verifica 100.000 y 100.001 puntos según T-101. | `FreeNotesPage.test.tsx`, exit 0. |
 | 2026-11-29 / `c305052` | En la regresión de títulos, el tooltip interactivo de Negrita interceptaba el clic sobre el texto seleccionado. | Tooltips informativos sin captura de puntero; se mantiene la descripción. | `free-notes: headings preserve selection, lists, code and reload` pasó en la repetición sobre `c305052`. |
+| 2026-11-29 / `9b25d2d` | Enter descartaba la referencia al extraer el texto y admitía `constructor` por herencia del objeto de comandos. | Exigir un único nodo de texto sin marcas y consultar los cuatro comandos en un `Map`. | Dos rojos antes del arreglo y 55 pruebas verdes después, con los cuatro anchos. |
+| 2026-11-29 / `b082522` | La segunda identidad reiniciaba OIDC/backend durante el plazo de la prueba. El vencimiento registrado en primera revisión ocurrió en readiness, antes de importar. | Configurar OIDC interactivo en el fixture y conservar las claves entre los dos inicios de sesión. | Listas bajó de 27,048 s a 7,414 s en el E2E de cierre. Las tres restauraciones conservaron plazos, reintentos y aserciones. |
+| 2026-11-29 / `ebfe165` | En una corrida, la copia parcial de listas produjo «Preparar» sin una casilla HTML después de `Shift+End`. | Esperar el evento `selectionchange` para el texto seleccionado antes de `Control+c`. | E2E de cierre, exit 0. La selección parcial conservó la casilla marcada y el texto. |
 
 ## Prompts de salida
 
