@@ -27,8 +27,9 @@ function note(id: string, title: string, text = '') {
 }
 
 function installNotes() {
-  installAuthBackend({ user: buildAuthUser() })
+  const auth = installAuthBackend({ user: buildAuthUser() })
   const rows = new Map([[first, note(first, 'Principal')]])
+  const versions = new Set<string>()
   const calls: { action: string; revision: number }[] = []
   let saveError: number | undefined
   let saveHold: Promise<void> | undefined
@@ -49,13 +50,13 @@ function installNotes() {
     }),
     mock.put(`${collection}/:id`, async ({ params, request }) => {
       await saveHold
-      if (saveError) return problemResponse(saveError)
       const id = String(params.id)
       const body = (await request.json()) as Pick<ReturnType<typeof note>, 'title' | 'document'> & {
         expectedRevision: number
       }
       const row = rows.get(id)!
       calls.push({ action: 'put', revision: body.expectedRevision })
+      if (saveError) return problemResponse(saveError)
       expect(body.expectedRevision).toBe(row.revision)
       const next = {
         ...row,
@@ -67,10 +68,12 @@ function installNotes() {
       return HttpResponse.json(next)
     }),
     mock.delete(`${collection}/:id`, ({ params, request }) => {
-      expect(new URL(request.url).searchParams.get('expectedRevision')).toBe(
-        String(rows.get(String(params.id))?.revision),
-      )
-      rows.delete(String(params.id))
+      const id = String(params.id)
+      const revision = Number(new URL(request.url).searchParams.get('expectedRevision'))
+      calls.push({ action: 'delete', revision })
+      if (revision !== rows.get(id)?.revision) return problemResponse(409)
+      rows.delete(id)
+      versions.delete(id)
       return new HttpResponse(null, { status: 204 })
     }),
     mock.get('/api/spaces/work/note-versions', () =>
@@ -80,12 +83,15 @@ function installNotes() {
       const { expectedRevision } = (await request.json()) as { expectedRevision: number }
       calls.push({ action: 'version', revision: expectedRevision })
       expect(expectedRevision).toBe(rows.get(String(params.id))?.revision)
+      versions.add(String(params.id))
       return HttpResponse.json({ savedAt: timestamp, created: true }, { status: 201 })
     }),
   )
   return {
+    auth,
     rows,
     calls,
+    versions,
     hold: (promise: Promise<void>) => {
       saveHold = promise
     },
@@ -108,6 +114,103 @@ afterAll(() => {
 afterEach(() => localStorage.clear())
 
 describe('Espacio de pestañas', () => {
+  it('conserva la nota y sus versiones si otra sesión la edita después de abrir la confirmación', async () => {
+    const { rows, calls, versions } = installNotes()
+    const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${first}?space=work` })
+    await user.click(await screen.findByRole('button', { name: 'Guardar versión' }))
+    expect(await screen.findByText(/Versión guardada/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /Todas las notas/ }))
+    await user.click(screen.getByRole('button', { name: 'Eliminar Principal' }))
+    const confirm = await screen.findByRole('alertdialog', { name: '¿Eliminar «Principal»?' })
+
+    rows.set(first, { ...note(first, 'Editada en otra sesión', 'Texto remoto'), revision: 2 })
+    await user.click(within(confirm).getByRole('button', { name: 'Eliminar' }))
+    await waitFor(() => expect(calls.at(-1)).toEqual({ action: 'delete', revision: 1 }))
+    expect(rows.get(first)?.revision).toBe(2)
+    expect(versions.has(first)).toBe(true)
+
+    await user.click(await within(confirm).findByRole('button', { name: 'Ver nota actualizada' }))
+    expect(await screen.findByRole('textbox', { name: 'Contenido' })).toHaveTextContent(
+      'Texto remoto',
+    )
+    expect(await screen.findByRole('tab', { name: 'Editada en otra sesión' })).toBeVisible()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(calls.filter((call) => call.action === 'delete')).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: /Todas las notas/ }))
+    await user.click(await screen.findByRole('button', { name: 'Eliminar Editada en otra sesión' }))
+    const renewed = await screen.findByRole('alertdialog', {
+      name: '¿Eliminar «Editada en otra sesión»?',
+    })
+    await user.click(within(renewed).getByRole('button', { name: 'Eliminar' }))
+    await waitFor(() => expect(rows.has(first)).toBe(false))
+    expect(calls.at(-1)).toEqual({ action: 'delete', revision: 2 })
+    expect(versions.has(first)).toBe(false)
+  })
+
+  it('elimina con el ACK del autosave propio que termina después de abrir la confirmación', async () => {
+    const { rows, calls, hold } = installNotes()
+    let release = () => {}
+    hold(
+      new Promise<void>((resolve) => {
+        release = resolve
+      }),
+    )
+    const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${first}?space=work` })
+    const body = await screen.findByRole('textbox', { name: 'Contenido' })
+    try {
+      fireEvent.paste(body, { clipboardData: { getData: () => 'Guardado propio' } })
+      await user.click(screen.getByRole('button', { name: /Todas las notas/ }))
+      await user.click(screen.getByRole('button', { name: 'Eliminar Principal' }))
+      const confirm = await screen.findByRole('alertdialog', { name: '¿Eliminar «Principal»?' })
+      expect(rows.get(first)?.revision).toBe(1)
+      await user.click(within(confirm).getByRole('button', { name: 'Eliminar' }))
+    } finally {
+      release()
+    }
+    await waitFor(() => expect(rows.has(first)).toBe(false))
+    expect(calls).toEqual([
+      { action: 'put', revision: 1 },
+      { action: 'delete', revision: 2 },
+    ])
+  })
+
+  it('reintenta el logout solo después de resolver el borrador que dio 409', async () => {
+    const { auth, calls, fail } = installNotes()
+    let failedLogouts = 0
+    server.use(
+      mock.post(
+        '/logout',
+        () => {
+          failedLogouts += 1
+          return problemResponse(500)
+        },
+        { once: true },
+      ),
+    )
+    const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${first}?space=work` })
+    const body = await screen.findByRole('textbox', { name: 'Contenido' })
+    await user.click(screen.getByRole('button', { name: /^Cuenta de/ }))
+    await user.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('No se pudo confirmar el cierre de sesión')
+    expect(failedLogouts).toBe(1)
+
+    fail(409)
+    fireEvent.paste(body, { clipboardData: { getData: () => 'Borrador después del error' } })
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }))
+    const guard = await screen.findByRole('alertdialog', { name: 'Hay cambios sin guardar' })
+    expect(body).toBeVisible()
+    expect(body).toHaveTextContent('Borrador después del error')
+    expect(calls).toContainEqual({ action: 'put', revision: 1 })
+    expect(auth.state.user).not.toBeNull()
+    expect(auth.calls.logout).toBe(0)
+
+    await user.click(within(guard).getByRole('button', { name: 'Descartar' }))
+    await waitFor(() => expect(auth.calls.logout).toBe(1))
+    expect(auth.state.user).toBeNull()
+  })
+
   it('crea, renombra, guarda antes de versionar, cierra, recupera tras recarga y elimina con confirmación', async () => {
     const { calls, rows } = installNotes()
     const app = renderWithProviders(<AppRoutes />, { route: '/notes?space=work' })

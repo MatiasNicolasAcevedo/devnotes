@@ -11,10 +11,10 @@ import {
   useServiceActivityCapabilities,
 } from '../serviceActivity/useServiceActivity'
 import { texts as dataTexts } from '../portability/messages'
-import { useNotesContext } from '../notes/notesContext'
 import { DiscardImageChanges } from '../ocr/DiscardImageChanges'
 import { ImageDraftContext } from '../ocr/imageDraftContext'
 import { sessionLabel, useSession } from './sessionContext'
+import { useGuardedLogout } from './useGuardedLogout'
 
 /** Estado de sesión en la barra superior: menú de usuario con «Cerrar sesión» o acceso al ingreso. */
 export function SessionControls({ menuContainer }: { menuContainer?: () => HTMLElement | null }) {
@@ -56,8 +56,8 @@ function AccountMenu({
 }) {
   const { logout, logoutPending, csrfReady } = useSession()
   const { imageEdited } = useContext(ImageDraftContext)
-  const notes = useNotesContext()
   const [confirmLogout, setConfirmLogout] = useState(false)
+  const requestLogout = useGuardedLogout(imageEdited ? () => setConfirmLogout(true) : undefined)
   const location = useLocation()
   const [menu, setMenu] = useState<{ anchor: HTMLElement; location: string } | null>(null)
   if (menu && menu.location !== location.key) setMenu(null)
@@ -134,12 +134,7 @@ function AccountMenu({
           disabled={logoutPending || !csrfReady}
           onClick={() => {
             closeMenu()
-            const leave = () => {
-              if (imageEdited) setConfirmLogout(true)
-              else logout()
-            }
-            if (notes) notes.leave(leave)
-            else leave()
+            requestLogout()
           }}
         >
           {logoutPending ? 'Cerrando sesión…' : 'Cerrar sesión'}

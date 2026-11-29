@@ -46,6 +46,17 @@ const noteIdSchema = z.uuidv7()
 const emptyDocument: FreeNoteInput['document'] = { type: 'doc', content: [{ type: 'paragraph' }] }
 const timeFormat = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit' })
 
+type DeleteSelection = {
+  note: Pick<FreeNoteItem, 'id' | 'title' | 'revision'>
+  acknowledgedRevision?: () => number | undefined
+}
+
+type ActiveNoteActions = {
+  id: string
+  rename: (title: string) => void
+  captureDeletion: () => DeleteSelection
+}
+
 export function NotesWorkspace() {
   const { user } = useSession()
   const space = useOptionalActiveSpace()
@@ -80,8 +91,9 @@ function PrivateNotesWorkspace() {
   const [renameId, setRenameId] = useState<string | null>(null)
   const [titles, setTitles] = useState<Record<string, string>>({})
   const [announcement, setAnnouncement] = useState('')
-  const [selected, setSelected] = useState<FreeNoteItem | null>(null)
+  const [selected, setSelected] = useState<DeleteSelection | null>(null)
   const [deleteError, setDeleteError] = useState<unknown>(null)
+  const [deleteConflict, setDeleteConflict] = useState(false)
   const [createError, setCreateError] = useState<unknown>(null)
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -92,9 +104,9 @@ function PrivateNotesWorkspace() {
   )
   const [lastMissing, setLastMissing] = useState<string | null>(null)
   const attempt = useRef<{ input: FreeNoteInput; id: string } | null>(null)
-  const renameCurrent = useRef<{ id: string; rename: (title: string) => void } | null>(null)
-  const registerRename = useCallback((handler: typeof renameCurrent.current) => {
-    renameCurrent.current = handler
+  const activeNote = useRef<ActiveNoteActions | null>(null)
+  const registerActiveNote = useCallback((actions: ActiveNoteActions | null) => {
+    activeNote.current = actions
   }, [])
   const ids = [...new Set([...tabs.ids, ...(id ? [id] : [])])]
   const details = useQueries({
@@ -233,16 +245,49 @@ function PrivateNotesWorkspace() {
 
   const remove = async () => {
     if (!selected || deleting || !scope.canWrite) return
+    const { note, acknowledgedRevision } = selected
+    const revision = acknowledgedRevision ? acknowledgedRevision() : note.revision
+    if (revision === undefined) {
+      setDeleteConflict(true)
+      return
+    }
     setDeleting(true)
     setDeleteError(null)
     try {
-      const detail = selected.id === id ? details[ids.indexOf(id)] : undefined
-      const latest = (await detail?.refetch({ throwOnError: true }))?.data
-      await scope.mutate((options) => deleteFreeNote(scope.space, latest ?? selected, options))
+      await scope.mutate((options) =>
+        deleteFreeNote(scope.space, { id: note.id, revision }, options),
+      )
       if (!scope.isCurrent()) return
-      forget(selected.id)
-      scope.invalidate(selected.id, true)
+      forget(note.id)
+      scope.invalidate(note.id, true)
       setSelected(null)
+    } catch (error) {
+      if (!scope.isCurrent()) return
+      if (error instanceof ApiError && error.status === 409) setDeleteConflict(true)
+      else setDeleteError(error)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const viewUpdatedNote = async () => {
+    if (!selected || deleting) return
+    const target = selected.note.id
+    scope.invalidate(target)
+    if (target !== id) {
+      setSelected(null)
+      select(target)
+      return
+    }
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      const note = (await current?.refetch({ throwOnError: true }))?.data
+      if (!note || !scope.isCurrent()) return
+      rememberTitle(note.id, note.title)
+      setLoaded({ id: note.id, note })
+      setSelected(null)
+      setPanel(null)
     } catch (error) {
       if (scope.isCurrent()) setDeleteError(error)
     } finally {
@@ -275,7 +320,7 @@ function PrivateNotesWorkspace() {
         }}
         stopRename={() => setRenameId(null)}
         rename={(target, title) => {
-          if (renameCurrent.current?.id === target) renameCurrent.current.rename(title)
+          if (activeNote.current?.id === target) activeNote.current.rename(title)
           setRenameId(null)
         }}
         busy={creating || !scope.canWrite}
@@ -296,12 +341,12 @@ function PrivateNotesWorkspace() {
       {loaded && loaded.id === id && missing !== id ? (
         <Box role="tabpanel" id="note-tab-panel" aria-labelledby={`note-tab-${id}`}>
           <ActiveNote
-            key={id}
+            key={`${id}/${loaded.note.revision}`}
             initial={loaded.note}
             scope={scope}
             reload={async () => (await current?.refetch({ throwOnError: true }))?.data}
             onTitle={(title) => rememberTitle(loaded.id, title)}
-            registerRename={registerRename}
+            registerActiveNote={registerActiveNote}
             renameReady={setReadyId}
             onMissing={() => {
               setAnnouncement('La nota ya no existe')
@@ -343,7 +388,10 @@ function PrivateNotesWorkspace() {
           create={(title) => void create(title)}
           remove={(note) => {
             setDeleteError(null)
-            setSelected(note)
+            setDeleteConflict(false)
+            setSelected(
+              activeNote.current?.id === note.id ? activeNote.current.captureDeletion() : { note },
+            )
           }}
           more={list.hasNextPage ? () => void list.fetchNextPage() : undefined}
           busy={creating || list.isFetchingNextPage}
@@ -356,12 +404,13 @@ function PrivateNotesWorkspace() {
       )}
       {selected && (
         <DeleteNoteDialog
-          title={selected.title}
+          title={selected.note.title}
           busy={deleting}
           error={deleteError}
           cancel={() => setSelected(null)}
+          viewUpdatedNote={deleteConflict ? () => void viewUpdatedNote() : undefined}
           remove={() => {
-            if (selected.id === id && notes) notes.leave(() => void remove())
+            if (selected.note.id === id && notes) notes.leave(() => void remove())
             else void remove()
           }}
         />
@@ -375,7 +424,7 @@ function ActiveNote({
   scope,
   reload,
   onTitle,
-  registerRename,
+  registerActiveNote,
   renameReady,
   onMissing,
 }: {
@@ -383,7 +432,7 @@ function ActiveNote({
   scope: ReturnType<typeof useFreeNotesScope>
   reload: () => Promise<FreeNote | undefined>
   onTitle: (title: string) => void
-  registerRename: (handler: { id: string; rename: (title: string) => void } | null) => void
+  registerActiveNote: (actions: ActiveNoteActions | null) => void
   renameReady: (id: string) => void
   onMissing: () => void
 }) {
@@ -409,16 +458,16 @@ function ActiveNote({
     renameReady(initial.id)
   }, [initial.id, renameReady])
   useLayoutEffect(() => {
-    const rename = {
+    registerActiveNote({
       id: initial.id,
+      captureDeletion: autosave.captureDeletion,
       rename: (title: string) => {
         const parsed = freeNoteInput.shape.title.safeParse(title)
         if (!parsed.success || parsed.data === autosave.draft.title) return
         autosave.change({ title: parsed.data })
         onTitle(parsed.data)
       },
-    }
-    registerRename(rename)
+    })
     const detach = notes?.attach({
       pending: () => autosave.pending() || savingVersion.current !== null,
       flush: async () => {
@@ -434,10 +483,10 @@ function ActiveNote({
       },
     })
     return () => {
-      registerRename(null)
+      registerActiveNote(null)
       detach?.()
     }
-  }, [autosave, notes, initial.id, onTitle, registerRename])
+  }, [autosave, notes, initial.id, onTitle, registerActiveNote])
 
   const saveVersion = () => {
     if (savingVersion.current || !scope.canWrite) return

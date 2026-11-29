@@ -17,6 +17,7 @@ export function useNoteAutosave(
   const [failure, setFailure] = useState<{ error: unknown } | null>(null)
   const current = useRef<Draft>(note)
   const acknowledged = useRef(note)
+  const baselineGeneration = useRef(0)
   const outstanding = useRef<Promise<FreeNote> | null>(null)
   const failed = useRef(false)
   const latest = useRef(scope)
@@ -87,15 +88,37 @@ export function useNoteAutosave(
   const reset = useCallback((next: FreeNote) => {
     failed.current = false
     current.current = next
+    if (next !== acknowledged.current) baselineGeneration.current += 1
     acknowledged.current = next
     setDraft(next)
     setSaved(next)
     setFailure(null)
   }, [])
+  const captureDeletion = () => {
+    const generation = baselineGeneration.current
+    return {
+      note: acknowledged.current,
+      // Only ACKs from this editor can advance the confirmed revision.
+      acknowledgedRevision: () =>
+        generation === baselineGeneration.current ? acknowledged.current.revision : undefined,
+    }
+  }
   const discard = useCallback(() => reset(acknowledged.current), [reset])
   const status = saving ? 'Guardando…' : draft === saved ? 'Guardado' : 'Pendiente'
   const error = failure?.error
   const conflict = error instanceof ApiError && error.status === 409
 
-  return { draft, saved, change, pending, flush, reset, discard, status, error, conflict }
+  return {
+    draft,
+    saved,
+    change,
+    pending,
+    flush,
+    reset,
+    discard,
+    captureDeletion,
+    status,
+    error,
+    conflict,
+  }
 }
