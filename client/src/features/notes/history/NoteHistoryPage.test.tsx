@@ -142,10 +142,9 @@ it('compara contra el trabajo, copia y abre una pestaña de solo lectura efímer
   await user.click(within(detail).getByRole('button', { name: 'Copiar texto' }))
   expect(await navigator.clipboard.readText()).toBe('Texto anterior')
   await user.click(within(detail).getByRole('button', { name: 'Abrir en pestaña' }))
-  expect(await screen.findByRole('tab', { name: /Comandos · versión del 15 nov/ })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  expect(
+    await screen.findByRole('tab', { name: 'Comandos · versión del 15 nov 18:05' }),
+  ).toHaveAttribute('aria-selected', 'true')
   expect(await screen.findByRole('textbox', { name: 'Versión de solo lectura' })).toHaveAttribute(
     'aria-readonly',
     'true',

@@ -36,7 +36,11 @@ test('note history: filter, compare, open and restore with a backup of the worki
   await list.getByRole('button', { name: /Comandos ficticios.*Comandos originales/ }).click();
   await expect(detail.getByText('Borrador que debe quedar respaldado', { exact: true })).toBeVisible();
   await expect(detail.getByText('Comandos originales', { exact: true })).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('note-history-1280.png') });
+  const restore = detail.getByRole('button', { name: 'Restaurar como actual' });
+  await expect(restore).toBeEnabled();
+  await expect(restore).toBeInViewport({ ratio: 1 });
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: testInfo.outputPath('note-history-1280.png'), animations: 'disabled' });
 
   await detail.getByRole('button', { name: 'Abrir en pestaña' }).click();
   const snapshotTab = page.getByRole('tab', { name: /^Comandos ficticios · versión del/ });

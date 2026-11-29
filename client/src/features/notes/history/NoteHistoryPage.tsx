@@ -124,7 +124,7 @@ function PrivateHistory() {
           minWidth: 0,
           display: 'grid',
           gridTemplateColumns: desktop ? 'minmax(310px, 34%) minmax(0, 1fr)' : 'minmax(0, 1fr)',
-          ...(desktop && { height: 'max(470px, calc(100dvh - 146px))' }),
+          ...(desktop && { height: 'max(470px, calc(100dvh - 172px))' }),
           ...(!desktop && selected && { minHeight: 'calc(100dvh - 128px)' }),
         }}
       >
