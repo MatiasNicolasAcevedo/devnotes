@@ -1,6 +1,6 @@
 ---
 id: T-103
-status: in_progress
+status: in_review
 priority: P1
 size: M
 milestone: M10
@@ -9,7 +9,7 @@ depends_on: [T-102]
 branch: codex/t-103-unified-note-editor
 role: implementer
 executor: frontier
-pr: null
+pr: 106
 ---
 # T-103 · Editor único con barra de íconos, primero en Libres
 
@@ -62,13 +62,30 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Frontera implementer en Codex (GPT-6). PR #105 MERGED y squash ancestro de origin/main, ambos comandos exit 0. Base 727f6ab4. Impacto previsto en UI y edición de Libres, sobre el contrato de documento existente. Pendiente la implementación y el gate diario.
+2026-11-29 · Frontera implementer en Codex (GPT-6, esfuerzo no expuesto). [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106). Base probada `727f6ab4b01863b66ee657f4fd9ff3c682f7a227`. Fuentes `c30505223c50bb7f2e352709f3ed92f1e925bb9e`. El primer commit `15ada36` concilió T-102 como done.
+
+Libres usa el editor unificado con guardado manual, consulta al lado y selección para IA. Admite las extensiones del documento de T-101 en edición y consulta. El contador cubre descendientes de listas en el DOM. El esquema persistido de T-101 conserva la validación de listas planas. Alcance en UI y edición, sobre la API y el contrato de datos existentes. El menú de cuenta vuelve a acceder a la protección del borrador al pedir cerrar sesión.
+
+| Comando | Exit y evidencia |
+|---|---|
+| `gh pr view 105 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main` y `git merge-base --is-ancestor $mergeOid origin/main` | 0. MERGED el 2026-11-29T03:05:56Z, squash `727f6ab4`. La primera consulta en sandbox salió 1 por conexión y se completó con acceso de red. |
+| En client/: `npx vitest run src/features/notes/editor/NoteEditor.test.tsx src/features/free-notes/FreeNotesPage.test.tsx src/features/daily/editor/DailyEditor.test.tsx` | 0, 30 pruebas. El primer intento de la prueba nueva salió 1 antes de crear NoteEditor. |
+| En client/: `npx tsc -b`, ESLint y Prettier dirigidos a los archivos tocados | 0. |
+| `STARTER_E2E_PROJECT=starter-e2e-t103-editor bash scripts/e2e.sh --grep 'notes editor:' --project desktop` | 0, 1/1 sobre `f3f94b2`. API y PostgreSQL reales, OIDC ficticio. Guardado, recarga, enlace, referencia, listas, casilla, código SQL y numeración. |
+| `STARTER_E2E_PROJECT=starter-e2e-t103-final bash scripts/e2e.sh --grep 'notes editor:\|free-notes: headings preserve' --project desktop` | 0, 2/2 sobre `c305052`. Pasaron el editor unificado y la regresión de selección de títulos, listas, código y recarga. Cleanup por label exacto en los stacks propios. |
+| `STARTER_E2E_PROJECT=starter-e2e-t103 bash scripts/e2e.sh --grep 'notes editor:\|free-notes:' --project desktop` | 1, 5/9 en la primera revisión. Tres casos de restauración XLSX agotaron el plazo en `Real provider/JWKS/API readiness`. El cuarto timeout fue el tooltip de Negrita. El caso nuevo y los tres recorridos de ciclo de vida pasaron, igual que el límite de nginx. |
+| `node scripts/docs-check.mjs`, `git diff --check` y `bash scripts/verify.sh --policy origin/main` | 0 en el checkout limpio. En la raíz local, docs-check sale 1 por el `CLAUDE.md` del `trailer/` preexistente. El perfil informativo es `policy=FULL`, `profile=APPLICATION`. |
+
+Capturas comparadas con la maqueta 01 en `e2e/artifacts/starter-e2e-t103-final/test-results/notes-editor-notes-editor--2c023-reloads-a-unified-free-note-desktop/`, archivos `t103-1280.png` y `t103-375.png`. Orden de herramientas y estilo de trazo verificados. La numeración va de 1 a 8 con un número para las dos líneas SQL. A 375 px hay dos filas de herramientas de 44 px y el estado queda debajo.
+
+Pendiente: revisión independiente y confirmación de las regresiones XLSX con un proyecto propio. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
 | Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-11-29 / `f3f94b2` | Dos fallos reproducidos en el checkout limpio de `origin/main`: el menú de cuenta quedaba fuera del proveedor del borrador y una prueba conservaba el antiguo tope de 60.000 puntos. | El proveedor incluye al menú y la prueba verifica 100.000 y 100.001 puntos según T-101. | `FreeNotesPage.test.tsx`, exit 0. |
+| 2026-11-29 / `c305052` | En la regresión de títulos, el tooltip interactivo de Negrita interceptaba el clic sobre el texto seleccionado. | Tooltips informativos sin captura de puntero; se mantiene la descripción. | `free-notes: headings preserve selection, lists, code and reload` pasó en la repetición sobre `c305052`. |
 
 ## Prompts de salida
 

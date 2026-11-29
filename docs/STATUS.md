@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-103](tasks/T-103-unified-note-editor.md) · tercera de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_progress` |
-| Siguiente acción | Frontera implementer construye el editor en Libres y corre el gate diario |
-| Rama / PR | `codex/t-103-unified-note-editor` desde `main` · PR pendiente |
+| Estado | `in_review` |
+| Siguiente acción | Frontera reviewer verifica el HEAD publicado de T-103 y sus regresiones |
+| Rama / PR | `codex/t-103-unified-note-editor` desde `main` · [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -28,16 +28,16 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 | Dato | Valor |
 |---|---|
 | Último integrado válido | FULL local del 2026-11-15 sobre `398801f` ([T-069](tasks/T-069-ocr-workspace.md#evidencia-del-full-de-cierre)); STARTER de T-068 conservado |
-| Mergeado desde entonces | T-070 (recorrido E2E de OCR), T-074 (navegación de Imagen), T-071 y T-092 (documentales), la adopción documental del flujo, el encadenamiento del lote hasta T-085 y T-093 a T-096 (IA Free, tráiler y demo narrada) |
+| Mergeado desde entonces | T-070 (recorrido E2E de OCR), T-074 (navegación de Imagen), T-071 y T-092 (documentales), la adopción documental del flujo, el encadenamiento del lote hasta T-085 y T-093 a T-096 (IA Free, tráiler y demo narrada), T-101 y T-102 (documento de nota y versiones) |
 | Corte acumulado | Desde `7aa8946` hasta el HEAD de `main` que indique el dueño ([TESTING](TESTING.md#corte-acumulado-vigente)). El FULL/STARTER de I5 sigue diferido |
 | Orden del dueño | El 2026-11-28 el dueño ordenó correr el integrado STARTER (incluye FULL) **una sola vez, al terminar T-108**, sobre el corte acumulado de `main`, y corregir sus fallos en T-109 ([AUTONOMY](AUTONOMY.md#modo-y-decisiones-vigentes)). Cubre V8 a V12, Compose, Spring Session JDBC y el corte de Notas. Ninguna tarea anterior lo ejecuta |
 
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera implementer de T-103 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Editor único), media/design/notes-tabs/README.md y docs/tasks/T-103-unified-note-editor.md.
-PRECONDICIÓN: gh pr view 105 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED con fecha y mergeCommit.oid. Guardá mergeCommit.oid en $mergeOid. Tras git fetch origin main, git merge-base --is-ancestor $mergeOid origin/main sale 0. Si no se cumple, devolvé el estado vigente.
-ACCIÓN: en codex/t-103-unified-note-editor desde main, conciliá T-102 como done y pasá T-103 a in_progress en el primer commit. Construí NoteEditor con la barra de íconos y usalo en Libres.
-GATE: diario con E2E filtrado por «notes editor:» en desktop. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: PR publicado, checkpoint en la tarea y prompt del reviewer en STATUS.
+Frontera reviewer independiente de T-103 en MatiasNicolasAcevedo/devnotes, sesión nueva y distinta de la implementer. Leé AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Editor único), media/design/notes-tabs/README.md y docs/tasks/T-103-unified-note-editor.md.
+PRECONDICIÓN: gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, isDraft=false, base 727f6ab4b01863b66ee657f4fd9ff3c682f7a227 y verify-required SUCCESS para el HEAD. Verificá que headRefOid coincide con la rama remota y que su padre es c30505223c50bb7f2e352709f3ed92f1e925bb9e, con solo el checkpoint y STATUS en el commit de cierre. Si cambió el HEAD o la base, devolvé el estado vigente.
+ACCIÓN: compará la barra con la maqueta 01 y verificá el orden de controles, los tamaños de 32 y 44 px, los tooltips, aria-pressed, los atajos, la numeración y la reutilización de extensiones. Revisá el guardado manual y las regresiones de Libres y Diario. Repetí las pruebas de componente y el filtro «notes editor:|free-notes:» en desktop con un proyecto propio. Verificá los casos de restauración XLSX cuyo entorno agotó el plazo. Si aprobás con el gate diario verde, hacé squash ligado al SHA revisado y confirmá MERGED con gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit.
+GATE: diario. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: veredicto y prompt vigente. Máximo dos rondas.
 ```
