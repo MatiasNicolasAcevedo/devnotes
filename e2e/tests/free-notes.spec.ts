@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Browser, Page } from '@playwright/test';
-import { control, csrfHeaders, expect, login, readiness, test } from './fixtures';
+import { csrfHeaders, expect, login, readiness, test } from './fixtures';
+
+// Dos identidades con las mismas claves OIDC, sin reiniciar el stack durante la restauración.
+const restoreTest = test.extend({ oidcMode: 'interactive' });
 
 test('free-notes: nginx document size boundary', async ({ page, identity }) => {
   await login(page, identity);
@@ -94,12 +97,11 @@ async function checkFreeNoteRestore(
   const workbook = await page.request.get('/api/v1/portability/export');
   expect(workbook.status()).toBe(200);
   const restoreIdentity = randomUUID();
-  await control('identity', restoreIdentity);
   const restore = await browser.newContext({ baseURL: 'http://localhost', viewport: page.viewportSize()! });
   try {
     const restored = await restore.newPage();
     await readiness(restored);
-    expect(await login(restored, restoreIdentity)).not.toBe(sourceUser);
+    expect(await login(restored, restoreIdentity, 'interactive')).not.toBe(sourceUser);
     const file = {
       name: 'notas-libres-v4.xlsx',
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -123,10 +125,10 @@ async function checkFreeNoteRestore(
   }
 }
 
-test('free-notes: lists support editing, clipboard, reload and XLSX v4 restore', async ({
-  page, context, browser, identity, isMobile,
+restoreTest('free-notes: lists support editing, clipboard, reload and XLSX v4 restore', async ({
+  page, context, browser, identity, isMobile, oidcMode,
 }) => {
-  const sourceUser = await login(page, identity);
+  const sourceUser = await login(page, identity, oidcMode);
   await page.goto('/free-notes/new?space=work');
   const title = page.getByRole('textbox', { name: 'Título' });
   const body = page.getByRole('textbox', { name: 'Contenido' });
@@ -240,12 +242,12 @@ test('free-notes: lists support editing, clipboard, reload and XLSX v4 restore',
   });
 });
 
-test('free-notes: code blocks preserve clipboard, undo and XLSX v4', async ({
-  page, context, browser, identity, isMobile,
+restoreTest('free-notes: code blocks preserve clipboard, undo and XLSX v4', async ({
+  page, context, browser, identity, isMobile, oidcMode,
 }) => {
   const width = isMobile ? 320 : 768;
   await page.setViewportSize({ width, height: 700 });
-  const sourceUser = await login(page, identity);
+  const sourceUser = await login(page, identity, oidcMode);
   await page.goto('/free-notes/new?space=work');
   const title = 'T-083 código ficticio';
   await page.getByRole('textbox', { name: 'Título' }).fill(title);
@@ -475,8 +477,8 @@ test('free-notes: headings preserve selection, lists, code and reload', async ({
   }
 });
 
-test('free-notes: headings and bold restore from XLSX v4', async ({ page, browser, identity }) => {
-  const sourceUser = await login(page, identity);
+restoreTest('free-notes: headings and bold restore from XLSX v4', async ({ page, browser, identity, oidcMode }) => {
+  const sourceUser = await login(page, identity, oidcMode);
   const title = 'T-084 restauración ficticia';
   const text = (value: string) => ({ type: 'text', text: value });
   const bold = (value: string) => ({ ...text(value), marks: [{ type: 'bold' }] });
