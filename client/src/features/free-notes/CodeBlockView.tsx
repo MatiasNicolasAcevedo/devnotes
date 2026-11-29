@@ -33,9 +33,39 @@ export function CodeBlockView({ editor, getPos, node }: NodeViewProps) {
         contentEditable={false}
         sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', px: 0.75 }}
       >
-        <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
-          {codeLanguageLabels[language]}
-        </Typography>
+        {editor.isEditable ? (
+          <Box
+            component="select"
+            aria-label="Lenguaje del bloque de código"
+            value={language}
+            onChange={(event) => {
+              const value = codeLanguages.find((option) => option === event.currentTarget.value)
+              const position = getPos()
+              if (!editor.isEditable || value === undefined || position === undefined) return
+              dispatchFreeNoteChange(
+                editor,
+                editor.state.tr.setNodeAttribute(position, 'language', value),
+              )
+              editor.commands.focus()
+            }}
+            sx={{
+              mr: 'auto',
+              color: 'text.secondary',
+              bgcolor: 'background.paper',
+              font: 'inherit',
+            }}
+          >
+            {codeLanguages.map((value) => (
+              <option key={value} value={value}>
+                {codeLanguageLabels[value]}
+              </option>
+            ))}
+          </Box>
+        ) : (
+          <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
+            {codeLanguageLabels[language]}
+          </Typography>
+        )}
         <CopyButton aria-label="Copiar código" iconOnly text={node.textContent} />
         {editor.isEditable && (
           <Button

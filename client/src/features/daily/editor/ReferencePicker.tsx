@@ -17,6 +17,7 @@ interface ReferencePickerProps {
   anchorPosition: { from: number; to: number }
   /** Texto después del @ (consulta). */
   query: string
+  inline?: boolean
   /** Seleccionar una referencia inserta el átomo y cierra el picker. */
   onSelect: (item: ReferenceItem) => void
   /** Cerrar sin seleccionar (conservar @ como texto). */
@@ -32,7 +33,12 @@ const PAGE_SIZE = 20
  * Muestra resultados de búsqueda de referencias tras @.
  * Soporta teclado (flechas, Enter, Escape) y mouse/táctil.
  */
-export function ReferencePicker({ query, onSelect, onClose }: ReferencePickerProps) {
+export function ReferencePicker({
+  query,
+  inline = false,
+  onSelect,
+  onClose,
+}: ReferencePickerProps) {
   // Las sugerencias de `@` salen solo del espacio de la nota.
   const space = useActiveSpace()
   const [items, setItems] = useState<ReferenceItem[]>([])
@@ -48,6 +54,7 @@ export function ReferencePicker({ query, onSelect, onClose }: ReferencePickerPro
   const mountedRef = useRef(true)
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
       mountedRef.current = false
       if (debounceRef.current) clearTimeout(debounceRef.current)
@@ -157,9 +164,9 @@ export function ReferencePicker({ query, onSelect, onClose }: ReferencePickerPro
       elevation={2}
       data-reference-picker
       sx={{
-        position: 'absolute',
+        position: inline ? 'relative' : 'absolute',
         zIndex: 2000,
-        width: 300,
+        width: inline ? '100%' : 300,
         maxHeight: ITEM_HEIGHT * 5 + 2,
         display: 'flex',
         flexDirection: 'column',

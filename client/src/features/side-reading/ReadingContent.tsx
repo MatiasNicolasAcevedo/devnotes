@@ -10,7 +10,8 @@ import { DailyEditor } from '../daily/editor/DailyEditor'
 import { documentToPlainText } from '../daily/editor/dailyDocument'
 import { useDailyVersionDetailQuery } from '../daily/useDailyVersionQuery'
 import type { FreeNoteDocument } from '../free-notes/api'
-import { freeNoteContentStyles, freeNoteExtensions } from '../free-notes/freeNoteContent'
+import { freeNoteContentStyles } from '../free-notes/freeNoteContent'
+import { noteExtensions } from '../notes/editor/noteExtensions'
 import { useFreeNoteDetail } from '../free-notes/useFreeNoteQueries'
 import { useFreeNotesScope } from '../free-notes/useFreeNotesScope'
 
@@ -82,7 +83,7 @@ export function DailyReading({ date, onChange }: { date: string; onChange: () =>
 function FreeReadingDocument({ document }: { document: FreeNoteDocument }) {
   const editor = useEditor(
     {
-      extensions: freeNoteExtensions,
+      extensions: noteExtensions,
       content: document,
       editable: false,
       editorProps: {

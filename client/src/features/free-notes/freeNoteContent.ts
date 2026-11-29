@@ -16,16 +16,7 @@ export const freeNoteExtensions = [
   ...freeNoteLists,
 ]
 
-export const freeNoteContentStyles = {
-  '& .tiptap': {
-    minHeight: 'min(38dvh, 320px)',
-    px: 1.5,
-    py: 1,
-    fontSize: '1rem',
-    whiteSpace: 'pre-wrap',
-    overflowWrap: 'anywhere',
-    outline: 'none',
-  },
+export const freeNoteBlockStyles = {
   '& p': { my: 0, minHeight: '1.5em' },
   '& h1, & h2, & h3': { my: 0.5, fontWeight: 650, lineHeight: 1.35 },
   '& h1': { fontSize: '1.25rem' },
@@ -68,5 +59,18 @@ export const freeNoteContentStyles = {
       marginInlineEnd: 1,
       cursor: 'pointer',
     },
+  },
+} as const
+
+export const freeNoteContentStyles = {
+  ...freeNoteBlockStyles,
+  '& .tiptap': {
+    minHeight: 'min(38dvh, 320px)',
+    px: 1.5,
+    py: 1,
+    fontSize: '1rem',
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'anywhere',
+    outline: 'none',
   },
 } as const

@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Browser, Page } from '@playwright/test';
-import { control, csrfHeaders, expect, login, readiness, test } from './fixtures';
+import { csrfHeaders, expect, login, readiness, test } from './fixtures';
+
+// Dos identidades con las mismas claves OIDC, sin reiniciar el stack durante la restauración.
+const restoreTest = test.extend({ oidcMode: 'interactive' });
 
 test('free-notes: nginx document size boundary', async ({ page, identity }) => {
   await login(page, identity);
@@ -94,12 +97,11 @@ async function checkFreeNoteRestore(
   const workbook = await page.request.get('/api/v1/portability/export');
   expect(workbook.status()).toBe(200);
   const restoreIdentity = randomUUID();
-  await control('identity', restoreIdentity);
   const restore = await browser.newContext({ baseURL: 'http://localhost', viewport: page.viewportSize()! });
   try {
     const restored = await restore.newPage();
     await readiness(restored);
-    expect(await login(restored, restoreIdentity)).not.toBe(sourceUser);
+    expect(await login(restored, restoreIdentity, 'interactive')).not.toBe(sourceUser);
     const file = {
       name: 'notas-libres-v4.xlsx',
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -123,16 +125,20 @@ async function checkFreeNoteRestore(
   }
 }
 
-test('free-notes: lists support editing, clipboard, reload and XLSX v4 restore', async ({
-  page, context, browser, identity, isMobile,
+restoreTest('free-notes: lists support editing, clipboard, reload and XLSX v4 restore', async ({
+  page, context, browser, identity, isMobile, oidcMode,
 }) => {
-  const sourceUser = await login(page, identity);
+  const sourceUser = await login(page, identity, oidcMode);
   await page.goto('/free-notes/new?space=work');
   const title = page.getByRole('textbox', { name: 'Título' });
   const body = page.getByRole('textbox', { name: 'Contenido' });
   const format = async (name: string) => {
-    await page.getByRole('button', { name: 'Lista', exact: true }).click();
-    await page.getByRole('menuitem', { name, exact: true }).click();
+    if (name === 'Sin lista') {
+      await page.getByRole('button', { name: 'Más herramientas' }).click();
+      await page.getByRole('menuitem', { name, exact: true }).click();
+    } else {
+      await page.getByRole('button', { name, exact: true }).click();
+    }
     await expect(body).toBeFocused();
   };
   await title.fill('T-082 listas ficticias');
@@ -180,7 +186,20 @@ test('free-notes: lists support editing, clipboard, reload and XLSX v4 restore',
 
   await body.locator('li p').first().click();
   await body.press('Home');
+  // Esperar a que el editor observe la selección del navegador antes de copiarla.
+  const selection = await body.evaluateHandle(({ ownerDocument }) => ({
+    ready: new Promise<void>((resolve) => {
+      const onSelectionChange = () => {
+        if (ownerDocument.getSelection()?.toString() !== 'Preparar') return;
+        ownerDocument.removeEventListener('selectionchange', onSelectionChange);
+        resolve();
+      };
+      ownerDocument.addEventListener('selectionchange', onSelectionChange);
+    }),
+  }));
   await body.press('Shift+End');
+  await selection.evaluate(({ ready }) => ready);
+  await selection.dispose();
   await body.press('Control+c');
   expect(await readClipboard()).toEqual({ text: 'Preparar', checked: [true] });
 
@@ -195,7 +214,7 @@ test('free-notes: lists support editing, clipboard, reload and XLSX v4 restore',
   await body.press('Enter');
   await body.press('Enter');
   await body.pressSequentially('Primero');
-  await format('Numerada');
+  await format('Lista numerada');
   await body.press('Enter');
   await body.pressSequentially('Segundo');
   await format('Sin lista');
@@ -236,12 +255,12 @@ test('free-notes: lists support editing, clipboard, reload and XLSX v4 restore',
   });
 });
 
-test('free-notes: code blocks preserve clipboard, undo and XLSX v4', async ({
-  page, context, browser, identity, isMobile,
+restoreTest('free-notes: code blocks preserve clipboard, undo and XLSX v4', async ({
+  page, context, browser, identity, isMobile, oidcMode,
 }) => {
   const width = isMobile ? 320 : 768;
   await page.setViewportSize({ width, height: 700 });
-  const sourceUser = await login(page, identity);
+  const sourceUser = await login(page, identity, oidcMode);
   await page.goto('/free-notes/new?space=work');
   const title = 'T-083 código ficticio';
   await page.getByRole('textbox', { name: 'Título' }).fill(title);
@@ -251,9 +270,8 @@ test('free-notes: code blocks preserve clipboard, undo and XLSX v4', async ({
   const paragraph = editor.locator(':scope > p');
   const exit = card.getByRole('button', { name: 'Salir del bloque' });
   const choose = async (language: string) => {
-    await page.getByRole('button', { name: 'Herramientas' }).click();
-    await page.getByRole('menuitem', { name: 'Bloque de código' }).click();
-    await page.getByRole('menuitem', { name: language, exact: true }).click();
+    if (!(await card.count())) await page.getByRole('button', { name: 'Bloque de código' }).click();
+    await card.getByRole('combobox', { name: 'Lenguaje del bloque de código' }).selectOption({ label: language });
     await expect(editor).toBeFocused();
   };
 
@@ -385,8 +403,12 @@ test('free-notes: headings preserve selection, lists, code and reload', async ({
   };
   const selectedText = () => page.evaluate(() => window.getSelection()?.toString());
   const format = async (name: string) => {
-    await page.getByRole('button', { name: 'Formato', exact: true }).click();
-    await page.getByRole('menuitem', { name, exact: true }).click();
+    if (name === 'Quitar formato') {
+      await page.getByRole('button', { name: 'Más herramientas' }).click();
+      await page.getByRole('menuitem', { name, exact: true }).click();
+    } else {
+      await page.getByRole('button', { name, exact: true }).click();
+    }
     await expect(body).toBeFocused();
   };
   const heading = (level: number) => body.getByRole('heading', { level });
@@ -429,17 +451,15 @@ test('free-notes: headings preserve selection, lists, code and reload', async ({
 
   await select(paragraphs.nth(0), 0, 5);
   await format('Título 3');
-  await page.getByRole('button', { name: 'Lista', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Viñetas', exact: true }).click();
+  await page.getByRole('button', { name: 'Viñetas', exact: true }).click();
   await expect(body.locator('li p')).toHaveText('Punto');
   await format('Título 2');
   await format('Negrita');
   await expect(body.locator('li strong')).toHaveText('Punto');
 
   await select(paragraphs.nth(0), 0, 8);
-  await page.getByRole('button', { name: 'Herramientas' }).click();
-  await page.getByRole('menuitem', { name: 'Bloque de código' }).click();
-  await page.getByRole('menuitem', { name: 'SQL' }).click();
+  await page.getByRole('button', { name: 'Bloque de código' }).click();
+  await body.getByRole('combobox', { name: 'Lenguaje del bloque de código' }).selectOption('sql');
   await expect(body.locator('code')).toHaveText('SELECT 1');
   await body.locator('code .code-keyword').click();
   await page.keyboard.press('Control+b');
@@ -470,8 +490,8 @@ test('free-notes: headings preserve selection, lists, code and reload', async ({
   }
 });
 
-test('free-notes: headings and bold restore from XLSX v4', async ({ page, browser, identity }) => {
-  const sourceUser = await login(page, identity);
+restoreTest('free-notes: headings and bold restore from XLSX v4', async ({ page, browser, identity, oidcMode }) => {
+  const sourceUser = await login(page, identity, oidcMode);
   const title = 'T-084 restauración ficticia';
   const text = (value: string) => ({ type: 'text', text: value });
   const bold = (value: string) => ({ ...text(value), marks: [{ type: 'bold' }] });

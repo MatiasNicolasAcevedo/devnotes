@@ -1,4 +1,48 @@
 import SvgIcon, { type SvgIconProps } from '@mui/material/SvgIcon'
+import type { ReactNode } from 'react'
+
+function strokeIcon(drawing: ReactNode) {
+  return function Icon() {
+    return (
+      <SvgIcon aria-hidden viewBox="0 0 24 24" sx={{ fontSize: 17 }}>
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {drawing}
+        </g>
+      </SvgIcon>
+    )
+  }
+}
+
+export const BulletListIcon = strokeIcon(
+  <>
+    <path d="M9 6h11M9 12h11M9 18h11" />
+    <circle cx="4" cy="6" r="1" />
+    <circle cx="4" cy="12" r="1" />
+    <circle cx="4" cy="18" r="1" />
+  </>,
+)
+export const NumberedListIcon = strokeIcon(
+  <path d="M10 6h10M10 12h10M10 18h10M4 5h1v4M4 15h2l-2 3h2" />,
+)
+export const TaskListIcon = strokeIcon(
+  <>
+    <rect x="3" y="4" width="6" height="6" rx="1" />
+    <path d="m4.5 7 1 1 2-2M12 7h9M12 17h9" />
+    <rect x="3" y="14" width="6" height="6" rx="1" />
+  </>,
+)
+export const CodeBlockIcon = strokeIcon(<path d="m8 8-4 4 4 4M16 8l4 4-4 4" />)
+export const NoteLinkIcon = strokeIcon(
+  <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
+)
+export const SeparatorIcon = strokeIcon(<path d="M4 12h16M4 6h4M4 18h4" />)
+export const ReferenceIcon = strokeIcon(<path d="M6 4h12v16l-6-4-6 4z" />)
 
 /** Iconos propios: el proyecto no incluye un paquete de iconos. Todos son decorativos; el nombre va en el control. */
 function icon(path: string) {

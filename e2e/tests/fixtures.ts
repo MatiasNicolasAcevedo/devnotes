@@ -35,10 +35,14 @@ export async function readiness(page: Page) {
   }, { timeout: 60_000, message: 'Real provider/JWKS/API readiness' }).toBe(true);
 }
 
-export const test = base.extend<{ identity: string }>({
-  identity: [async ({ page }, use) => {
+type OidcMode = 'callback' | 'interactive';
+
+export const test = base.extend<{ identity: string; oidcMode: OidcMode }>({
+  oidcMode: ['callback', { option: true }],
+  identity: [async ({ page, oidcMode }, use) => {
     const identity = randomUUID();
-    await control('reset', identity);
+    if (oidcMode === 'interactive') await control('reference-login');
+    else await control('reset', identity);
     await readiness(page);
     try { await use(identity); }
     finally {
@@ -91,11 +95,12 @@ export async function layout(page: Page) {
   }
 }
 
-export async function login(page: Page, identity: string) {
+export async function login(page: Page, identity: string, oidcMode: OidcMode = 'callback') {
   await page.goto('/login');
   const authorization = page.waitForRequest(request => request.url().startsWith(`${issuer}/authorize?`));
   const callback = page.waitForResponse(response => new URL(response.url()).pathname === '/login/oauth2/code/google');
   await keyboardActivate(page, 'link', 'Continuar con Google');
+  if (oidcMode === 'interactive') await submitInteractiveIdentity(page, identity);
   const request = new URL((await authorization).url());
   expect(request.searchParams.get('redirect_uri')).toBe('http://localhost/login/oauth2/code/google');
   expect(Boolean(request.searchParams.get('state')), 'Real authorization state is present').toBe(true);
@@ -115,13 +120,17 @@ export async function login(page: Page, identity: string) {
   return user.id as string;
 }
 
+async function submitInteractiveIdentity(page: Page, identity: string) {
+  await page.getByPlaceholder('Enter any user/subject').fill(`e2e-${identity}`);
+  await page.locator('textarea[name="claims"]').fill(JSON.stringify({ aud: ['starter-test'], name: label(identity), email: `${identity}@example.invalid`, email_verified: true }));
+  await page.getByRole('button', { name: 'Sign-in', exact: true }).click();
+}
+
 /** Login nativo del proveedor local: conserva claves y sesiones de actores simultáneos. */
 export async function interactiveLogin(page: Page, identity: string) {
   await page.goto('/login');
   await keyboardActivate(page, 'link', 'Continuar con Google');
-  await page.getByPlaceholder('Enter any user/subject').fill(`e2e-${identity}`);
-  await page.locator('textarea[name="claims"]').fill(JSON.stringify({ aud: ['starter-test'], name: label(identity), email: `${identity}@example.invalid`, email_verified: true }));
-  await page.getByRole('button', { name: 'Sign-in', exact: true }).click();
+  await submitInteractiveIdentity(page, identity);
   await expect(page).toHaveURL(notesUrl);
   await expectLoggedIn(page, identity);
   const me = await page.request.get('/api/v1/auth/me');

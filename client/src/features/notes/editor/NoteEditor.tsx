@@ -1,0 +1,285 @@
+import '@fontsource/roboto-mono'
+import '../../daily/editor/dailyEditor.css'
+import './noteEditor.css'
+
+import Box from '@mui/material/Box'
+import Dialog from '@mui/material/Dialog'
+import DialogContent from '@mui/material/DialogContent'
+import DialogTitle from '@mui/material/DialogTitle'
+import TextField from '@mui/material/TextField'
+import { Fragment, Slice } from '@tiptap/pm/model'
+import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react'
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { ConsultAiButton, type SavedExcerptSource } from '../../ai/ConsultAiButton'
+import { LinkDialog } from '../../daily/editor/LinkDialog'
+import { ReferencePicker } from '../../daily/editor/ReferencePicker'
+import { freeNoteInput } from '../../free-notes/api'
+import { freeNoteBlockStyles } from '../../free-notes/freeNoteContent'
+import { NoteToolbar } from './NoteToolbar'
+import { noteExtensions } from './noteExtensions'
+
+type SelectionRange = { from: number; to: number }
+type ReferenceSearch = { range: SelectionRange; query: string; dialog: boolean }
+type LinkEdit = { range: SelectionRange; text: string; href?: string }
+
+const documentSchema = freeNoteInput.shape.document
+const openLink = (href: string) => window.open(href, '_blank', 'noopener,noreferrer')
+
+interface NoteEditorProps extends Pick<
+  ComponentProps<typeof NoteToolbar>,
+  'extraTools' | 'toolsTriggerRef' | 'status' | 'versionTool'
+> {
+  initialContent?: JSONContent
+  readOnly?: boolean
+  onChange?: (document: JSONContent) => void
+  onEditorReady?: (editor: Editor | null) => void
+  'aria-label'?: string
+  fillHeight?: boolean
+  saveAiSource?: () => Promise<SavedExcerptSource | null>
+  saveVersion?: () => void
+  children?: ReactNode
+}
+
+export function NoteEditor({
+  initialContent,
+  readOnly = false,
+  onChange,
+  onEditorReady,
+  'aria-label': label = 'Contenido',
+  fillHeight = false,
+  saveAiSource,
+  saveVersion,
+  children,
+  ...toolbar
+}: NoteEditorProps) {
+  const [pasteError, setPasteError] = useState(false)
+  const [link, setLink] = useState<LinkEdit | null>(null)
+  const [linkOpen, setLinkOpen] = useState(false)
+  const [reference, setReference] = useState<ReferenceSearch | null>(null)
+  const referenceTitle = useId()
+  const pointerStart = useRef<{ x: number; y: number } | null>(null)
+
+  const editLink = (editor: Editor) => {
+    if (!editor.isEditable) return
+    const { $from, $to, empty } = editor.state.selection
+    if ($from.parent.type.spec.code || !$from.sameParent($to)) return
+    if (empty) {
+      if (!editor.isActive('link')) return
+      editor.commands.extendMarkRange('link')
+    }
+    const { from, to } = editor.state.selection
+    const text = editor.state.doc.textBetween(from, to)
+    if (!text) return
+    const href: unknown = editor.getAttributes('link').href
+    setLink({ range: { from, to }, text, href: typeof href === 'string' ? href : undefined })
+    setLinkOpen(true)
+  }
+
+  const editor = useEditor({
+    extensions: noteExtensions,
+    content: initialContent,
+    editable: !readOnly,
+    editorProps: {
+      attributes: {
+        class: 'daily-editor-content note-editor-content',
+        spellcheck: 'false',
+        role: 'textbox',
+        'aria-label': label,
+        'aria-multiline': 'true',
+      },
+      transformCopied(slice) {
+        // Conservar la envoltura de lista al copiar parte de un solo ítem.
+        return slice.openStart > 1 && slice.openEnd > 1 ? new Slice(slice.content, 0, 0) : slice
+      },
+      clipboardTextSerializer(slice) {
+        const lines: string[] = []
+        slice.content.descendants((node) => {
+          if (!node.isTextblock) return true
+          lines.push(node.textContent)
+          return false
+        })
+        return lines.join('\n')
+      },
+      handlePaste(view, event) {
+        const text = event.clipboardData?.getData('text/plain')
+        if (!text) return true
+        const { schema, selection, tr } = view.state
+        if (
+          selection.$from.parent.type === schema.nodes.codeBlock &&
+          selection.$from.sameParent(selection.$to)
+        ) {
+          tr.insertText(text)
+        } else {
+          const paragraphs = text
+            .split(/\r\n|\r|\n/)
+            .map((line) => schema.nodes.paragraph.create(null, line ? schema.text(line) : null))
+          tr.replaceSelection(Slice.maxOpen(Fragment.fromArray(paragraphs)))
+        }
+        const valid = documentSchema.safeParse(tr.doc.toJSON()).success
+        setPasteError(!valid)
+        if (valid) view.dispatch(tr.scrollIntoView())
+        return true
+      },
+      handleKeyDown(_view, event) {
+        if (!editor?.isEditable) return false
+        if (reference && !reference.dialog && event.key === 'Escape') {
+          setReference(null)
+          return true
+        }
+        if (!event.ctrlKey && !event.metaKey) return false
+        if (event.key.toLowerCase() === 'k') {
+          editLink(editor)
+          return true
+        }
+        if (event.key.toLowerCase() === 's' && saveVersion) {
+          saveVersion()
+          return true
+        }
+        return false
+      },
+    },
+    onUpdate: ({ editor: ed }) => {
+      onChange?.(ed.getJSON())
+      if (ed.view.composing || !ed.state.selection.empty) return
+      const { $from } = ed.state.selection
+      if ($from.parent.type.name !== 'paragraph' || ed.isActive('link')) return
+      const preceding = $from.parent.textBetween(0, $from.parentOffset, '', '\ufffc')
+      const query = /(?:^| )@([^@\ufffc]*)$/.exec(preceding)?.[1]
+      setReference(
+        query === undefined
+          ? null
+          : {
+              dialog: false,
+              query,
+              range: { from: $from.pos - query.length - 1, to: $from.pos },
+            },
+      )
+    },
+    onSelectionUpdate: ({ editor: ed }) => {
+      const { empty, to } = ed.state.selection
+      setReference((current) =>
+        current && !current.dialog && (!empty || current.range.to !== to) ? null : current,
+      )
+    },
+  })
+
+  useEffect(() => {
+    if (!editor) return
+    editor.setEditable(!readOnly, false)
+    editor.view.dom.setAttribute('aria-readonly', String(readOnly))
+  }, [editor, readOnly])
+
+  useEffect(() => {
+    onEditorReady?.(editor)
+    return () => onEditorReady?.(null)
+  }, [editor, onEditorReady])
+
+  if (!editor) return null
+  const closeReference = () => {
+    setReference(null)
+    editor.commands.focus()
+  }
+  const picker = reference && !readOnly && (
+    <ReferencePicker
+      inline={reference.dialog}
+      anchorPosition={reference.range}
+      query={reference.query}
+      onSelect={(item) => {
+        editor
+          .chain()
+          .focus()
+          .insertContentAt(reference.range, {
+            type: 'reference',
+            attrs: { id: item.id },
+          })
+          .run()
+        setReference(null)
+      }}
+      onClose={closeReference}
+    />
+  )
+  return (
+    <Box
+      className={
+        fillHeight ? 'daily-editor-wrapper daily-editor-wrapper--fill' : 'daily-editor-wrapper'
+      }
+      data-readonly={readOnly}
+      sx={freeNoteBlockStyles}
+    >
+      <NoteToolbar
+        {...toolbar}
+        editor={editor}
+        readOnly={readOnly}
+        openLink={() => editLink(editor)}
+        openReference={() => {
+          const { from, to } = editor.state.selection
+          setReference({ dialog: true, query: '', range: { from, to } })
+        }}
+      />
+      {!readOnly && saveAiSource && <ConsultAiButton editor={editor} save={saveAiSource} />}
+      {pasteError && (
+        <div role="alert" className="daily-editor-error">
+          El texto supera los límites de la nota o contiene caracteres inválidos y no se pegó.
+        </div>
+      )}
+      <div
+        className="daily-editor-viewport"
+        aria-label={fillHeight ? 'Área de escritura' : 'Área de escritura redimensionable'}
+      >
+        <div
+          className="daily-editor-main"
+          onMouseDown={(event) => {
+            pointerStart.current = { x: event.clientX, y: event.clientY }
+          }}
+          onClick={(event) => {
+            const anchor = event.target instanceof Element ? event.target.closest('a') : null
+            const start = pointerStart.current
+            pointerStart.current = null
+            if (!anchor) return
+            event.preventDefault()
+            const dragged =
+              start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4
+            if (!dragged) openLink(anchor.href)
+          }}
+        >
+          <EditorContent editor={editor} />
+        </div>
+      </div>
+      {children}
+      <LinkDialog
+        open={linkOpen && !readOnly}
+        selectedText={link?.text ?? ''}
+        existingHref={link?.href}
+        onClose={() => setLinkOpen(false)}
+        onExited={() => editor.commands.focus()}
+        onSave={(href) => {
+          if (link && editor.isEditable)
+            editor.chain().focus().setTextSelection(link.range).setMark('link', { href }).run()
+        }}
+        onRemove={() => {
+          if (link && editor.isEditable)
+            editor.chain().focus().setTextSelection(link.range).unsetMark('link').run()
+        }}
+        onOpen={openLink}
+      />
+      {reference?.dialog ? (
+        <Dialog open={!readOnly} onClose={closeReference} aria-labelledby={referenceTitle}>
+          <DialogTitle id={referenceTitle}>Insertar referencia</DialogTitle>
+          <DialogContent>
+            <TextField
+              autoFocus
+              fullWidth
+              margin="dense"
+              label="Buscar referencia"
+              value={reference.query}
+              onChange={(event) => setReference({ ...reference, query: event.currentTarget.value })}
+            />
+            {picker}
+          </DialogContent>
+        </Dialog>
+      ) : (
+        <div className="note-reference-results">{picker}</div>
+      )}
+    </Box>
+  )
+}

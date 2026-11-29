@@ -10,10 +10,10 @@ const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'tex
 const document = (...lines: string[]) => ({ type: 'doc', content: lines.map(paragraph) });
 
 async function openTools(page: Page, action: 'Abrir al lado' | 'Ver consulta') {
-  const tools = page.getByRole('button', { name: 'Herramientas', exact: true });
+  const tools = page.getByRole('button', { name: /^(Más herramientas|Herramientas)$/ });
   await tools.press('Enter');
   const choices = page.getByRole('dialog', { name: 'Herramientas' }).or(
-    page.getByRole('menu', { name: 'Herramientas' }),
+    page.getByRole('menu', { name: 'Más herramientas' }),
   );
   const option = choices.getByText(action, { exact: true });
   await expect(option).toBeVisible();

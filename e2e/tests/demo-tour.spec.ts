@@ -482,9 +482,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await page.keyboard.press('Home');
     await page.keyboard.press('Shift+Control+End');
     await tl.beat(500);
-    await tl.click(page.getByRole('button', { name: 'Lista', exact: true }));
-    await tl.beat(700);
-    await tl.click(page.getByRole('menuitem', { name: 'Casillas', exact: true }));
+    await tl.click(page.getByRole('button', { name: 'Casillas', exact: true }));
     const first = body.getByRole('checkbox', { name: 'Casilla: Congelar merges' });
     await expect(first).toBeVisible();
     await tl.beat(600);
@@ -495,9 +493,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await tl.click(body.locator('p').first());
     await page.keyboard.press('Home');
     await page.keyboard.press('Shift+End');
-    await tl.click(page.getByRole('button', { name: 'Formato', exact: true }));
-    await tl.beat(700);
-    await tl.click(page.getByRole('menuitem', { name: 'Título 2', exact: true }));
+    await tl.click(page.getByRole('button', { name: 'Título 2', exact: true }));
     const heading = body.getByRole('heading', { level: 2 });
     await expect(heading).toHaveText('Antes de desplegar');
     await expect(body).toBeFocused();
@@ -508,9 +504,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     });
     await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('desplegar');
     await tl.beat(600);
-    await tl.click(page.getByRole('button', { name: 'Formato', exact: true }));
-    await tl.beat(500);
-    await tl.click(page.getByRole('menuitem', { name: 'Negrita', exact: true }));
+    await tl.click(page.getByRole('button', { name: 'Negrita', exact: true }));
     await expect(body.getByRole('heading', { level: 2 }).locator('strong')).toHaveText('desplegar');
   });
   await tl.scene('S20-libres-codigo', async () => {
@@ -519,11 +513,9 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await caretAtEnd(body, -1);
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
-    await tl.click(page.getByRole('button', { name: 'Herramientas', exact: true }));
+    await tl.click(page.getByRole('button', { name: 'Bloque de código' }));
     await tl.beat(500);
-    await tl.click(page.getByRole('menuitem', { name: 'Bloque de código' }));
-    await tl.beat(500);
-    await tl.click(page.getByRole('menuitem', { name: 'SQL', exact: true }));
+    await body.getByRole('combobox', { name: 'Lenguaje del bloque de código' }).selectOption('sql');
     await page.evaluate(text => navigator.clipboard.writeText(text), sql);
     await body.press('Control+v');
     const card = body.locator('.free-note-code');
