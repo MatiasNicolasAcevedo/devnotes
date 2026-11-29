@@ -24,7 +24,10 @@ test('notes editor: formats, numbers and reloads a unified free note', async ({ 
   await type('ABC-1279');
   await editor.press('Home');
   await editor.press('Shift+End');
-  await editor.press('Control+k');
+  // ProseMirror actualiza su selección después del selectionchange del navegador.
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('ABC-1279');
+  await expect(button('Enlace')).toBeEnabled();
+  await page.keyboard.press('Control+k');
   const linkDialog = page.getByRole('dialog', { name: /Agregar enlace/ });
   await linkDialog.getByRole('textbox', { name: 'URL' }).fill('ejemplo.test/ABC-1279');
   await linkDialog.getByRole('button', { name: 'Guardar', exact: true }).click();
@@ -62,6 +65,8 @@ test('notes editor: formats, numbers and reloads a unified free note', async ({ 
   await expect(editor.getByRole('heading', { level: 2 })).toHaveText('Guía de lanzamiento');
   await expect(editor.locator('hr')).toHaveAttribute('data-width', '100');
   await expect(editor.getByRole('link', { name: 'ABC-1279' })).toHaveAttribute('href', 'https://ejemplo.test/ABC-1279');
+  // Tras recargar, el título del átomo se resuelve en una consulta independiente de la nota.
+  await expect(editor.getByText('@Referencia T-103', { exact: true })).toBeVisible();
   await expect(editor.getByRole('button', { name: 'Ver vista previa de Referencia T-103' })).toBeVisible();
   await expect(editor.locator('ul:not([data-type]) > li')).toHaveText(['Preparar', 'Verificar']);
   await expect(editor.getByRole('checkbox', { name: 'Casilla: Listo' })).toBeChecked();

@@ -112,6 +112,43 @@ it('expone el formato activo y permite cambiar un bloque con el teclado', async 
   ).toBeVisible()
 })
 
+it.each([
+  {
+    state: 'visible',
+    response: () => HttpResponse.json(reference),
+    visibleText: `@${reference.title}`,
+    copiedText: `@${reference.title}`,
+  },
+  {
+    state: 'no disponible',
+    response: () => new HttpResponse(null, { status: 404 }),
+    visibleText: 'Referencia no disponible',
+    copiedText: '[Referencia no disponible]',
+  },
+])(
+  'copia una nota que solo contiene una referencia $state',
+  async ({ response, visibleText, copiedText }) => {
+    server.use(http.get('/api/v1/reference-items/:id', response))
+    const { user } = renderEditor({
+      initialContent: {
+        type: 'doc',
+        content: [
+          { type: 'paragraph', content: [{ type: 'reference', attrs: { id: reference.id } }] },
+        ],
+      },
+    })
+    expect(await screen.findByText(visibleText)).toBeVisible()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    try {
+      await user.click(screen.getByRole('button', { name: 'Copiar nota' }))
+      expect(await screen.findByText('Copiado')).toBeVisible()
+      expect(writeText).toHaveBeenCalledWith(copiedText)
+    } finally {
+      writeText.mockRestore()
+    }
+  },
+)
+
 it('normaliza un enlace e inserta una referencia desde la barra', async () => {
   const text = 'Guía'
   server.use(

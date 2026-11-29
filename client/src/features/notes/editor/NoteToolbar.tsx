@@ -2,6 +2,7 @@ import IconButton from '@mui/material/IconButton'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import Tooltip from '@mui/material/Tooltip'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEditorState, type Editor } from '@tiptap/react'
 import { useId, useState, type ReactNode, type RefObject } from 'react'
 import { CopyButton } from '../../../shared/ui/CopyButton'
@@ -18,6 +19,9 @@ import {
 import { setCodeLanguage } from '../../free-notes/freeNoteCodeBlock'
 import { applyFormat } from '../../free-notes/freeNoteFormatting'
 import { changeList } from '../../free-notes/freeNoteLists'
+import type { ReferenceItem } from '../../reference/api'
+import { referenceKeys } from '../../reference/useReferenceItems'
+import { useSpaceScope } from '../../spaces/spaceContext'
 import { insertSeparator } from './noteExtensions'
 
 const blockTools = [
@@ -87,6 +91,8 @@ export function NoteToolbar({
 }) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
   const id = useId()
+  const queryClient = useQueryClient()
+  const { owner, space } = useSpaceScope()
   const active = useEditorState({
     editor,
     selector: ({ editor: ed }) => {
@@ -219,7 +225,25 @@ export function NoteToolbar({
         <CopyButton
           aria-label="Copiar nota"
           iconOnly
-          text={() => editor.getText({ blockSeparator: '\n' })}
+          text={() =>
+            editor.getText({
+              blockSeparator: '\n',
+              textSerializers: {
+                reference: ({ node }) => {
+                  const referenceId: unknown = node.attrs.id
+                  const reference =
+                    typeof referenceId === 'string'
+                      ? queryClient.getQueryState<ReferenceItem>(
+                          referenceKeys.item(owner, space, referenceId),
+                        )
+                      : undefined
+                  return reference?.status === 'success' && reference.data?.title
+                    ? `@${reference.data.title}`
+                    : '[Referencia no disponible]'
+                },
+              },
+            })
+          }
         />
         {!readOnly && versionTool}
       </div>
