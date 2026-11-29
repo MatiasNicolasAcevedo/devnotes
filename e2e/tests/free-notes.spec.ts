@@ -186,7 +186,20 @@ restoreTest('free-notes: lists support editing, clipboard, reload and XLSX v4 re
 
   await body.locator('li p').first().click();
   await body.press('Home');
+  // Esperar a que el editor observe la selección del navegador antes de copiarla.
+  const selection = await body.evaluateHandle(({ ownerDocument }) => ({
+    ready: new Promise<void>((resolve) => {
+      const onSelectionChange = () => {
+        if (ownerDocument.getSelection()?.toString() !== 'Preparar') return;
+        ownerDocument.removeEventListener('selectionchange', onSelectionChange);
+        resolve();
+      };
+      ownerDocument.addEventListener('selectionchange', onSelectionChange);
+    }),
+  }));
   await body.press('Shift+End');
+  await selection.evaluate(({ ready }) => ready);
+  await selection.dispose();
   await body.press('Control+c');
   expect(await readClipboard()).toEqual({ text: 'Preparar', checked: [true] });
 
