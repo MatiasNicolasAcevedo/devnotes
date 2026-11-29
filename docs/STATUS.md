@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-104](tasks/T-104-notes-tabs-cutover.md) · cuarta de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_review` |
-| Siguiente acción | Frontera reviewer independiente revisa la corrección del PR #107 en ronda 2 |
+| Estado | `mergeable` |
+| Siguiente acción | Confirmar squash del PR #107 y conciliar T-104 al iniciar T-105 |
 | Rama / PR | `codex/t-104-notes-tabs-cutover` desde `main` · [PR #107](https://github.com/MatiasNicolasAcevedo/devnotes/pull/107) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -35,10 +35,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera reviewer independiente de T-104, ronda 2, en MatiasNicolasAcevedo/devnotes. Sesión nueva y distinta de la implementer.
-LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md y el checkpoint de docs/tasks/T-104-notes-tabs-cutover.md.
-PRECONDICIÓN: gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, isDraft false, base 64ceacf28139029db99387de04fd190b53080715 y verify-required SUCCESS. Hacé git fetch origin main codex/t-104-notes-tabs-cutover. Guardá el headRefOid en $reviewHead y comprobá que coincide con origin/codex/t-104-notes-tabs-cutover, que origin/main coincide con la base y que git show -s --format=%P $reviewHead devuelve 44376c2ad5249a0126f192dff80287cc746523b2. El diff entre ese commit de corrección y $reviewHead debe contener solo docs/STATUS.md y docs/tasks/T-104-notes-tabs-cutover.md.
-ACCIÓN: revisá los dos hallazgos en el diff de la ronda 2. Comprobá que el DELETE conserva la nota y sus versiones ante una edición concurrente, que exige ver y volver a confirmar la nota actualizada y que funciona con el ACK del autosave propio. Comprobá que Reintentar tras un logout 500 usa la guardia de Cuenta, conserva el borrador con PUT 409 y pospone el segundo POST hasta guardar o descartar. Si aprobás, hacé squash ligado al HEAD revisado según AUTONOMY y confirmá MERGED con gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit.
-GATE: repetí los componentes dirigidos, typecheck, E2E «notes tabs:» desktop con namespace propio, docs-check y diff check. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: veredicto de la segunda revisión, estado comprobado del PR y prompt vigente según docs/agents/reviewer.md.
+Actuá como frontera implementer de T-105 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
+LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Historial), media/design/notes-tabs/README.md y docs/tasks/T-105-general-history.md.
+PRECONDICIÓN: gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED con mergedAt y mergeCommit.oid válidos. Guardá el mergeCommit.oid que devuelve GitHub en $mergeOid, ejecutá git fetch origin main y comprobá que git merge-base --is-ancestor $mergeOid origin/main sale 0.
+ACCIÓN: creá codex/t-105-general-history desde origin/main. Conciliá T-104 como done y pasá T-105 a in_progress en el primer commit. Reemplazá Historial por el historial general según el contrato de T-105.
+GATE: diario con E2E «note history:» desktop. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: PR publicado y prompt del reviewer en STATUS y al final de la respuesta.
 ```

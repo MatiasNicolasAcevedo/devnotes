@@ -1,13 +1,13 @@
 ---
 id: T-104
-status: in_review
+status: mergeable
 priority: P1
 size: L
 milestone: M10
 spec: S-118
 depends_on: [T-103]
 branch: codex/t-104-notes-tabs-cutover
-role: implementer
+role: reviewer
 executor: frontier
 pr: 107
 ---
@@ -87,21 +87,20 @@ Si el E2E dirigido supera los 20 minutos, partirlo en dos corridas por patrón y
 
 ## Checkpoint vigente
 
-Frontera implementer de corrección, Codex (GPT-6), 2026-11-29. Ronda 2 del [PR #107](https://github.com/MatiasNicolasAcevedo/devnotes/pull/107). Corrección probada en `44376c2ad5249a0126f192dff80287cc746523b2`, base `64ceacf28139029db99387de04fd190b53080715`. El checkpoint de la primera revisión está en `626bcf2e6140b88a2e4f86055e2f84bc48335c60`.
+Frontera reviewer independiente, ronda 2, Codex (GPT-6), 2026-11-29. [PR #107](https://github.com/MatiasNicolasAcevedo/devnotes/pull/107), HEAD técnico revisado `b9801a4de931d93e3dd149456fab3717fa0b493d`, base `64ceacf28139029db99387de04fd190b53080715`. La revisión anterior quedó en `626bcf2e6140b88a2e4f86055e2f84bc48335c60`.
+
+Los dos hallazgos quedan resueltos. El DELETE usa la revisión confirmada y admite el ACK del autosave del mismo editor. El servidor adquiere el bloqueo de la nota y devuelve 409 antes del borrado si la revisión cambió. Así conserva nota y versiones. El diálogo ofrece ver el contenido actualizado y exige una nueva confirmación. Reintentar después del POST 500 usa la misma guardia de Notas que Cuenta. Si el PUT devuelve 409, el borrador y la sesión siguen abiertos y un segundo POST espera a que se resuelva el borrador. El diff afecta comportamiento de cliente y UI. Usa el contrato existente de API, permisos y persistencia.
 
 | Comando / alcance | Resultado |
 |---|---|
-| `gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid` y `git fetch origin main codex/t-104-notes-tabs-cutover` | Exit 0. OPEN, isDraft false, HEAD inicial `626bcf2` y base iguales a las referencias remotas. |
-| `node node_modules/vitest/vitest.mjs run src/features/notes/NotesWorkspace.test.tsx --maxWorkers 1 -t 'otra sesión\|reintenta el logout\|ACK del autosave' --reporter=dot` en client/ | Exit 1 esperado antes del arreglo. Dos negativos rojos: el DELETE usaba revisión 2 y Reintentar cerraba la sesión sin abrir la guardia. El borrado tras autosave propio pasó. |
-| `npx vitest run src/features/notes src/app/AppRoutes.test.tsx src/features/spaces src/features/auth --maxWorkers 2` en client/ | Exit 0, 125 pruebas en 10 archivos. Incluye los tres casos de regresión. |
-| `npx tsc -b` en client/ y ESLint dirigido sobre los ocho archivos modificados | Exit 0 en ambos. |
-| `STARTER_E2E_PROJECT=starter-e2e-t104-r2-626bcf2 bash scripts/e2e.sh --grep "notes tabs:" --project desktop` | Exit 0. Ciclo desktop verde, caso de teléfono omitido por proyecto. Cleanup del namespace propio. |
-| `node scripts/docs-check.mjs` | Exit 0 en el checkout aislado con los archivos de entrega. Exit 1 en el checkout del dueño por `trailer/CLAUDE.md`, archivo no versionado preexistente. |
-| `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | Exit 0, perfil APPLICATION. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
+| `gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup` y `git fetch origin main codex/t-104-notes-tabs-cutover` | Exit 0. OPEN, listo, `verify-required` SUCCESS, HEAD y base iguales a las referencias remotas. El padre es `44376c2ad5249a0126f192dff80287cc746523b2`. Su diff con el HEAD contiene solo STATUS y esta tarea. |
+| `npx --no-install vitest run src/features/notes src/app/AppRoutes.test.tsx src/features/spaces src/features/auth --maxWorkers 2` en client/ | Exit 0. 125 pruebas en 10 archivos, incluidos los tres casos de regresión. |
+| `npx --no-install tsc -b` en client/ | Exit 0. |
+| `STARTER_E2E_PROJECT=starter-e2e-t104-review2-b9801a4 bash scripts/e2e.sh --grep "notes tabs:" --project desktop` | Exit 0. Un ciclo desktop pasó y el caso de teléfono se omitió por proyecto. Se limpiaron contenedores, red y volumen propios. |
+| `node scripts/docs-check.mjs` y `git diff --check origin/main...HEAD` | Exit 0 en el worktree aislado. |
+| `bash scripts/verify.sh --policy origin/main` | Exit 0, perfil APPLICATION. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
 
-Impacto de cliente: el borrado usa la revisión confirmada y, si corresponde, los ACK de guardado del mismo editor. Un conflicto de revisión conserva la nota y sus versiones y ofrece ver la nota actualizada antes de volver a confirmar. El reintento de logout pasa por la guardia de Notas. El contrato de API, permisos y esquema de persistencia se conserva.
-
-Pendiente: segunda revisión independiente. El traspaso exige `verify-required: SUCCESS` sobre el HEAD publicado del PR.
+Pendiente en este checkpoint: validar el HEAD de transición documental y su CI, publicar el veredicto y confirmar el squash mediante la consulta explícita del PR.
 
 ## Correcciones significativas
 
