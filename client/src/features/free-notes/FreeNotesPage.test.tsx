@@ -250,9 +250,9 @@ describe('Libres', () => {
         },
       })
     expect(freeNoteInput.safeParse({ title: '  🧪 ', document }).data?.title).toBe('🧪')
-    expect(parse('🧪'.repeat(160), '🧪'.repeat(60_000)).success).toBe(true)
+    expect(parse('🧪'.repeat(160), '🧪'.repeat(100_000)).success).toBe(true)
     expect(parse('🧪'.repeat(161), 'texto').success).toBe(false)
-    expect(parse('Título', '🧪'.repeat(60_001)).success).toBe(false)
+    expect(parse('Título', '🧪'.repeat(100_001)).success).toBe(false)
     expect(parse('Título', '\u0000').success).toBe(false)
     expect(parse('Título', '\ud800').success).toBe(false)
     expect(

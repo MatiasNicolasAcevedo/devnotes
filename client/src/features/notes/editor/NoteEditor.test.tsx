@@ -32,7 +32,7 @@ it('expone el formato activo y permite cambiar un bloque con el teclado', async 
   const { user } = renderEditor()
   const editor = await screen.findByRole('textbox', { name: 'Contenido' })
   const toolbar = within(screen.getByRole('toolbar', { name: 'Herramientas del editor' }))
-  await user.click(editor)
+  editor.focus()
   for (const level of [1, 2, 3]) {
     fireEvent.keyDown(editor, { key: String(level), ctrlKey: true, altKey: true })
     expect(toolbar.getByRole('button', { name: 'Título ' + level })).toHaveAttribute(

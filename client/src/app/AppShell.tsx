@@ -44,13 +44,13 @@ export function AppShell() {
     <SpaceProvider owner={owner}>
       <ImageDraftContext.Provider value={{ imageEdited, setImageEdited }}>
         <AiProvider>
-          <AppShellContent navigationRoot={navigationRoot}>
-            <FreeNotesProvider key={owner}>
+          <FreeNotesProvider key={owner}>
+            <AppShellContent navigationRoot={navigationRoot}>
               <DailyCopyRecoveryProvider key={owner}>
                 <SpaceWorkspaces owner={owner} navigationRoot={navigationRoot} />
               </DailyCopyRecoveryProvider>
-            </FreeNotesProvider>
-          </AppShellContent>
+            </AppShellContent>
+          </FreeNotesProvider>
         </AiProvider>
       </ImageDraftContext.Provider>
     </SpaceProvider>
