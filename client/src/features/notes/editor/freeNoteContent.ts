@@ -61,16 +61,3 @@ export const freeNoteBlockStyles = {
     },
   },
 } as const
-
-export const freeNoteContentStyles = {
-  ...freeNoteBlockStyles,
-  '& .tiptap': {
-    minHeight: 'min(38dvh, 320px)',
-    px: 1.5,
-    py: 1,
-    fontSize: '1rem',
-    whiteSpace: 'pre-wrap',
-    overflowWrap: 'anywhere',
-    outline: 'none',
-  },
-} as const

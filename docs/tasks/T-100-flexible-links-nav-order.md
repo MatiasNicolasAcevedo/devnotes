@@ -60,7 +60,7 @@ Rechazos con el mensaje del paso correspondiente: vacío o solo espacios; `javas
 
 - [client/AGENTS.md](../../client/AGENTS.md). Para el test de dominio, [server/AGENTS.md](../../server/AGENTS.md).
 - [S-102](../specs/S-102-text-links.md#ajuste-del-dueño-del-2026-11-24) y la regla de href de [S-101](../specs/S-101-daily-notes.md).
-- [LinkDialog.tsx](../../client/src/features/daily/editor/LinkDialog.tsx), `validateHref` en [dailyDocument.ts](../../client/src/features/daily/editor/dailyDocument.ts) y en [DailyContent.java](../../server/src/main/java/com/example/devnotes/daily/domain/DailyContent.java).
+- [LinkDialog.tsx](https://github.com/MatiasNicolasAcevedo/devnotes/blob/da5ad92c60b8762b5cb48fc29fa65cde40588edc/client/src/features/daily/editor/LinkDialog.tsx), `validateHref` en [dailyDocument.ts](https://github.com/MatiasNicolasAcevedo/devnotes/blob/da5ad92c60b8762b5cb48fc29fa65cde40588edc/client/src/features/daily/editor/dailyDocument.ts) y en [DailyContent.java](../../server/src/main/java/com/example/devnotes/daily/domain/DailyContent.java).
 - `PrimaryNavigation` en [AppShell.tsx](../../client/src/app/AppShell.tsx) y [S-112 · Orden de navegación](../specs/S-112-screenshot-ocr.md#ajuste-del-dueño-del-2026-11-24).
 - E2E `T-020:` y `CA-05:` de [daily-notes.spec.ts](../../e2e/tests/daily-notes.spec.ts), `T-050:` de [system.spec.ts](../../e2e/tests/system.spec.ts) y `captureLayout` de [ocr.spec.ts](../../e2e/tests/ocr.spec.ts).
 

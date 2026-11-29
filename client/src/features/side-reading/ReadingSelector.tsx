@@ -8,31 +8,41 @@ import List from '@mui/material/List'
 import ListItem from '@mui/material/ListItem'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { useId, useState } from 'react'
-import { formatDateLocal } from '../daily/dateUtils'
-import { useDailyVersionListQuery } from '../daily/useDailyVersionQuery'
-import { useFreeNoteList } from '../free-notes/useFreeNoteQueries'
-import { useFreeNotesScope } from '../free-notes/useFreeNotesScope'
-import type { ReadingSource } from './sideReadingContext'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useId } from 'react'
+import { fetchNoteVersions } from '../notes/notesApi'
+import { useFreeNoteList } from '../notes/useFreeNoteQueries'
+import { useFreeNotesScope } from '../notes/useFreeNotesScope'
+import { readingVersionTitle, type ReadingSource } from './sideReadingContext'
 
 export function ReadingSelector({
-  excludeFreeId,
+  excludeNoteId,
   onSelect,
   onClose,
 }: {
-  excludeFreeId?: string
+  excludeNoteId?: string
   onSelect: (source: ReadingSource) => void
   onClose: () => void
 }) {
   const title = useId()
   const scope = useFreeNotesScope()
-  const [, owner, space] = scope.key
-  const [page, setPage] = useState(0)
-  const daily = useDailyVersionListQuery(owner, space, page, scope.isCurrent)
+  const versions = useInfiniteQuery({
+    queryKey: [...scope.key, 'note-versions', 'list', null],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) =>
+      fetchNoteVersions(scope.space, null, pageParam, {
+        signal,
+        sessionIsCurrent: scope.isCurrent,
+      }),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    refetchOnMount: 'always',
+  })
+  const versionRows = versions.data?.pages.flatMap((page) => page.items) ?? []
+  const saved = [...new Map(versionRows.map((row) => [row.id, row])).values()]
   const free = useFreeNoteList(scope, true)
   const freeRows = free.data?.pages.flatMap((result) => result.items) ?? []
   const freeNotes = [...new Map(freeRows.map((row) => [row.id, row])).values()].filter(
-    (row) => row.id !== excludeFreeId,
+    (row) => row.id !== excludeNoteId,
   )
 
   return (
@@ -47,72 +57,21 @@ export function ReadingSelector({
       <DialogTitle id={title}>Elegir una consulta</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
-          <section aria-label="Versiones guardadas">
+          <section aria-label="Notas">
             <Typography component="h3" variant="subtitle1">
-              Versiones guardadas
+              Notas
             </Typography>
-            {daily.isPending && <Typography role="status">Cargando versiones…</Typography>}
-            {daily.isError && (
-              <Alert
-                severity="error"
-                action={<Button onClick={() => void daily.refetch()}>Reintentar</Button>}
-              >
-                No se pudieron cargar las versiones.
-              </Alert>
-            )}
-            {daily.isSuccess && (
-              <>
-                {daily.data.content.length === 0 ? (
-                  <Typography color="text.secondary">No hay versiones guardadas.</Typography>
-                ) : (
-                  <List disablePadding>
-                    {daily.data.content.map(({ date }) => (
-                      <ListItem disableGutters disablePadding key={date}>
-                        <Button
-                          fullWidth
-                          sx={{ justifyContent: 'flex-start' }}
-                          onClick={() => onSelect({ kind: 'daily', date })}
-                        >
-                          Versión del {formatDateLocal(date)}
-                        </Button>
-                      </ListItem>
-                    ))}
-                  </List>
-                )}
-                {daily.data.totalPages > 1 && (
-                  <Stack direction="row" sx={{ alignItems: 'center' }}>
-                    <Button disabled={page === 0} onClick={() => setPage(page - 1)}>
-                      Anterior
-                    </Button>
-                    <Typography variant="caption">
-                      Página {page + 1} de {daily.data.totalPages}
-                    </Typography>
-                    <Button
-                      disabled={page + 1 >= daily.data.totalPages}
-                      onClick={() => setPage(page + 1)}
-                    >
-                      Siguiente
-                    </Button>
-                  </Stack>
-                )}
-              </>
-            )}
-          </section>
-          <section aria-label="Notas libres">
-            <Typography component="h3" variant="subtitle1">
-              Notas libres
-            </Typography>
-            {free.isPending && <Typography role="status">Cargando notas libres…</Typography>}
+            {free.isPending && <Typography role="status">Cargando notas…</Typography>}
             {free.isError && (
               <Alert
                 severity="error"
                 action={<Button onClick={() => void free.refetch()}>Reintentar</Button>}
               >
-                No se pudieron cargar las notas libres.
+                No se pudieron cargar las notas.
               </Alert>
             )}
             {free.isSuccess && freeNotes.length === 0 && (
-              <Typography color="text.secondary">No hay otras notas libres.</Typography>
+              <Typography color="text.secondary">No hay otras notas.</Typography>
             )}
             <List disablePadding>
               {freeNotes.map(({ id, title }) => (
@@ -124,7 +83,7 @@ export function ReadingSelector({
                       textAlign: 'left',
                       overflowWrap: 'anywhere',
                     }}
-                    onClick={() => onSelect({ kind: 'free', id, title })}
+                    onClick={() => onSelect({ kind: 'note', id, title })}
                   >
                     {title}
                   </Button>
@@ -133,7 +92,55 @@ export function ReadingSelector({
             </List>
             {free.hasNextPage && (
               <Button disabled={free.isFetchingNextPage} onClick={() => void free.fetchNextPage()}>
-                Cargar más notas libres
+                Cargar más notas
+              </Button>
+            )}
+          </section>
+          <section aria-label="Versiones guardadas">
+            <Typography component="h3" variant="subtitle1">
+              Versiones guardadas
+            </Typography>
+            {versions.isPending && <Typography role="status">Cargando versiones…</Typography>}
+            {versions.isError && (
+              <Alert
+                severity="error"
+                action={<Button onClick={() => void versions.refetch()}>Reintentar</Button>}
+              >
+                No se pudieron cargar las versiones.
+              </Alert>
+            )}
+            {versions.isSuccess && saved.length === 0 && (
+              <Typography color="text.secondary">No hay versiones guardadas.</Typography>
+            )}
+            <List disablePadding>
+              {saved.map((version) => (
+                <ListItem disableGutters disablePadding key={version.id}>
+                  <Button
+                    fullWidth
+                    sx={{
+                      justifyContent: 'flex-start',
+                      textAlign: 'left',
+                      overflowWrap: 'anywhere',
+                    }}
+                    onClick={() =>
+                      onSelect({
+                        kind: 'version',
+                        id: version.id,
+                        title: readingVersionTitle(version),
+                      })
+                    }
+                  >
+                    {readingVersionTitle(version)}
+                  </Button>
+                </ListItem>
+              ))}
+            </List>
+            {versions.hasNextPage && (
+              <Button
+                disabled={versions.isFetchingNextPage}
+                onClick={() => void versions.fetchNextPage()}
+              >
+                Cargar más versiones
               </Button>
             )}
           </section>

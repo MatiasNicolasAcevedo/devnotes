@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-// Límites idénticos al backend (DailyContent.java)
+// Límites de la validación de los bloques básicos
 export const MAX_BLOCKS = 2000
 export const MAX_TEXT_NODES = 4000
 export const MAX_TEXT_TOTAL = 100_000
@@ -53,19 +53,19 @@ const SeparatorSchema = z
   })
   .strict()
 
-export const DailyContentBlockSchema = z.union([ParagraphSchema, SeparatorSchema])
+export const NoteContentBlockSchema = z.union([ParagraphSchema, SeparatorSchema])
 
-export const DailyContentSchema = z
+export const NoteContentSchema = z
   .object({
     type: z.literal('doc'),
-    content: z.array(DailyContentBlockSchema).min(1).max(MAX_BLOCKS),
+    content: z.array(NoteContentBlockSchema).min(1).max(MAX_BLOCKS),
   })
   .strict()
 
 // ——— Tipos derivados ———
 
-export type DailyContent = z.infer<typeof DailyContentSchema>
-export type DailyContentBlock = z.infer<typeof DailyContentBlockSchema>
+export type NoteContent = z.infer<typeof NoteContentSchema>
+export type NoteContentBlock = z.infer<typeof NoteContentBlockSchema>
 export type ParagraphBlock = z.infer<typeof ParagraphSchema>
 export type SeparatorBlock = z.infer<typeof SeparatorSchema>
 export type TextNode = z.infer<typeof TextNodeSchema>
@@ -74,14 +74,14 @@ export type InlineNode = z.infer<typeof InlineNodeSchema>
 
 // ——— Factory ———
 
-export function emptyDocument(): DailyContent {
+export function emptyDocument(): NoteContent {
   return { type: 'doc', content: [{ type: 'paragraph' }] }
 }
 
 // White_Space de Unicode coincide con S-110: incluye U+0085 y excluye U+FEFF.
 const NON_WHITESPACE = /\P{White_Space}/u
 
-export function isEmptyDailyDocument(document: DailyContent): boolean {
+export function isEmptyNoteDocument(document: NoteContent): boolean {
   return document.content.every(
     (block) =>
       block.type === 'paragraph' &&
@@ -95,7 +95,7 @@ export function isEmptyDailyDocument(document: DailyContent): boolean {
 
 export interface ValidationResult {
   valid: boolean
-  data?: DailyContent
+  data?: NoteContent
   error?: string
 }
 
@@ -103,9 +103,9 @@ export interface ValidationResult {
  * Valida el árbol completo, incluyendo límites agregados que Zod no puede expresar
  * en el schema estático (texto total, nodos text, href total).
  */
-export function validateDailyContent(input: unknown): ValidationResult {
+export function validateNoteContent(input: unknown): ValidationResult {
   // 1. Schema estructural
-  const parsed = DailyContentSchema.safeParse(input)
+  const parsed = NoteContentSchema.safeParse(input)
   if (!parsed.success) {
     const msg = parsed.error.issues.map((issue) => issue.message).join('; ')
     return { valid: false, error: msg }
@@ -220,11 +220,11 @@ function validateHref(href: string): string | undefined {
 // ——— Transformaciones texto plano ↔ JSON ———
 
 /**
- * Convierte texto plano con saltos de línea a documento DailyContent.
+ * Convierte texto plano con saltos de línea a documento NoteContent.
  * CRLF y CR se normalizan a LF antes de dividir.
  * Las líneas vacías se conservan como paragraphs vacíos.
  */
-export function plainTextToDocument(text: string): DailyContent {
+export function plainTextToDocument(text: string): NoteContent {
   // Normalizar CRLF y CR a LF
   const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
   const lines = normalized.split('\n')
@@ -249,7 +249,7 @@ export function plainTextToDocument(text: string): DailyContent {
  * Las referencias disponibles aportan @Título; las no disponibles, [Referencia no disponible].
  */
 export function documentToPlainText(
-  doc: DailyContent,
+  doc: NoteContent,
   options?: {
     /** Mapa de ID → título resuelto. Si falta, se usa el placeholder de no disponible. */
     referenceTitles?: Map<string, string>

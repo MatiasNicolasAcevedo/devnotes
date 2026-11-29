@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { control, csrfHeaders, expect, interactiveLogin, login, logout, readiness, test } from './fixtures';
 
-const date = '2026-11-20';
-const writingDate = '2026-11-21';
+const versionTitle = 'Copia manual ficticia';
+const versionsPath = '/api/spaces/work/note-versions';
 const title = 'Guía de Trabajo ficticia';
 const freePath = '/api/spaces/work/free-notes';
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
@@ -20,49 +20,53 @@ async function openTools(page: Page, action: 'Abrir al lado' | 'Ver consulta') {
   await option.press('Enter');
 }
 
-async function seedVersion(page: Page) {
-  const headers = await csrfHeaders(page);
-  const stored = await page.request.put(`/api/v1/daily-notes/${date}?space=work`, {
-    headers, data: { expectedRevision: 0, content: document('Versión manual ficticia') },
-  });
-  expect(stored.status()).toBe(200);
-  const { revision } = await stored.json();
-  const save = await page.request.post(`/api/v1/daily-notes/${date}/version?space=work`, {
-    headers, data: { expectedRevision: revision },
-  });
-  expect(save.status()).toBe(200);
-}
-
-async function seedSources(page: Page) {
-  await seedVersion(page);
-  const created = await page.request.post(freePath, {
+async function createNote(page: Page, title: string, content: { type: string; content: unknown[] }) {
+  const response = await page.request.post(freePath, {
     headers: await csrfHeaders(page),
     data: {
       attemptId: randomUUID().replace(/^(.{14})./, (_, prefix: string) => `${prefix}7`),
       title,
-      document: {
-        type: 'doc',
-        content: [
-          { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Encabezado de consulta' }] },
-          { type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: true }, content: [paragraph('Paso hecho')] }] },
-          ...Array.from({ length: 60 }, (_, index) => paragraph(`Renglón ficticio ${index + 1}`)),
-        ],
-      },
+      document: content,
     },
   });
-  expect(created.status()).toBe(201);
-  return created.json();
+  expect(response.status()).toBe(201);
+  return response.json() as Promise<{ id: string; revision: number }>;
 }
 
-test('side reading: preserves the editor, restores consultation on reflow and respects the draft guard', async ({
+async function seedVersion(page: Page) {
+  const { id, revision } = await createNote(page, versionTitle, document('Versión manual ficticia'));
+  const save = await page.request.post(`${freePath}/${id}/versions`, {
+    headers: await csrfHeaders(page), data: { expectedRevision: revision },
+  });
+  expect(save.ok()).toBe(true);
+  const list = await page.request.get(`${versionsPath}?noteId=${id}`);
+  expect(list.status()).toBe(200);
+  const { items } = await list.json();
+  return items[0].id as string;
+}
+
+function seedSource(page: Page) {
+  return createNote(page, title, {
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Encabezado de consulta' }] },
+      { type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: true }, content: [paragraph('Paso hecho')] }] },
+      ...Array.from({ length: 60 }, (_, index) => paragraph(`Renglón ficticio ${index + 1}`)),
+    ],
+  });
+}
+
+test('side reading: preserves the editor, restores consultation on reflow and opens the exact saved version', async ({
   page, context, identity, isMobile,
 }) => {
   await login(page, identity);
-  const source = await seedSources(page);
+  const source = await seedSource(page);
+  const versionId = await seedVersion(page);
+  const writing = await createNote(page, 'Borrador', document('Inicial'));
   const viewport = page.viewportSize()!;
-  await page.goto(`/notes/${writingDate}?space=work`);
-  const dailyEditor = page.getByRole('textbox', { name: 'Editor de nota diaria' });
-  await expect(dailyEditor).toHaveAttribute('contenteditable', 'true');
+  await page.goto(`/notes/${writing.id}?space=work`);
+  const writingEditor = page.getByRole('textbox', { name: 'Contenido' });
+  await expect(writingEditor).toHaveAttribute('contenteditable', 'true');
   if (isMobile) {
     await page.getByRole('button', { name: 'Herramientas', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Herramientas' }).getByText('Abrir al lado')).toHaveCount(0);
@@ -71,19 +75,19 @@ test('side reading: preserves the editor, restores consultation on reflow and re
     await page.setViewportSize({ width: 1280, height: viewport.height });
   }
   const saved = page.waitForResponse(response =>
-    new URL(response.url()).pathname === `/api/v1/daily-notes/${writingDate}`
+    new URL(response.url()).pathname === `${freePath}/${writing.id}`
     && response.request().method() === 'PUT',
   );
-  await dailyEditor.fill('Borrador independiente');
+  await writingEditor.fill('Borrador independiente');
   expect((await saved).status()).toBe(200);
-  await dailyEditor.press('End');
-  await dailyEditor.press('Shift+Home');
+  await writingEditor.press('End');
+  await writingEditor.press('Shift+Home');
   const selection = await page.evaluate(() => getSelection()?.toString());
   expect(selection).toBe('Borrador independiente');
   await openTools(page, 'Abrir al lado');
   const selector = page.getByRole('dialog', { name: 'Elegir una consulta' });
   await expect(selector.getByRole('region', { name: 'Versiones guardadas' })).toBeVisible();
-  await expect(selector.getByRole('region', { name: 'Notas libres' })).toBeVisible();
+  await expect(selector.getByRole('region', { name: 'Notas' })).toBeVisible();
   await selector.getByRole('button', { name: title }).press('Enter');
   const reader = page.getByRole('complementary', { name: title });
   await expect(reader.getByRole('heading', { name: title })).toBeFocused();
@@ -91,9 +95,9 @@ test('side reading: preserves the editor, restores consultation on reflow and re
   const checkbox = reader.getByRole('checkbox', { name: 'Casilla: Paso hecho' });
   await expect(checkbox).toBeChecked();
   await expect(checkbox).toBeDisabled();
-  const writingViewport = page.getByLabel('Área de escritura', { exact: true });
+  const writingViewport = page.getByLabel('Área de escritura', { exact: true }).first();
   const writingScroll = await writingViewport.evaluate(element => element.scrollTop);
-  const readingViewport = reader.getByRole('region', { name: 'Contenido de consulta' });
+  const readingViewport = reader.getByLabel('Área de escritura', { exact: true });
   await readingViewport.evaluate(element => { element.scrollTop = 200; });
   await expect.poll(() => readingViewport.evaluate(element => element.scrollTop)).toBe(200);
   expect(await writingViewport.evaluate(element => element.scrollTop)).toBe(writingScroll);
@@ -101,9 +105,9 @@ test('side reading: preserves the editor, restores consultation on reflow and re
   await reader.getByRole('button', { name: 'Copiar texto' }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('Paso hecho');
   await reader.getByRole('button', { name: 'Volver a escribir' }).press('Enter');
-  await expect(dailyEditor).toBeFocused();
+  await expect(writingEditor).toBeFocused();
   expect(await page.evaluate(() => getSelection()?.toString())).toBe(selection);
-  const editorWidth = (await dailyEditor.boundingBox())!.width;
+  const editorWidth = (await writingEditor.boundingBox())!.width;
   const readerWidth = (await reader.boundingBox())!.width;
   expect(editorWidth).toBeGreaterThanOrEqual(440);
   expect(readerWidth).toBeGreaterThanOrEqual(320);
@@ -111,61 +115,43 @@ test('side reading: preserves the editor, restores consultation on reflow and re
 
   await page.setViewportSize({ width: isMobile ? viewport.width : 1120, height: viewport.height });
   await expect(reader).toHaveCount(0);
-  await expect(dailyEditor).toBeFocused();
-  await expect(dailyEditor).toHaveText('Borrador independiente');
+  await expect(writingEditor).toBeFocused();
+  await expect(writingEditor).toHaveText('Borrador independiente');
   await page.setViewportSize({ width: 1280, height: viewport.height });
-  await expect(reader.getByRole('document', { name: 'Nota libre en consulta' })).toBeVisible();
+  await expect(reader.getByRole('textbox', { name: 'Nota en consulta' })).toBeVisible();
   await reader.getByRole('button', { name: 'Cerrar consulta' }).press('Enter');
-  await expect(page.getByRole('button', { name: 'Herramientas', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Más herramientas', exact: true })).toBeFocused();
 
-  await page.goto(`/free-notes/${source.id}?space=work`);
+  await page.goto(`/notes/${source.id}?space=work`);
   const editor = page.getByRole('textbox', { name: 'Contenido' });
   await expect(editor).toContainText('Renglón ficticio 60');
   await openTools(page, 'Abrir al lado');
   await expect(selector.getByRole('button', { name: title })).toHaveCount(0);
-  await selector.getByRole('button', { name: 'Versión del 20/11/2026' }).press('Enter');
-  const savedReader = page.getByRole('complementary', { name: 'Versión del 20/11/2026' });
+  await selector.getByRole('button', { name: new RegExp(versionTitle) }).press('Enter');
+  const savedReader = page.getByRole('complementary', { name: new RegExp(versionTitle) });
   await expect(savedReader.getByRole('textbox', { name: 'Versión en consulta' })).toHaveText('Versión manual ficticia');
-  const draft = page.getByRole('textbox', { name: 'Título' });
-  await draft.fill('Borrador sin guardar');
-  const form = page.locator('form').filter({ has: editor });
-  await form.evaluate(element => { element.scrollTop = 250; });
-  await expect.poll(() => form.evaluate(element => element.scrollTop)).toBe(250);
-  const anchor = editor.getByText('Renglón ficticio 10', { exact: true });
-  const offsetInForm = () => anchor.evaluate(element =>
-    element.getBoundingClientRect().top - element.closest('form')!.getBoundingClientRect().top,
-  );
-  await expect(anchor).toBeInViewport();
-  const scrollAnchor = await offsetInForm();
-  await page.setViewportSize({ width: isMobile ? viewport.width : 1120, height: viewport.height });
+  await page.setViewportSize({ width: 1120, height: viewport.height });
   await expect(savedReader).toHaveCount(0);
-  // The mobile toolbar can wrap. Keep the same part of the draft in view through the reflow.
-  await expect.poll(async () => Math.abs(await offsetInForm() - scrollAnchor)).toBeLessThanOrEqual(1);
   await openTools(page, 'Ver consulta');
-  const guard = page.getByRole('dialog', { name: /Guardar los cambios/ });
-  await guard.getByRole('button', { name: 'Seguir editando' }).click();
-  await expect(draft).toHaveValue('Borrador sin guardar');
-  await page.setViewportSize({ width: 1280, height: viewport.height });
-  await expect(savedReader).toBeVisible();
-  await form.evaluate(element => { element.scrollTop = 250; });
-  await savedReader.getByRole('button', { name: 'Cerrar consulta' }).press('Enter');
-  await expect.poll(() => form.evaluate(element => element.scrollTop)).toBe(250);
-  await expect(draft).toHaveValue('Borrador sin guardar');
+  await expect(page).toHaveURL(`/history?versionId=${versionId}&space=work`);
+  await expect(page.getByRole('region', { name: 'Detalle de versión' })).toContainText('Versión manual ficticia');
 });
 
 test('side reading: a deleted source can be replaced and consultations never cross spaces', async ({
   page, identity,
 }) => {
   await login(page, identity);
-  const source = await seedSources(page);
+  const source = await seedSource(page);
+  const versionId = await seedVersion(page);
+  const writing = await createNote(page, 'Borrador', document('Inicial'));
   await page.setViewportSize({ width: 1280, height: 812 });
-  await page.goto(`/notes/${writingDate}?space=work`);
-  await expect(page.getByRole('heading', { name: 'Notas diarias' })).toBeAttached();
+  await page.goto(`/notes/${writing.id}?space=work`);
+  await expect(page.getByRole('heading', { name: 'Notas' })).toBeAttached();
   const selector = page.getByRole('dialog', { name: 'Elegir una consulta' });
   const reader = page.getByRole('complementary', { name: title });
   await openTools(page, 'Abrir al lado');
   await selector.getByRole('button', { name: title }).click();
-  await expect(reader.getByRole('document', { name: 'Nota libre en consulta' })).toBeVisible();
+  await expect(reader.getByRole('textbox', { name: 'Nota en consulta' })).toBeVisible();
   await page.setViewportSize({ width: 1120, height: 812 });
   await expect(reader).toHaveCount(0);
   const deleted = await page.request.delete(`${freePath}/${source.id}?expectedRevision=${source.revision}`, {
@@ -174,9 +160,9 @@ test('side reading: a deleted source can be replaced and consultations never cro
   expect(deleted.status()).toBe(204);
   await page.setViewportSize({ width: 1280, height: 812 });
   await reader.getByRole('button', { name: 'Elegir otra nota' }).click();
-  await expect(selector.getByText('No hay otras notas libres.')).toBeVisible();
-  await selector.getByRole('button', { name: 'Versión del 20/11/2026' }).click();
-  const savedReader = page.getByRole('complementary', { name: 'Versión del 20/11/2026' });
+  await expect(selector.getByRole('button', { name: title })).toHaveCount(0);
+  await selector.getByRole('button', { name: new RegExp(versionTitle) }).click();
+  const savedReader = page.getByRole('complementary', { name: new RegExp(versionTitle) });
   await expect(savedReader).toBeVisible();
 
   const switchSpace = async (from: string, to: string) => {
@@ -188,13 +174,13 @@ test('side reading: a deleted source can be replaced and consultations never cro
   await expect(savedReader).toHaveCount(0);
   await openTools(page, 'Abrir al lado');
   await expect(selector.getByText('No hay versiones guardadas.')).toBeVisible();
-  const personalRead = await page.request.get(`/api/v1/daily-versions/${date}?space=personal`);
+  const personalRead = await page.request.get(`/api/spaces/personal/note-versions/${versionId}`);
   expect(personalRead.status()).toBe(404);
   await page.keyboard.press('Escape');
   await switchSpace('Personal', 'Trabajo');
   await expect(savedReader).toHaveCount(0);
   await openTools(page, 'Abrir al lado');
-  await selector.getByRole('button', { name: 'Versión del 20/11/2026' }).click();
+  await selector.getByRole('button', { name: new RegExp(versionTitle) }).click();
   await expect(savedReader).toBeVisible();
 });
 
@@ -204,22 +190,23 @@ test('side reading: signing out discards the consultation before a second accoun
   await control('reference-login');
   await readiness(page);
   const account = await interactiveLogin(page, identity);
-  await seedVersion(page);
+  const versionId = await seedVersion(page);
+  const writing = await createNote(page, 'Borrador', document('Inicial'));
   await page.setViewportSize({ width: 1280, height: 812 });
-  await page.goto(`/notes/${writingDate}?space=work`);
+  await page.goto(`/notes/${writing.id}?space=work`);
   const selector = page.getByRole('dialog', { name: 'Elegir una consulta' });
   await openTools(page, 'Abrir al lado');
-  await selector.getByRole('button', { name: 'Versión del 20/11/2026' }).click();
-  const savedReader = page.getByRole('complementary', { name: 'Versión del 20/11/2026' });
+  await selector.getByRole('button', { name: new RegExp(versionTitle) }).click();
+  const savedReader = page.getByRole('complementary', { name: new RegExp(versionTitle) });
   await expect(savedReader.getByRole('textbox', { name: 'Versión en consulta' })).toHaveText('Versión manual ficticia');
   await logout(page);
   await expect(page).toHaveURL('http://localhost/login');
   await expect(savedReader).toHaveCount(0);
-  expect((await page.request.get(`/api/v1/daily-versions/${date}?space=work`)).status()).toBe(401);
+  expect((await page.request.get(`${versionsPath}/${versionId}`)).status()).toBe(401);
   expect(await interactiveLogin(page, randomUUID())).not.toBe(account);
-  await page.goto(`/notes/${writingDate}?space=work`);
+  await page.goto('/notes?space=work');
   await expect(savedReader).toHaveCount(0);
   await openTools(page, 'Abrir al lado');
   await expect(selector.getByText('No hay versiones guardadas.')).toBeVisible();
-  expect((await page.request.get(`/api/v1/daily-versions/${date}?space=work`)).status()).toBe(404);
+  expect((await page.request.get(`${versionsPath}/${versionId}`)).status()).toBe(404);
 });

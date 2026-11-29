@@ -71,6 +71,23 @@ class FreeNoteApiIT {
                     Map.of("type", "paragraph")));
 
     @Test
+    void retiredDailyRoutesReturnNotFound() throws Exception {
+        var actor = login();
+        for (String path : List.of(
+                "/api/v1/daily-notes",
+                "/api/v1/daily-versions",
+                "/api/v1/daily-notes/2026-11-20",
+                "/api/v1/daily-versions/2026-11-20")) {
+            assertThat(actor.get(path).statusCode()).as(path).isEqualTo(404);
+        }
+        assertThat(write(actor, "/api/v1/daily-notes/2026-11-20", "PUT", "{}").statusCode())
+                .isEqualTo(404);
+        assertThat(write(actor, "/api/v1/daily-notes/2026-11-20/version", "POST", "{}")
+                        .statusCode())
+                .isEqualTo(404);
+    }
+
+    @Test
     void writesRenamesAndDeletesWithExpectedRevisionAndIdempotentCreation() throws Exception {
         var actor = login();
         String attempt = id();

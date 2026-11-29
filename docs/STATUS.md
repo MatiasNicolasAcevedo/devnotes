@@ -5,7 +5,7 @@
 | Tarea y contrato | [T-106](tasks/T-106-retire-daily.md) · sexta de [S-118](specs/S-118-notes-tabs.md) |
 | Estado | `in_progress` |
 | Siguiente acción | Implementar fuentes de lectura e IA y retirar el Diario |
-| Rama / PR | `codex/t-106-retire-daily` desde `main` |
+| Rama / PR | `codex/t-106-retire-daily` desde `main` · [PR #109](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 

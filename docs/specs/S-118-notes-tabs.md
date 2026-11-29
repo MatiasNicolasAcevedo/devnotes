@@ -166,6 +166,8 @@ DROP TABLE daily_note;
 
 Es la única migración no aditiva de la iteración, autorizada por F-02. Las pruebas comprueban que V1 a V12 corren desde una base vacía.
 
+La lectura lateral ofrece notas y versiones guardadas del espacio activo. IA elige notas guardadas, con un permiso global de fragmentos para la cuenta piloto según [S-116](S-116-ai-workspace.md).
+
 ### XLSX v5 (T-108)
 
 Hojas `devnotes`, `referencias`, `voz`, `imagen_textos` y `notas`. `notas` usa las columnas actuales de `notas_libres` más `espacio`. No hay hojas `diarias` ni `versiones`. La importación exige, como hoy, una cuenta vacía, y solo acepta v5. Un archivo v1–v4 responde `IMPORT_UNSUPPORTED_FORMAT` con «Este respaldo es de una versión anterior. Exportá de nuevo desde DevNotes.».

@@ -201,7 +201,7 @@ async function providerLogin(page: Page, tl: Timeline, subject: string, name: st
   await tl.click(page.getByRole('button', { name: 'Sign-in', exact: true }));
   await expect(page).toHaveURL(notesUrl);
   await expect(page.getByRole('button', { name: `Cuenta de ${name}`, exact: true })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Editor de nota diaria' })).toHaveAttribute('contenteditable', 'true');
+  await expect(page.getByRole('textbox', { name: 'Contenido' })).toHaveAttribute('contenteditable', 'true');
   await page.waitForTimeout(capture ? 600 : 0);
   tl.cut(false);
 }
@@ -264,7 +264,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
   await readiness(page);
   const tl = new Timeline(page, info);
   const nav = page.getByRole('navigation', { name: 'Navegación principal' });
-  const editor = page.getByRole('textbox', { name: 'Editor de nota diaria' });
+  const editor = page.getByRole('textbox', { name: 'Contenido' });
   const yesterday = isoDay(-1);
   const today = isoDay(0);
   const short = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
@@ -464,8 +464,8 @@ test('demo tour: every delivered feature from an empty day to the restored backu
   await tl.chapter('C4');
   await tl.scene('S17-libres-crear', async () => {
     await tl.click(page.getByRole('button', { name: 'Cerrar consulta' }));
-    await tl.click(page.getByRole('link', { name: 'Libres', exact: true }));
-    await expect(page.getByRole('heading', { level: 1, name: 'Libres' })).toBeVisible();
+    await tl.click(page.getByRole('link', { name: 'Notas', exact: true }));
+    await expect(page.getByRole('heading', { level: 1, name: 'Notas' })).toBeVisible();
     await tl.beat(700);
     await tl.click(page.getByRole('link', { name: 'Nueva nota' }));
     await tl.click(page.getByRole('textbox', { name: 'Título' }));
@@ -530,7 +530,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await tl.click(page.getByRole('button', { name: 'Guardar', exact: true }));
     await expect(page.getByRole('heading', { name: 'Editar nota' })).toBeVisible();
     await tl.beat(600);
-    await tl.click(page.getByRole('link', { name: 'Libres', exact: true }));
+    await tl.click(page.getByRole('link', { name: 'Notas', exact: true }));
     await expect(page.getByRole('link', { name: new RegExp(freeTitle) })).toBeVisible();
     await tl.beat(900);
     await tl.click(page.getByRole('button', { name: `Borrar ${freeTitle}` }));
@@ -708,7 +708,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await tl.click(nav.getByRole('link', { name: 'Notas', exact: true }));
     await expect(editor).toContainText(todayLine);
     await tl.beat(1100);
-    await tl.click(page.getByRole('link', { name: 'Libres', exact: true }));
+    await tl.click(page.getByRole('link', { name: 'Notas', exact: true }));
     await expect(page.getByRole('link', { name: new RegExp(freeTitle) })).toBeVisible();
     await tl.beat(900);
     await tl.click(nav.getByRole('link', { name: 'Voz', exact: true }));

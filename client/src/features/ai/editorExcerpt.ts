@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/react'
+import { separatorText, taskPrefix } from '../notes/history/noteDocumentText'
 import { countPoints } from './api'
 
 /** Project the same logical lines as the backend, using visible titles for inline references. */
@@ -8,12 +9,18 @@ export function editorExcerpt(editor: Editor) {
 
   const lines: string[] = []
   const prefixes: string[][] = [[], []]
-  doc.descendants((node, pos) => {
+  doc.descendants((node, pos, parent) => {
     if (!node.isTextblock && node.type.name !== 'separator') return true
     const start = pos + 1
     const boundaries = [selection.from, selection.to]
-    let line = ''
-    const partial = ['', '']
+    const lead =
+      node.type.name === 'separator'
+        ? separatorText
+        : parent?.type.name === 'taskItem'
+          ? taskPrefix(parent.attrs.checked)
+          : ''
+    let line = lead
+    const partial = boundaries.map((bound) => (bound >= start ? lead : ''))
     node.forEach((inline, offset) => {
       let value = inline.text ?? ''
       if (inline.type.name === 'reference') {

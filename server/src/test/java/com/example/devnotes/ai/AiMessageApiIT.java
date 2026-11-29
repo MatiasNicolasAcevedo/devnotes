@@ -50,7 +50,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             "CLOUDFLARE_API_TOKEN=fictitious-workers-key",
             "DEVNOTES_AI_OPENROUTER_ENABLED=true",
             "OPENROUTER_API_KEY=fictitious-openrouter-key",
-            "DEVNOTES_AI_GROQ_EXCERPT_SCOPES=work/daily,work/free,personal/daily"
+            "DEVNOTES_AI_NOTE_EXCERPTS_ENABLED=true"
         })
 class AiMessageApiIT {
     private static final OidcHttpProvider OIDC = new OidcHttpProvider();
@@ -59,7 +59,6 @@ class AiMessageApiIT {
     private static final String WORK = "/api/spaces/work/ai/messages";
     private static final String PERSONAL = "/api/spaces/personal/ai/messages";
     private static final String MODEL = "openai/gpt-oss-20b";
-    private static final String DATE = "2026-11-22";
     private static final String WORD = "🧪 trabajo";
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -104,12 +103,12 @@ class AiMessageApiIT {
                 .isEqualTo(MODEL);
         assertPilotDestinations(pilot);
 
-        saveDaily(other, "2026-11-21", 0);
-        saveDaily(pilot, DATE, 0);
-        accepts(write(other, WORK, "POST", input(DATE, 1)), 403);
-        accepts(write(pilot, WORK, "POST", input("2026-11-21", 1)), 404);
-        accepts(write(pilot, PERSONAL, "POST", input(DATE, 1)), 404);
-        accepts(pilot.request(WORK, "POST", Map.of("Content-Type", "application/json"), input(DATE, 1)), 403);
+        String otherNote = createNote(other, "work");
+        String note = createNote(pilot, "work");
+        accepts(write(other, WORK, "POST", input(note, 1)), 403);
+        accepts(write(pilot, WORK, "POST", input(otherNote, 1)), 404);
+        accepts(write(pilot, PERSONAL, "POST", input(note, 1)), 404);
+        accepts(pilot.request(WORK, "POST", Map.of("Content-Type", "application/json"), input(note, 1)), 403);
 
         URI upstream = URI.create("https://api.groq.com/openai/v1/chat/completions");
         when(remote.exchange(eq(upstream), eq("Authorization"), eq("Bearer fictitious-text-key"), any(), any(), any()))
@@ -119,7 +118,7 @@ class AiMessageApiIT {
                         """),
                         HttpHeaders.of(Map.of("x-ratelimit-remaining-requests", List.of("0")), (key, value) -> true),
                         Instant.parse("2026-11-22T23:50:00Z")));
-        var response = write(pilot, WORK, "POST", input(DATE, 1));
+        var response = write(pilot, WORK, "POST", input(note, 1));
         accepts(response, 200);
         assertThat(JSON.readTree(response.body()).path("text").asText()).isEqualTo("Resultado 🧪");
         var quota = JSON.readTree(response.body()).path("quota");
@@ -148,41 +147,22 @@ class AiMessageApiIT {
                         any(),
                         any());
 
-        saveDaily(pilot, DATE, 1);
-        accepts(write(pilot, WORK, "POST", input(DATE, 1)), 409);
-        String attempt = UuidVersion7Strategy.INSTANCE.generateUuid(null).toString();
-        var free = write(
-                pilot,
-                "/api/spaces/work/free-notes",
-                "POST",
-                JSON.writeValueAsString(Map.of("attemptId", attempt, "title", "Ensayo", "document", document())));
-        accepts(free, 201);
-        String freeId = JSON.readTree(free.body()).path("id").asText();
-        String freeInput = JSON.writeValueAsString(Map.of(
-                "provider",
-                "groq",
-                "model",
-                MODEL,
-                "message",
-                "Resumí",
-                "excerpt",
-                Map.of(
-                        "source",
-                        "free",
-                        "id",
-                        freeId,
-                        "revision",
-                        1,
-                        "start",
-                        1,
-                        "end",
-                        1 + AiNoteContext.points(WORD),
-                        "digest",
-                        AiNoteContext.digest(WORD))));
-        accepts(write(pilot, WORK, "POST", freeInput), 200);
-        accepts(write(pilot, PERSONAL, "POST", freeInput), 403);
-        accepts(write(pilot, "/api/spaces/work/free-notes/" + freeId + "?expectedRevision=1", "DELETE", ""), 204);
-        accepts(write(pilot, WORK, "POST", freeInput), 404);
+        accepts(
+                write(
+                        pilot,
+                        "/api/spaces/work/free-notes/" + note,
+                        "PUT",
+                        JSON.writeValueAsString(
+                                Map.of("expectedRevision", 1, "title", "Editada", "document", document()))),
+                200);
+        accepts(write(pilot, WORK, "POST", input(note, 1)), 409);
+        String personalNote = createNote(pilot, "personal");
+        accepts(write(pilot, PERSONAL, "POST", input(personalNote, 1)), 200);
+        accepts(write(pilot, WORK, "POST", input(personalNote, 1)), 404);
+        accepts(
+                write(pilot, "/api/spaces/personal/free-notes/" + personalNote + "?expectedRevision=1", "DELETE", ""),
+                204);
+        accepts(write(pilot, PERSONAL, "POST", input(personalNote, 1)), 404);
         verify(remote, org.mockito.Mockito.times(2))
                 .exchange(eq(upstream), eq("Authorization"), eq("Bearer fictitious-text-key"), any(), any(), any());
         verifyNoMoreInteractions(remote);
@@ -228,11 +208,12 @@ class AiMessageApiIT {
         return actor;
     }
 
-    private void saveDaily(OidcHttpBrowser actor, String date, int revision) throws Exception {
-        var body = JSON.writeValueAsString(Map.of("content", document(), "expectedRevision", revision));
-        assertThat(write(actor, "/api/v1/daily-notes/" + date + "?space=work", "PUT", body)
-                        .statusCode())
-                .isIn(200, 201);
+    private static String createNote(OidcHttpBrowser actor, String space) throws Exception {
+        String attempt = UuidVersion7Strategy.INSTANCE.generateUuid(null).toString();
+        var body = JSON.writeValueAsString(Map.of("attemptId", attempt, "title", "Ensayo", "document", document()));
+        var response = write(actor, "/api/spaces/" + space + "/free-notes", "POST", body);
+        accepts(response, 201);
+        return JSON.readTree(response.body()).path("id").asText();
     }
 
     private static Map<String, Object> document() {
@@ -247,7 +228,7 @@ class AiMessageApiIT {
                         List.of(Map.of("type", "text", "text", "A" + WORD + " privado")))));
     }
 
-    private static String input(String date, long revision) throws Exception {
+    private static String input(String noteId, long revision) throws Exception {
         return JSON.writeValueAsString(Map.of(
                 "provider",
                 "groq",
@@ -258,9 +239,9 @@ class AiMessageApiIT {
                 "excerpt",
                 Map.of(
                         "source",
-                        "daily",
+                        "note",
                         "id",
-                        date,
+                        noteId,
                         "revision",
                         revision,
                         "start",

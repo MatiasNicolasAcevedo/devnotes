@@ -13,8 +13,8 @@ import { useId, useRef, useState } from 'react'
 import { ApiError } from '../../../services/http'
 import { CopyButton } from '../../../shared/ui/CopyButton'
 import { ErrorAlert } from '../../../shared/ui/ErrorAlert'
-import { useFreeNoteDetail } from '../../free-notes/useFreeNoteQueries'
-import type { useFreeNotesScope } from '../../free-notes/useFreeNotesScope'
+import { useFreeNoteDetail } from '../useFreeNoteQueries'
+import type { useFreeNotesScope } from '../useFreeNotesScope'
 import { NoteEditor } from '../editor/NoteEditor'
 import {
   freeNoteInput,

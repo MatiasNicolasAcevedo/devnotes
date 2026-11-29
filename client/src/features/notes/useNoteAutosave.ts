@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { JSONContent } from '@tiptap/react'
 import { ApiError } from '../../services/http'
-import { useFreeNotesScope } from '../free-notes/useFreeNotesScope'
+import { useFreeNotesScope } from './useFreeNotesScope'
 import { freeNoteInput, updateFreeNote, type FreeNote } from './notesApi'
 
 type Draft = { title: string; document: JSONContent }

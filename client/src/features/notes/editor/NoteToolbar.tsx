@@ -16,9 +16,9 @@ import {
   SeparatorIcon,
   TaskListIcon,
 } from '../../../shared/ui/icons'
-import { setCodeLanguage } from '../../free-notes/freeNoteCodeBlock'
-import { applyFormat } from '../../free-notes/freeNoteFormatting'
-import { changeList } from '../../free-notes/freeNoteLists'
+import { setCodeLanguage } from './freeNoteCodeBlock'
+import { applyFormat } from './freeNoteFormatting'
+import { changeList } from './freeNoteLists'
 import type { ReferenceItem } from '../../reference/api'
 import { referenceKeys } from '../../reference/useReferenceItems'
 import { useSpaceScope } from '../../spaces/spaceContext'

@@ -9,7 +9,7 @@ depends_on: [T-105]
 branch: codex/t-106-retire-daily
 role: implementer
 executor: frontier
-pr: null
+pr: 109
 ---
 # T-106 · Lectura lateral e IA sobre notas; retiro del Diario
 
@@ -20,7 +20,7 @@ Sexta tarea de [S-118](../specs/S-118-notes-tabs.md). «Abrir al lado» y los fr
 ## Alcance y decisiones resueltas
 
 - **Lectura lateral (S-115)**: `ReadingSelector` muestra dos grupos, «Notas» (las del espacio menos la activa) y «Versiones guardadas» (de T-102, con título y fecha). `ReadingContent` dibuja ambas con `NoteEditor` en `readOnly`. Se conservan anchos, reflujo, «Ver consulta», guardias y el reemplazo ante un 404.
-- **IA (S-116)**: `AiFragmentDialog` elige entre notas del espacio (y versiones, si ya ofrecía versiones de Diario) y usa `noteDocumentText` de T-105. La política por proveedor y origen no cambia: el origen «diaria» pasa a «nota», sin ampliar permisos.
+- **IA (S-116)**: `AiFragmentDialog` elige entre notas del espacio (y versiones, si ya ofrecía versiones de Diario) y usa `noteDocumentText` de T-105. Por decisión del dueño en la sesión de T-106, un solo interruptor apagado por defecto autoriza fragmentos de notas en ambos espacios para cualquier destino habilitado del piloto. El origen HTTP es `note`. Se conserva la comprobación de propietario, espacio, revisión, rango y digest y se requiere confirmación de envío.
 - **Cliente que se borra**: `client/src/features/daily/` completo, salvo lo que use `NoteEditor` (mover a `features/notes/editor/` los módulos `link.ts`, `linkHref.ts`, `separator.ts`, `reference.ts`, `ReferencePicker.tsx`, `ReferencePreview.tsx`, `ReferenceView.tsx`, `LinkDialog.tsx` y `dailyDocument.ts` convertido en `noteDocument.ts`, con sus pruebas). También `features/free-notes/` salvo `api.ts` y lo que use el editor, y las importaciones que queden en `spaces`, `auth`, `side-reading`, `ai` y `app`.
 - **Servidor que se borra**: `DailyNoteController`, `DailyVersionController`, sus OpenAPI y manejadores de errores, `DailyNoteService`, `DailyVersionService`, `CopyPreviousDailyNoteService` y sus pruebas (`DailyVersionApiIT`, `DailyVersionServiceIT` y `DailyVersionServiceTest`). Se conservan `DailyNote`, `DailyVersion`, sus repositorios y `DailyContent`, que sigue usando la portabilidad hasta T-108. `/api/v1/daily-notes/**` y `/api/v1/daily-versions/**` responden 404.
 - **E2E**: adaptar `side-reading.spec.ts` y `ai-workspace.spec.ts` (fragmentos de notas). En `demo-tour.spec.ts`, actualizar solo los selectores de controles que ya no existen, sin volver a grabar nada. Buscar con `rg "notes/20|Diario|Libres|daily" e2e/tests` y dejar en el checkpoint los restos que no apliquen.
@@ -55,7 +55,7 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Implementer frontera en Codex (GPT-6, variante no expuesta). Base `da5ad92`. `gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main` y `git merge-base --is-ancestor $mergeOid origin/main`: exit 0. Impacto previsto en UI de lectura e IA y retiro de las rutas HTTP del Diario. Se conservan la política de autorización y las tablas. Pendientes implementación y gate diario.
+Implementer frontera en Codex (GPT-6, variante no expuesta). Base `da5ad92`. `gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main` y `git merge-base --is-ancestor $mergeOid origin/main`: exit 0. Impacto en UI, API y permisos de IA. Se conservan las tablas del Diario para portabilidad. Pendiente gate diario.
 
 ## Correcciones significativas
 
@@ -67,7 +67,7 @@ Implementer frontera en Codex (GPT-6, variante no expuesta). Base `da5ad92`. `gh
 
 Al publicar la implementación o una corrección (para el reviewer):
 ```text
-Frontera reviewer independiente de T-106 en MatiasNicolasAcevedo/devnotes, sesión nueva y distinta de la implementer. Leé AGENTS.md, client/AGENTS.md, server/AGENTS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Retiro del Diario) y docs/tasks/T-106-retire-daily.md. PRECONDICIÓN: gh pr view <número> --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, listo, HEAD <sha> y verify-required verde. ACCIÓN: comprobá que lectura lateral e IA usan notas y versiones sin ampliar la política de IA, que no quedan imports de features/daily, que la portabilidad conserva lo que lee, que los endpoints daily responden 404 y que las tablas siguen intactas. Repetí los componentes, el IT y el E2E «side reading:|ai workspace:» desktop con un namespace propio. Si aprobás, squash ligado al HEAD revisado y confirmá MERGED con gh pr view <número> --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Máximo dos rondas. FULL/STARTER: DIFERIDO POR EL DUEÑO. SALIDA: veredicto y prompt vigente.
+Frontera reviewer independiente de T-106 en MatiasNicolasAcevedo/devnotes, sesión nueva y distinta de la implementer. Leé AGENTS.md, client/AGENTS.md, server/AGENTS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Retiro del Diario) y docs/tasks/T-106-retire-daily.md. PRECONDICIÓN: gh pr view <número> --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, listo, HEAD <sha> y verify-required verde. ACCIÓN: comprobá que lectura lateral e IA usan notas y versiones aplican el permiso único de fragmentos de Notas autorizado por el dueño, que no quedan imports de features/daily, que la portabilidad conserva lo que lee, que los endpoints daily responden 404 y que las tablas siguen intactas. Repetí los componentes, el IT y el E2E «side reading:|ai workspace:» desktop con un namespace propio. Si aprobás, squash ligado al HEAD revisado y confirmá MERGED con gh pr view <número> --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Máximo dos rondas. FULL/STARTER: DIFERIDO POR EL DUEÑO. SALIDA: veredicto y prompt vigente.
 ```
 
 Al aprobar y mergear (para la tarea siguiente):

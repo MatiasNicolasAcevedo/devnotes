@@ -2,18 +2,16 @@ import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
-import { EditorContent, useEditor } from '@tiptap/react'
+import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { ApiError } from '../../services/http'
 import { CopyButton } from '../../shared/ui/CopyButton'
-import { DailyEditor } from '../daily/editor/DailyEditor'
-import { documentToPlainText } from '../daily/editor/dailyDocument'
-import { useDailyVersionDetailQuery } from '../daily/useDailyVersionQuery'
-import type { FreeNoteDocument } from '../free-notes/api'
-import { freeNoteContentStyles } from '../free-notes/freeNoteContent'
-import { noteExtensions } from '../notes/editor/noteExtensions'
-import { useFreeNoteDetail } from '../free-notes/useFreeNoteQueries'
-import { useFreeNotesScope } from '../free-notes/useFreeNotesScope'
+import { NoteEditor } from '../notes/editor/NoteEditor'
+import { noteDocumentText } from '../notes/history/noteDocumentText'
+import { versionQuery, type FreeNoteDocument } from '../notes/notesApi'
+import { useFreeNoteDetail } from '../notes/useFreeNoteQueries'
+import { useFreeNotesScope } from '../notes/useFreeNotesScope'
+import { readingVersionTitle } from './sideReadingContext'
 
 function ReadingResult({
   pending,
@@ -49,64 +47,38 @@ function ReadingResult({
   return children
 }
 
-export function DailyReading({ date, onChange }: { date: string; onChange: () => void }) {
+type ReadingProps = {
+  id: string
+  onChange: () => void
+  header: (title: string) => ReactNode
+  fallbackTitle: string
+}
+
+export function VersionReading({ id, onChange, header, fallbackTitle }: ReadingProps) {
   const scope = useFreeNotesScope()
-  const [, owner, space] = scope.key
-  const query = useDailyVersionDetailQuery(owner, space, date, scope.isCurrent)
+  const query = useQuery({ ...versionQuery(scope, id), refetchOnMount: 'always' })
   const version = query.data
   return (
-    <ReadingResult
-      pending={query.isPending || (query.isFetching && !query.isFetchedAfterMount)}
-      error={query.error}
-      retry={() => void query.refetch()}
-      onChange={onChange}
-    >
-      {version && (
-        <>
-          <DailyEditor
-            initialContent={version.content}
-            readOnly
-            fillHeight
-            aria-label="Versión en consulta"
-          />
-          <Box sx={{ px: 1, pb: 0.5 }}>
-            <CopyButton aria-label="Copiar texto" text={() => documentToPlainText(version.content)}>
-              Copiar texto
-            </CopyButton>
-          </Box>
-        </>
-      )}
-    </ReadingResult>
+    <>
+      {header(version ? readingVersionTitle(version) : fallbackTitle)}
+      <ReadingResult
+        pending={query.isPending || (query.isFetching && !query.isFetchedAfterMount)}
+        error={query.error}
+        retry={() => void query.refetch()}
+        onChange={onChange}
+      >
+        {version && <ReadingDocument document={version.document} label="Versión en consulta" />}
+      </ReadingResult>
+    </>
   )
 }
 
-function FreeReadingDocument({ document }: { document: FreeNoteDocument }) {
-  const editor = useEditor(
-    {
-      extensions: noteExtensions,
-      content: document,
-      editable: false,
-      editorProps: {
-        attributes: { role: 'document', 'aria-label': 'Nota libre en consulta' },
-      },
-    },
-    [document],
-  )
+function ReadingDocument({ document, label }: { document: FreeNoteDocument; label: string }) {
   return (
     <>
-      <Box
-        role="region"
-        aria-label="Contenido de consulta"
-        tabIndex={0}
-        sx={{ ...freeNoteContentStyles, minHeight: 0, overflow: 'auto', flexGrow: 1 }}
-      >
-        <EditorContent editor={editor} />
-      </Box>
+      <NoteEditor initialContent={document} readOnly fillHeight aria-label={label} />
       <Box sx={{ px: 1, pb: 0.5 }}>
-        <CopyButton
-          aria-label="Copiar texto"
-          text={() => editor?.getText({ blockSeparator: '\n' }) ?? ''}
-        >
+        <CopyButton aria-label="Copiar texto" text={() => noteDocumentText(document)}>
           Copiar texto
         </CopyButton>
       </Box>
@@ -114,17 +86,7 @@ function FreeReadingDocument({ document }: { document: FreeNoteDocument }) {
   )
 }
 
-export function FreeReading({
-  id,
-  onChange,
-  header,
-  fallbackTitle,
-}: {
-  id: string
-  onChange: () => void
-  header: (title: string) => ReactNode
-  fallbackTitle: string
-}) {
+export function NoteReading({ id, onChange, header, fallbackTitle }: ReadingProps) {
   const scope = useFreeNotesScope()
   const query = useFreeNoteDetail(scope, id, true)
   const note = query.data
@@ -137,7 +99,7 @@ export function FreeReading({
         retry={() => void query.refetch()}
         onChange={onChange}
       >
-        {note && <FreeReadingDocument document={note.document} />}
+        {note && <ReadingDocument document={note.document} label="Nota en consulta" />}
       </ReadingResult>
     </>
   )

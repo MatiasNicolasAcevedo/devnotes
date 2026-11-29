@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { http, type RequestOptions } from '../../services/http'
 import type { Space } from '../spaces/space'
 import { freeNoteInput, noteSchema } from '../free-notes/api'
-import type { useFreeNotesScope } from '../free-notes/useFreeNotesScope'
+import type { useFreeNotesScope } from './useFreeNotesScope'
 
 export * from '../free-notes/api'
 

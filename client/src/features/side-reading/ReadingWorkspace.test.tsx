@@ -10,10 +10,20 @@ import { renderWithProviders } from '../../test/render'
 const id = '01900000-0000-7000-8000-000000000011'
 const writingId = '01900000-0000-7000-8000-000000000012'
 const stamp = '2026-11-20T12:00:00Z'
-const date = '2026-11-20'
+const versionId = '01900000-0000-7000-8000-000000000013'
 const freePath = '/api/spaces/work/free-notes'
 const note = { id, title: 'Consulta de Trabajo', revision: 1, createdAt: stamp, updatedAt: stamp }
-const version = { date, sourceRevision: 1, savedAt: stamp }
+const versionsPath = '/api/spaces/work/note-versions'
+const version = {
+  id: versionId,
+  noteId: id,
+  noteTitle: note.title,
+  sourceRevision: 1,
+  savedAt: stamp,
+  expiresAt: null,
+  latest: true,
+  preview: '',
+}
 const content = {
   type: 'doc',
   content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Versión ficticia' }] }],
@@ -41,22 +51,11 @@ beforeEach(() => {
     http.get(`${freePath}/${writingId}`, () =>
       HttpResponse.json({ ...note, id: writingId, title: 'Borrador', document: content }),
     ),
-    http.get('/api/spaces/work/note-versions', () =>
-      HttpResponse.json({ items: [], nextCursor: null }),
+    http.get(versionsPath, () => HttpResponse.json({ items: [version], nextCursor: null })),
+    http.get(`${versionsPath}/${versionId}`, () =>
+      HttpResponse.json({ ...version, document: content }),
     ),
     http.put(`${freePath}/${writingId}`, () => problemResponse(503)),
-    http.get('/api/v1/daily-versions', () =>
-      HttpResponse.json({
-        content: [version],
-        page: 0,
-        size: 20,
-        totalElements: 1,
-        totalPages: 1,
-      }),
-    ),
-    http.get(`/api/v1/daily-versions/${date}`, () =>
-      HttpResponse.json({ ...version, id, content }),
-    ),
   )
 })
 afterEach(() => {
@@ -86,6 +85,7 @@ describe('Consulta al lado', () => {
     await user.keyboard('{Escape}')
     expect(tools).toHaveFocus()
     const selector = await open()
+    expect(selector.getByRole('region', { name: 'Notas' })).toBeVisible()
     await user.click(await selector.findByRole('button', { name: 'Versión del 20/11/2026' }))
     const heading = screen.getByRole('heading', { name: 'Versión del 20/11/2026' })
     expect(heading).toHaveFocus()
@@ -102,7 +102,7 @@ describe('Consulta al lado', () => {
     await user.click(tools)
     expect(screen.getByRole('menuitem', { name: 'Ver consulta' })).toHaveAttribute(
       'href',
-      `/history?date=${date}&space=work`,
+      `/history?versionId=${versionId}&space=work`,
     )
     await user.click(screen.getByRole('menuitem', { name: 'Ver consulta' }))
     const guard = within(

@@ -1,14 +1,6 @@
 import { http as mock, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../../test/msw/server'
-import { dailyNoteKeys, getDailyNote, listDailyNotes, saveDailyNote } from '../daily/api'
-import { emptyDocument } from '../daily/editor/dailyDocument'
-import {
-  dailyVersionKeys,
-  getDailyVersion,
-  listDailyVersions,
-  saveDailyVersion,
-} from '../daily/versionApi'
 import {
   deleteReferenceItem,
   fetchReferenceItem,
@@ -148,10 +140,6 @@ describe('keys privadas por identidad y espacio', () => {
   it('ninguna key de contenido de un espacio coincide con la del otro; la capacidad de voz es global', () => {
     const scopes = SPACES.map((space) => ({ owner: OWNER, space }))
     const [work, personal] = scopes.map(({ owner, space }) => [
-      dailyNoteKeys(owner, space).detail(DATE),
-      dailyNoteKeys(owner, space).list(0),
-      dailyVersionKeys(owner, space).detail(DATE),
-      dailyVersionKeys(owner, space).list(0),
       referenceKeys.item(owner, space, ID),
       referenceKeys.list(owner, space, 0),
       voiceQueryKeys.detail({ owner, space }, ID),
@@ -178,21 +166,7 @@ describe('cada request persistente lleva el espacio capturado', () => {
       spaces: url.searchParams.getAll('space'),
     })
   }
-  const detail = {
-    id: ID,
-    date: DATE,
-    content: emptyDocument(),
-    revision: 1,
-    updatedAt: `${DATE}T10:00:00Z`,
-  }
   const page = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }
-  const version = {
-    id: ID,
-    date: DATE,
-    content: emptyDocument(),
-    sourceRevision: 1,
-    savedAt: `${DATE}T10:00:00Z`,
-  }
   const reference = {
     id: ID,
     title: 'Ficticia',
@@ -212,12 +186,6 @@ describe('cada request persistente lleva el espacio capturado', () => {
     seen.length = 0
     server.events.on('request:start', record)
     server.use(
-      mock.get('/api/v1/daily-notes', () => HttpResponse.json(page)),
-      mock.get('/api/v1/daily-notes/:date', () => HttpResponse.json(detail)),
-      mock.put('/api/v1/daily-notes/:date', () => HttpResponse.json(detail)),
-      mock.post('/api/v1/daily-notes/:date/version', () => HttpResponse.json(version)),
-      mock.get('/api/v1/daily-versions', () => HttpResponse.json(page)),
-      mock.get('/api/v1/daily-versions/:date', () => HttpResponse.json(version)),
       mock.get('/api/v1/reference-items', () => HttpResponse.json(page)),
       mock.get('/api/v1/reference-items/:id', () => HttpResponse.json(reference)),
       mock.post('/api/v1/reference-items', () => HttpResponse.json(reference, { status: 201 })),
@@ -249,35 +217,25 @@ describe('cada request persistente lleva el espacio capturado', () => {
     server.events.removeListener('request:start', record)
   })
 
-  it.each(SPACES)(
-    'las 18 operaciones de notas, versiones, referencias y voz envían space=%s',
-    async (space) => {
-      await getDailyNote(space, DATE)
-      await listDailyNotes(space, 0)
-      await saveDailyNote(space, DATE, emptyDocument(), 1)
-      await listDailyVersions(space, 0)
-      await getDailyVersion(space, DATE)
-      await saveDailyVersion(space, DATE, 1)
-      await fetchReferenceItems(space, 0)
-      await searchReferenceItems(space, 'ficticia', 0)
-      await fetchReferenceItem(space, ID)
-      await saveReferenceItem(space, { title: 'Ficticia', description: '' })
-      await saveReferenceItem(space, { title: 'Ficticia', description: '' }, ID)
-      await deleteReferenceItem(space, ID)
-      await fetchVoiceNotes(space, { page: 0, size: 20 })
-      await fetchVoiceNote(space, ID)
-      await createVoiceNote(space, 'Ficticia')
-      await updateVoiceNote(space, ID, 'Ficticia', 1)
-      await deleteVoiceNote(space, ID, 1)
-      await listDailyNotes(space)
-      expect(seen).toHaveLength(18)
-      for (const request of seen)
-        expect(request, `${request.method} ${request.path}`).toMatchObject({ spaces: [space] })
-      expect(new Set(seen.map(({ method }) => method))).toEqual(
-        new Set(['GET', 'PUT', 'POST', 'DELETE']),
-      )
-    },
-  )
+  it.each(SPACES)('las 11 operaciones de referencias y voz envían space=%s', async (space) => {
+    await fetchReferenceItems(space, 0)
+    await searchReferenceItems(space, 'ficticia', 0)
+    await fetchReferenceItem(space, ID)
+    await saveReferenceItem(space, { title: 'Ficticia', description: '' })
+    await saveReferenceItem(space, { title: 'Ficticia', description: '' }, ID)
+    await deleteReferenceItem(space, ID)
+    await fetchVoiceNotes(space, { page: 0, size: 20 })
+    await fetchVoiceNote(space, ID)
+    await createVoiceNote(space, 'Ficticia')
+    await updateVoiceNote(space, ID, 'Ficticia', 1)
+    await deleteVoiceNote(space, ID, 1)
+    expect(seen).toHaveLength(11)
+    for (const request of seen)
+      expect(request, `${request.method} ${request.path}`).toMatchObject({ spaces: [space] })
+    expect(new Set(seen.map(({ method }) => method))).toEqual(
+      new Set(['GET', 'PUT', 'POST', 'DELETE']),
+    )
+  })
 
   it('capacidad y transcripción de voz conservan su API global, sin space', async () => {
     await fetchVoiceCapabilities()
@@ -290,8 +248,6 @@ describe('cada request persistente lleva el espacio capturado', () => {
 
   it('un espacio inválido nunca llega a la red en ninguna feature', async () => {
     const bogus: Space = JSON.parse('"all"')
-    await expect(getDailyNote(bogus, DATE)).rejects.toThrow('Espacio no válido')
-    await expect(saveDailyVersion(bogus, DATE, 1)).rejects.toThrow('Espacio no válido')
     expect(() => fetchReferenceItems(bogus, 0)).toThrow('Espacio no válido')
     expect(() => createVoiceNote(bogus, 'x')).toThrow('Espacio no válido')
     expect(() => deleteVoiceNote(bogus, ID, 1)).toThrow('Espacio no válido')

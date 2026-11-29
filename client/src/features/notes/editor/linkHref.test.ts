@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { validateDailyContent } from './dailyDocument'
+import { validateNoteContent } from './noteDocument'
 import { LINK_HREF_MESSAGES, normalizeLinkHref } from './linkHref'
 
 /** Tabla de T-100: entrada escrita en el diálogo → href guardado. */
@@ -63,7 +63,7 @@ describe('normalizeLinkHref', () => {
   it.each(ACCEPTED)('el href normalizado de %j pasa la validación del documento', (input) => {
     const result = normalizeLinkHref(input)
     if (!result.ok) throw new Error(result.error)
-    expect(validateDailyContent(documentWithLink(result.href))).toMatchObject({ valid: true })
+    expect(validateNoteContent(documentWithLink(result.href))).toMatchObject({ valid: true })
   })
 
   it.each(REJECTED)('rechaza %j con su mensaje', (input, message) => {

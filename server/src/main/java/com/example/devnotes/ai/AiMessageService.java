@@ -62,7 +62,7 @@ final class AiMessageService {
         }
         try {
             var excerpt = input.excerpt();
-            if (excerpt != null && !properties.provider(input.provider()).permits(space.value(), excerpt.source())) {
+            if (excerpt != null && !properties.noteExcerptsEnabled()) {
                 throw AiFailure.Reason.FORBIDDEN.failure();
             }
             String fragment = excerpt == null ? "" : context.read(owner, space, excerpt);

@@ -4,7 +4,7 @@ import { Plugin, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 import { CodeBlockView } from './CodeBlockView'
-import { codeLanguages, type CodeLanguage } from './codeLanguages'
+import { codeLanguages, type CodeLanguage } from '../../free-notes/codeLanguages'
 import { dispatchFreeNoteChange } from './freeNoteHistory'
 
 const jsonTokens =

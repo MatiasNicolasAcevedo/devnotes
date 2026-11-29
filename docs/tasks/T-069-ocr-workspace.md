@@ -24,7 +24,7 @@ Implementar la [entrada y tres composiciones de S-112](../specs/S-112-screenshot
 
 ## Leer antes
 
-[S-112](../specs/S-112-screenshot-ocr.md), [client/AGENTS](../../client/AGENTS.md), [DailyNotesPage](../../client/src/features/daily/DailyNotesPage.tsx), [AppShell](../../client/src/app/AppShell.tsx) y [clipboard](../../client/src/shared/ui/useCopyToClipboard.ts).
+[S-112](../specs/S-112-screenshot-ocr.md), [client/AGENTS](../../client/AGENTS.md), [DailyNotesPage](https://github.com/MatiasNicolasAcevedo/devnotes/blob/da5ad92c60b8762b5cb48fc29fa65cde40588edc/client/src/features/daily/DailyNotesPage.tsx), [AppShell](../../client/src/app/AppShell.tsx) y [clipboard](../../client/src/shared/ui/useCopyToClipboard.ts).
 
 ## Archivos y pasos
 

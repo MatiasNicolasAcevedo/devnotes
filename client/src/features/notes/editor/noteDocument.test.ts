@@ -10,9 +10,9 @@ import {
   MAX_TEXT_NODES,
   MAX_TEXT_TOTAL,
   plainTextToDocument,
-  validateDailyContent,
-  type DailyContent,
-} from './dailyDocument'
+  validateNoteContent,
+  type NoteContent,
+} from './noteDocument'
 
 describe('emptyDocument', () => {
   it('devuelve el vacío canónico', () => {
@@ -21,9 +21,9 @@ describe('emptyDocument', () => {
   })
 })
 
-describe('validateDailyContent', () => {
+describe('validateNoteContent', () => {
   it('acepta documento vacío canónico', () => {
-    const result = validateDailyContent({ type: 'doc', content: [{ type: 'paragraph' }] })
+    const result = validateNoteContent({ type: 'doc', content: [{ type: 'paragraph' }] })
     expect(result.valid).toBe(true)
   })
 
@@ -35,7 +35,7 @@ describe('validateDailyContent', () => {
         { type: 'paragraph' },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(true)
   })
 
@@ -48,7 +48,7 @@ describe('validateDailyContent', () => {
         { type: 'paragraph' },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(true)
   })
 
@@ -73,28 +73,28 @@ describe('validateDailyContent', () => {
         },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(true)
   })
 
   it('rechaza root sin type=doc', () => {
-    const result = validateDailyContent({ type: 'paragraph', content: [] })
+    const result = validateNoteContent({ type: 'paragraph', content: [] })
     expect(result.valid).toBe(false)
   })
 
   it('rechaza content vacío', () => {
-    const result = validateDailyContent({ type: 'doc', content: [] })
+    const result = validateNoteContent({ type: 'doc', content: [] })
     expect(result.valid).toBe(false)
   })
 
   it('rechaza más de MAX_BLOCKS bloques', () => {
     const blocks = Array.from({ length: MAX_BLOCKS + 1 }, () => ({ type: 'paragraph' }))
-    const result = validateDailyContent({ type: 'doc', content: blocks })
+    const result = validateNoteContent({ type: 'doc', content: blocks })
     expect(result.valid).toBe(false)
   })
 
   it('rechaza nodo desconocido', () => {
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [{ type: 'heading', content: [] }],
     })
@@ -102,7 +102,7 @@ describe('validateDailyContent', () => {
   })
 
   it('rechaza mark desconocida', () => {
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [
         {
@@ -121,7 +121,7 @@ describe('validateDailyContent', () => {
   })
 
   it('rechaza más de un mark por text node', () => {
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [
         {
@@ -143,7 +143,7 @@ describe('validateDailyContent', () => {
   })
 
   it('rechaza separator con ancho inválido', () => {
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [{ type: 'separator', attrs: { width: 33 } }],
     })
@@ -151,7 +151,7 @@ describe('validateDailyContent', () => {
   })
 
   it('rechaza href no HTTP/HTTPS', () => {
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [
         {
@@ -170,7 +170,7 @@ describe('validateDailyContent', () => {
   })
 
   it('rechaza href con credenciales', () => {
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [
         {
@@ -189,7 +189,7 @@ describe('validateDailyContent', () => {
   })
 
   it('rechaza href con espacios', () => {
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [
         {
@@ -209,7 +209,7 @@ describe('validateDailyContent', () => {
 
   it('rechaza href que excede MAX_HREF_LENGTH', () => {
     const longHref = 'https://host/' + 'a'.repeat(MAX_HREF_LENGTH)
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [
         {
@@ -228,7 +228,7 @@ describe('validateDailyContent', () => {
   })
 
   it('rechaza texto con CR', () => {
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [
         {
@@ -241,7 +241,7 @@ describe('validateDailyContent', () => {
   })
 
   it('rechaza texto con LF', () => {
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [
         {
@@ -254,7 +254,7 @@ describe('validateDailyContent', () => {
   })
 
   it('rechaza campos extra en root', () => {
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [{ type: 'paragraph' }],
       extra: 'field',
@@ -263,7 +263,7 @@ describe('validateDailyContent', () => {
   })
 
   it('rechaza campos extra en paragraph', () => {
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [
         {
@@ -285,16 +285,16 @@ describe('validateDailyContent', () => {
         },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(true)
   })
 
   it('acepta content omitido equivalente a []', () => {
-    const result1 = validateDailyContent({
+    const result1 = validateNoteContent({
       type: 'doc',
       content: [{ type: 'paragraph' }],
     })
-    const result2 = validateDailyContent({
+    const result2 = validateNoteContent({
       type: 'doc',
       content: [{ type: 'paragraph', content: [] }],
     })
@@ -305,7 +305,7 @@ describe('validateDailyContent', () => {
   // Límites agregados
   it('rechaza texto total que excede MAX_TEXT_TOTAL', () => {
     const longText = 'a'.repeat(MAX_TEXT_TOTAL + 1)
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [
         {
@@ -319,7 +319,7 @@ describe('validateDailyContent', () => {
 
   it('rechaza más de MAX_TEXT_NODES nodos text', () => {
     const nodes = Array.from({ length: MAX_TEXT_NODES + 1 }, () => ({ type: 'text', text: 'x' }))
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [
         {
@@ -339,7 +339,7 @@ describe('validateDailyContent', () => {
       text: 'x',
       marks: [{ type: 'link', attrs: { href } }],
     }))
-    const result = validateDailyContent({
+    const result = validateNoteContent({
       type: 'doc',
       content: [
         {
@@ -352,7 +352,7 @@ describe('validateDailyContent', () => {
   })
 
   it('acepta JSON con link y separator (roundtrip fixture)', () => {
-    const doc: DailyContent = {
+    const doc: NoteContent = {
       type: 'doc',
       content: [
         {
@@ -374,7 +374,7 @@ describe('validateDailyContent', () => {
         { type: 'paragraph' },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(true)
     expect(result.data).toEqual(doc)
   })
@@ -423,7 +423,7 @@ describe('plainTextToDocument', () => {
 
 describe('documentToPlainText', () => {
   it('extrae texto de paragraphs', () => {
-    const doc: DailyContent = {
+    const doc: NoteContent = {
       type: 'doc',
       content: [
         { type: 'paragraph', content: [{ type: 'text', text: 'Hola' }] },
@@ -434,7 +434,7 @@ describe('documentToPlainText', () => {
   })
 
   it('separator produce línea vacía', () => {
-    const doc: DailyContent = {
+    const doc: NoteContent = {
       type: 'doc',
       content: [
         { type: 'paragraph', content: [{ type: 'text', text: 'A' }] },
@@ -446,7 +446,7 @@ describe('documentToPlainText', () => {
   })
 
   it('paragraph vacío produce línea vacía', () => {
-    const doc: DailyContent = {
+    const doc: NoteContent = {
       type: 'doc',
       content: [{ type: 'paragraph' }],
     }
@@ -470,7 +470,7 @@ describe('isValidSeparatorWidth', () => {
   })
 })
 
-describe('validateDailyContent — reference atom', () => {
+describe('validateNoteContent — reference atom', () => {
   it('acepta reference con UUID canónico minúsculo', () => {
     const doc = {
       type: 'doc',
@@ -487,7 +487,7 @@ describe('validateDailyContent — reference atom', () => {
         },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(true)
   })
 
@@ -506,7 +506,7 @@ describe('validateDailyContent — reference atom', () => {
         },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(true)
   })
 
@@ -525,7 +525,7 @@ describe('validateDailyContent — reference atom', () => {
         },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(false)
   })
 
@@ -544,7 +544,7 @@ describe('validateDailyContent — reference atom', () => {
         },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(false)
   })
 
@@ -563,7 +563,7 @@ describe('validateDailyContent — reference atom', () => {
         },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(false)
   })
 
@@ -583,7 +583,7 @@ describe('validateDailyContent — reference atom', () => {
         },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(false)
   })
 
@@ -603,7 +603,7 @@ describe('validateDailyContent — reference atom', () => {
         },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(false)
   })
 
@@ -621,7 +621,7 @@ describe('validateDailyContent — reference atom', () => {
         },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(false)
     expect(result.error).toContain('reference')
   })
@@ -640,7 +640,7 @@ describe('validateDailyContent — reference atom', () => {
         },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(true)
   })
 
@@ -661,14 +661,14 @@ describe('validateDailyContent — reference atom', () => {
         },
       ],
     }
-    const result = validateDailyContent(doc)
+    const result = validateNoteContent(doc)
     expect(result.valid).toBe(true)
   })
 })
 
 describe('documentToPlainText — reference atom', () => {
   it('referencia disponible aporta @Título', () => {
-    const doc: DailyContent = {
+    const doc: NoteContent = {
       type: 'doc',
       content: [
         {
@@ -689,7 +689,7 @@ describe('documentToPlainText — reference atom', () => {
   })
 
   it('referencia no disponible aporta placeholder', () => {
-    const doc: DailyContent = {
+    const doc: NoteContent = {
       type: 'doc',
       content: [
         {
@@ -707,7 +707,7 @@ describe('documentToPlainText — reference atom', () => {
   })
 
   it('mezcla texto, referencia y separador', () => {
-    const doc: DailyContent = {
+    const doc: NoteContent = {
       type: 'doc',
       content: [
         {

@@ -1,7 +1,5 @@
 package com.example.devnotes.ai;
 
-import com.example.devnotes.daily.application.DailyNoteNotFoundException;
-import com.example.devnotes.daily.application.DailyNoteService;
 import com.example.devnotes.freenote.application.FreeNoteNotFoundException;
 import com.example.devnotes.freenote.application.FreeNoteService;
 import com.example.devnotes.reference.application.ReferenceItemNotFoundException;
@@ -16,8 +14,6 @@ import jakarta.validation.constraints.Size;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -26,18 +22,16 @@ import org.springframework.stereotype.Component;
 
 @Component
 final class AiNoteContext {
-    private final DailyNoteService daily;
     private final FreeNoteService free;
     private final ReferenceItemService references;
 
-    AiNoteContext(DailyNoteService daily, FreeNoteService free, ReferenceItemService references) {
-        this.daily = daily;
+    AiNoteContext(FreeNoteService free, ReferenceItemService references) {
         this.free = free;
         this.references = references;
     }
 
     record Excerpt(
-            @Pattern(regexp = "daily|free") @NotBlank String source,
+            @Pattern(regexp = "note") @NotBlank String source,
             @NotBlank @Size(max = 36) String id,
             @Min(1) long revision,
             @Min(0) @Max(500000) int start,
@@ -48,25 +42,19 @@ final class AiNoteContext {
         JsonNode doc;
         long revision;
         try {
-            if ("daily".equals(excerpt.source())) {
-                var note = daily.open(owner, space, LocalDate.parse(excerpt.id()));
-                doc = note.content();
-                revision = note.revision();
-            } else {
-                var note = free.open(owner, space, UUID.fromString(excerpt.id()));
-                doc = note.document();
-                revision = note.revision();
-            }
-        } catch (DailyNoteNotFoundException | FreeNoteNotFoundException e) {
+            var note = free.open(owner, space, UUID.fromString(excerpt.id()));
+            doc = note.document();
+            revision = note.revision();
+        } catch (FreeNoteNotFoundException e) {
             throw AiFailure.Reason.MISSING.failure();
-        } catch (IllegalArgumentException | DateTimeParseException e) {
+        } catch (IllegalArgumentException e) {
             throw AiFailure.Reason.INVALID.failure();
         }
         if (revision != excerpt.revision()) {
             throw AiFailure.Reason.CHANGED.failure();
         }
         var lines = new ArrayList<String>();
-        project(doc, lines, owner, space);
+        project(doc, lines, owner, space, "");
         String text = String.join("\n", lines);
         if (excerpt.end() <= excerpt.start()
                 || excerpt.end() > points(text)
@@ -81,10 +69,10 @@ final class AiNoteContext {
         return selection;
     }
 
-    private void project(JsonNode node, List<String> lines, UUID owner, PrivateSpace space) {
+    private void project(JsonNode node, List<String> lines, UUID owner, PrivateSpace space, String prefix) {
         switch (node.path("type").asText()) {
             case "paragraph", "heading", "codeBlock" -> {
-                var line = new StringBuilder();
+                var line = new StringBuilder(prefix);
                 for (JsonNode inline : node.path("content")) {
                     if ("reference".equals(inline.path("type").asText())) {
                         line.append(reference(inline, owner, space));
@@ -94,10 +82,17 @@ final class AiNoteContext {
                 }
                 lines.add(line.toString());
             }
-            case "separator" -> lines.add("");
+            case "separator" -> lines.add("────────");
+            case "taskItem" ->
+                project(
+                        node.path("content").path(0),
+                        lines,
+                        owner,
+                        space,
+                        node.path("attrs").path("checked").asBoolean() ? "[x] " : "[ ] ");
             default -> {
                 for (JsonNode child : node.path("content")) {
-                    project(child, lines, owner, space);
+                    project(child, lines, owner, space, "");
                 }
             }
         }
