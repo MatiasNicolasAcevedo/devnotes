@@ -1,6 +1,6 @@
 ---
 id: T-105
-status: in_progress
+status: in_review
 priority: P1
 size: M
 milestone: M10
@@ -9,7 +9,7 @@ depends_on: [T-104]
 branch: codex/t-105-general-history
 role: implementer
 executor: frontier
-pr: null
+pr: 108
 ---
 # T-105 · Historial general de versiones
 
@@ -63,13 +63,29 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Frontera implementer, Codex (GPT-6), 2026-11-29. El PR #107 está MERGED en `288472cf659399812b9226c07acd87c02577614c`. `gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main` y `git merge-base --is-ancestor $mergeOid origin/main`: exit 0 en terminal con acceso de red. Pendientes implementación, gate y PR. Impacto previsto en comportamiento y UI del cliente, con la API, permisos y persistencia vigentes.
+Frontera implementer, Codex (GPT-6), 2026-11-29. [PR #108](https://github.com/MatiasNicolasAcevedo/devnotes/pull/108). SHA técnico `8238848d7889474ba63dc7a031771218dc939760`, base `288472cf659399812b9226c07acd87c02577614c`. T-104 conciliada como done y T-105 iniciada en `4c647c2`.
+
+`/history` muestra las versiones del espacio confirmado con retención, filtro y búsqueda local sobre páginas cargadas. La comparación usa el documento de trabajo vigente y LCS con filas tipadas. La consulta en pestaña usa el editor de solo lectura y vive en memoria de la sesión y el espacio. Restaurar usa la revisión confirmada o la revisión reconocida por el autosave propio, exige recargar y confirmar de nuevo ante 409 e invalida la nota para que el editor abra el resultado nuevo. El cambio afecta comportamiento y UI del cliente mediante el contrato vigente de API, permisos y datos.
+
+| Comando / alcance | Resultado |
+|---|---|
+| `gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main`, `git merge-base --is-ancestor $mergeOid origin/main` | Exit 0. MERGED el 2026-11-29 a las 21:05:53 UTC y squash incluido en origin/main. |
+| `npx --no-install vitest run src/features/notes/history --maxWorkers 2` en client/ | Exit 1 inicial: Historial seguía consultando Diario y faltaba LCS. Exit 0 final: 7 pruebas, incluido detalle angosto con retorno de foco y LCS disjunto de 2.000 líneas en menos de 200 ms. |
+| `npx --no-install vitest run src/features/notes src/app/AppRoutes.test.tsx src/features/spaces src/features/auth --maxWorkers 2` en client/ | Exit 0. 132 pruebas sobre `00c21db`, antes del ajuste de hora y altura. |
+| `npx --no-install tsc -b` en client/ y ESLint dirigido | Exit 0. |
+| `STARTER_E2E_PROJECT=starter-e2e-t105 bash scripts/e2e.sh --grep "note history:" --project desktop` | Exit 0. 1/1 contra PostgreSQL, OIDC y API del stack aislado. Verifica cuatro versiones de dos notas, filtro, autosave al salir, comparación, pestaña temporal, restauración y respaldo previo. Cleanup de contenedores, red y volumen del proyecto. |
+| Captura ficticia de 1280 × 800, comparada con maqueta 02 | `e2e/artifacts/starter-e2e-t105/test-results/note-history-note-history--fb5a8--backup-of-the-working-note-desktop/note-history-1280.png`. Incluye aviso arriba, lista a la izquierda, comparación a la derecha y acciones completas al pie. Conserva los márgenes y el tema del shell y muestra previews como requiere la spec. |
+| `node scripts/docs-check.mjs` y `git diff --check origin/main...HEAD` | Exit 0 sobre los archivos versionados. El árbol original tiene un `trailer/CLAUDE.md` local sin seguimiento fuera de T-105. |
+| `bash scripts/verify.sh --policy origin/main` | Exit 0, perfil APPLICATION. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
+
+Pendiente: revisión independiente y confirmación del squash. Las comprobaciones que aún apuntan a la vista legada del Diario en `daily-helpers.ts`, `spaces.spec.ts` y `portability.spec.ts` quedan identificadas para el retiro del Diario y su portabilidad en T-106/T-108.
 
 ## Correcciones significativas
 
 | Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-11-29 / `00c21db` | La primera compilación E2E encontró una opción ajena a Testing Library y ESLint señaló actualizaciones locales dentro del efecto de pestañas. | Selector de rol exacto con expresión regular y reconciliación de pestañas que separa el estado del componente de la actualización del contexto. | Typecheck, ESLint, regresión de 132 casos y E2E desktop en verde. |
+| 2026-11-29 / `8238848` | La captura mostraba el pie al ras del viewport y el formateador usaba 12 horas. | Ajuste de altura y horas en formato local de 24 h. El E2E exige el botón completo en el viewport antes de capturar. | 7 casos dirigidos y E2E desktop en verde. Captura final revisada a 1280 px. |
 
 ## Prompts de salida
 
