@@ -1,6 +1,6 @@
 ---
 id: T-106
-status: draft
+status: in_progress
 priority: P1
 size: M
 milestone: M10
@@ -55,7 +55,7 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Sin iniciar. Espera el MERGED de T-105.
+Implementer frontera en Codex (GPT-6, variante no expuesta). Base `da5ad92`. `gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main` y `git merge-base --is-ancestor $mergeOid origin/main`: exit 0. Impacto previsto en UI de lectura e IA y retiro de las rutas HTTP del Diario. Se conservan la política de autorización y las tablas. Pendientes implementación y gate diario.
 
 ## Correcciones significativas
 

@@ -1,6 +1,6 @@
 ---
 id: T-105
-status: mergeable
+status: done
 priority: P1
 size: M
 milestone: M10
@@ -110,3 +110,7 @@ Frontera implementer de T-106 en MatiasNicolasAcevedo/devnotes, sesión nueva. L
 ## Cierre y siguiente tarea
 
 No está done hasta comprobar el MERGED. El implementer de T-106 la concilia.
+
+## Conciliación
+
+PR #108 verificado como MERGED el 2026-11-29T22:15:54Z, squash `da5ad92c60b8762b5cb48fc29fa65cde40588edc`. El OID es ancestro de `origin/main` después de `git fetch origin main`.
