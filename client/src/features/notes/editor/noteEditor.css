@@ -162,3 +162,19 @@
     background: #86efac;
   }
 }
+
+@media (min-width: 600px) and (max-width: 767px) {
+  .note-toolbar {
+    gap: 0;
+    padding-inline: 4px;
+  }
+
+  .note-toolbar-actions {
+    gap: 2px;
+  }
+
+  .note-save-status {
+    width: 32px;
+    min-height: 32px;
+  }
+}
