@@ -25,7 +25,7 @@ export function tryConvertToSeparator(
   if (!isEditable) return false
 
   const paragraph = $from.parent
-  if (paragraph.type.name !== 'paragraph') return false
+  if ($from.depth !== 1 || paragraph.type.name !== 'paragraph') return false
 
   const text = paragraph.textBetween(0, paragraph.content.size, '', '')
   const width = SEPARATOR_COMMANDS[text]
@@ -66,7 +66,7 @@ export function tryDeletePreviousSeparator(
   if (!isEditable) return false
 
   const paragraph = $from.parent
-  if (paragraph.type.name !== 'paragraph') return false
+  if ($from.depth !== 1 || paragraph.type.name !== 'paragraph') return false
   if (paragraph.content.size > 0) return false
   if ($from.parentOffset > 0) return false
 

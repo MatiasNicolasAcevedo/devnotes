@@ -43,7 +43,8 @@ export function setCodeLanguage(editor: Editor, language: CodeLanguage) {
   if (
     $from.depth === 1 &&
     $from.sameParent($to) &&
-    ($from.parent.type === paragraph || $from.parent.type === codeBlock)
+    ($from.parent.type === paragraph || $from.parent.type === codeBlock) &&
+    $from.parent.children.every((node) => node.isText)
   ) {
     tr.setBlockType($from.pos, $to.pos, codeBlock, { language })
   } else {

@@ -4,14 +4,7 @@ import { TextSelection } from '@tiptap/pm/state'
 import { canSplit } from '@tiptap/pm/transform'
 import { dispatchFreeNoteChange } from './freeNoteHistory'
 
-export const listOptions = [
-  ['bulletList', 'Viñetas'],
-  ['taskList', 'Casillas'],
-  ['orderedList', 'Numerada'],
-  ['paragraph', 'Sin lista'],
-] as const
-
-type BlockType = (typeof listOptions)[number][0]
+type BlockType = 'bulletList' | 'taskList' | 'orderedList' | 'paragraph'
 
 const bulletList = Node.create({
   name: 'bulletList',
@@ -137,12 +130,14 @@ export function changeList(editor: Editor, target: BlockType) {
   if (!editor.isEditable) return
   const { doc, selection, schema, tr } = editor.state
   const { from, to, anchor, head } = selection
-  let includesCode = false
+  let includesOtherBlocks = false
   doc.nodesBetween(from, to, (node) => {
-    if (node.type === schema.nodes.codeBlock) includesCode = true
-    return !includesCode
+    if (node.type === schema.nodes.codeBlock || node.type === schema.nodes.separator) {
+      includesOtherBlocks = true
+    }
+    return !includesOtherBlocks
   })
-  if (includesCode || selection.$from.parent.type === schema.nodes.codeBlock) {
+  if (includesOtherBlocks || selection.$from.parent.type === schema.nodes.codeBlock) {
     editor.commands.focus()
     return
   }

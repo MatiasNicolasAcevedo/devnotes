@@ -4,17 +4,12 @@ import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogTitle from '@mui/material/DialogTitle'
-import IconButton from '@mui/material/IconButton'
-import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
-import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
-import SvgIcon from '@mui/material/SvgIcon'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { Fragment, Slice } from '@tiptap/pm/model'
-import { EditorContent, useEditor, type JSONContent } from '@tiptap/react'
-import { ConsultAiButton } from '../ai/ConsultAiButton'
+import type { Editor, JSONContent } from '@tiptap/react'
+import { NoteEditor } from '../notes/editor/NoteEditor'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
@@ -31,16 +26,11 @@ import {
   type FreeNote,
   type FreeNoteInput,
 } from './api'
-import { codeLanguageLabels, codeLanguages } from './codeLanguages'
-import { setCodeLanguage } from './freeNoteCodeBlock'
-import { applyFormat, formatOptions } from './freeNoteFormatting'
-import { changeList, listOptions } from './freeNoteLists'
 import {
   FREE_NOTE_CREATED_INTENT,
   useFreeNotesContext,
   useFreeNotesLinks,
 } from './freeNotesContext'
-import { freeNoteContentStyles, freeNoteExtensions } from './freeNoteContent'
 import { useFreeNotesScope } from './useFreeNotesScope'
 
 const emptyDocument: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] }
@@ -74,11 +64,7 @@ function FreeNoteForm({
   const navigate = useNavigate()
   const context = useFreeNotesContext()
   const setDraft = context?.setDraft
-  const contentLabel = useId()
   const contentErrorId = useId()
-  const listMenuId = useId()
-  const formatMenuId = useId()
-  const toolsMenuId = useId()
   const reloadTitle = useId()
   const stored = useRef(note ? { id: note.id, revision: note.revision } : null)
   const [busy, setBusy] = useState(false)
@@ -86,10 +72,6 @@ function FreeNoteForm({
   const [destination, setDestination] = useState<string | null>(null)
   const [failure, setFailure] = useState<'conflict' | 'save' | 'reload' | null>(null)
   const [confirmReload, setConfirmReload] = useState(false)
-  const [listAnchor, setListAnchor] = useState<HTMLElement | null>(null)
-  const [formatAnchor, setFormatAnchor] = useState<HTMLElement | null>(null)
-  const [toolsAnchor, setToolsAnchor] = useState<HTMLElement | null>(null)
-  const [choosingLanguage, setChoosingLanguage] = useState(false)
   const inFlight = useRef(false)
   const attempt = useRef<{ id: string; input: FreeNoteInput; fingerprint: string } | null>(null)
   const {
@@ -105,51 +87,7 @@ function FreeNoteForm({
     defaultValues: { title: note?.title ?? '', document: note?.document ?? emptyDocument },
   })
 
-  const editor = useEditor({
-    extensions: freeNoteExtensions,
-    content: note?.document ?? emptyDocument,
-    editorProps: {
-      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': contentLabel },
-      transformCopied(slice) {
-        // Preserve the list wrapper in HTML even when copying part of a single item.
-        return slice.openStart > 1 && slice.openEnd > 1 ? new Slice(slice.content, 0, 0) : slice
-      },
-      clipboardTextSerializer(slice) {
-        const lines: string[] = []
-        slice.content.descendants((node) => {
-          if (!node.isTextblock) return true
-          lines.push(node.textContent)
-          return false
-        })
-        return lines.join('\n')
-      },
-      handlePaste(view, event) {
-        const clipboard = event.clipboardData
-        if (!clipboard?.types.includes('text/plain')) return true
-        const text = clipboard.getData('text/plain')
-        if (!text) return true
-        const { schema, selection, tr } = view.state
-        if (
-          selection.$from.parent.type === schema.nodes.codeBlock &&
-          selection.$from.sameParent(selection.$to)
-        ) {
-          view.dispatch(tr.insertText(text).scrollIntoView())
-          return true
-        }
-        const paragraphs = text
-          .split(/\r\n|\r|\n/)
-          .map((line) => schema.nodes.paragraph.create(null, line ? schema.text(line) : null))
-        const slice = Slice.maxOpen(Fragment.fromArray(paragraphs))
-        view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView())
-        return true
-      },
-    },
-    onUpdate: ({ editor }) => setValue('document', editor.getJSON(), { shouldDirty: true }),
-  })
-
-  useEffect(() => {
-    editor?.setEditable(!busy, false)
-  }, [busy, editor])
+  const [editor, setEditor] = useState<Editor | null>(null)
 
   const save = async (openSaved = false) => {
     if (!scope.canWrite || inFlight.current || !editor) return false
@@ -287,6 +225,7 @@ function FreeNoteForm({
       }}
       onSubmit={(event) => {
         event.preventDefault()
+        if (event.target !== event.currentTarget) return
         void save(true)
       }}
     >
@@ -297,135 +236,6 @@ function FreeNoteForm({
         <Typography component="h1" variant="h6" sx={{ flexGrow: 1 }}>
           {note ? 'Editar nota' : 'Nueva nota'}
         </Typography>
-        <IconButton
-          aria-label="Lista"
-          aria-haspopup="menu"
-          aria-controls={listAnchor ? listMenuId : undefined}
-          aria-expanded={!!listAnchor}
-          disabled={!editor || !scope.canWrite || busy}
-          onClick={(event) => setListAnchor(event.currentTarget)}
-        >
-          <SvgIcon aria-hidden="true">
-            <path d="M8 5h13v2H8zm0 6h13v2H8zm0 6h13v2H8zM3 5h2v2H3zm0 6h2v2H3zm0 6h2v2H3z" />
-          </SvgIcon>
-        </IconButton>
-        <Menu
-          anchorEl={listAnchor}
-          open={!!listAnchor}
-          onClose={() => setListAnchor(null)}
-          slotProps={{ list: { id: listMenuId, 'aria-label': 'Lista' } }}
-        >
-          {listOptions.map(([type, label]) => (
-            <MenuItem
-              key={type}
-              onClick={() => {
-                setListAnchor(null)
-                if (editor) changeList(editor, type)
-              }}
-            >
-              {label}
-            </MenuItem>
-          ))}
-        </Menu>
-        <Button
-          aria-haspopup="menu"
-          aria-controls={formatAnchor ? formatMenuId : undefined}
-          aria-expanded={!!formatAnchor}
-          disabled={!editor || !scope.canWrite || busy}
-          onClick={(event) => setFormatAnchor(event.currentTarget)}
-        >
-          Formato
-        </Button>
-        <Menu
-          anchorEl={formatAnchor}
-          open={!!formatAnchor}
-          disableRestoreFocus
-          onClose={() => {
-            setFormatAnchor(null)
-            requestAnimationFrame(() => formatAnchor?.focus())
-          }}
-          slotProps={{ list: { id: formatMenuId, 'aria-label': 'Formato' } }}
-        >
-          {formatOptions.map(([format, label]) => (
-            <MenuItem
-              key={format}
-              onClick={() => {
-                setFormatAnchor(null)
-                if (editor) applyFormat(editor, format)
-              }}
-            >
-              {label}
-            </MenuItem>
-          ))}
-        </Menu>
-        <Button
-          ref={readingTools?.triggerRef}
-          aria-haspopup="menu"
-          aria-controls={toolsAnchor ? toolsMenuId : undefined}
-          aria-expanded={!!toolsAnchor}
-          disabled={!editor || !scope.canWrite || busy}
-          onClick={(event) => {
-            setChoosingLanguage(false)
-            setToolsAnchor(event.currentTarget)
-          }}
-        >
-          Herramientas
-        </Button>
-        <Menu
-          anchorEl={toolsAnchor}
-          open={!!toolsAnchor}
-          disableRestoreFocus
-          onClose={() => {
-            setToolsAnchor(null)
-            requestAnimationFrame(() => toolsAnchor?.focus({ preventScroll: true }))
-          }}
-          slotProps={{
-            list: {
-              id: toolsMenuId,
-              'aria-label': choosingLanguage ? 'Bloque de código' : 'Herramientas',
-            },
-          }}
-        >
-          {choosingLanguage
-            ? codeLanguages.map((language, index) => (
-                <MenuItem
-                  key={language}
-                  autoFocus={index === 0}
-                  onClick={() => {
-                    setToolsAnchor(null)
-                    if (editor) setCodeLanguage(editor, language)
-                  }}
-                >
-                  {codeLanguageLabels[language]}
-                </MenuItem>
-              ))
-            : [
-                <MenuItem key="code" onClick={() => setChoosingLanguage(true)}>
-                  Bloque de código
-                </MenuItem>,
-                readingTools &&
-                  (readingTools.href ? (
-                    <MenuItem
-                      key="reading"
-                      component={Link}
-                      to={readingTools.href}
-                      onClick={() => setToolsAnchor(null)}
-                    >
-                      {readingTools.label}
-                    </MenuItem>
-                  ) : (
-                    <MenuItem
-                      key="reading"
-                      onClick={() => {
-                        setToolsAnchor(null)
-                        readingTools.open()
-                      }}
-                    >
-                      {readingTools.label}
-                    </MenuItem>
-                  )),
-              ]}
-        </Menu>
         <Button
           type="submit"
           variant="contained"
@@ -434,9 +244,6 @@ function FreeNoteForm({
           Guardar
         </Button>
       </Stack>
-      <Typography variant="caption" color="text.secondary" role="status">
-        {busy ? 'Guardando…' : isDirty ? 'Cambios sin guardar' : saved || note ? 'Guardada' : ''}
-      </Typography>
       {failure && (
         <Alert severity={failure === 'conflict' ? 'warning' : 'error'}>
           {failure === 'conflict'
@@ -465,35 +272,47 @@ function FreeNoteForm({
         helperText={errors.title?.message}
         fullWidth
       />
-      <Box>
-        <Typography
-          id={contentLabel}
-          component="div"
-          variant="body2"
-          color="text.secondary"
-          sx={{ mb: 0.5 }}
-        >
+      <Box aria-describedby={contentError ? contentErrorId : undefined}>
+        <Typography component="div" variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
           Contenido
         </Typography>
-        <Paper
-          variant="outlined"
-          aria-describedby={contentError ? contentErrorId : undefined}
-          sx={{
-            minWidth: 0,
-            borderColor: contentError ? 'error.main' : 'divider',
-            '&:focus-within': {
-              outline: '2px solid',
-              outlineColor: 'primary.main',
-              outlineOffset: -1,
-            },
-            ...freeNoteContentStyles,
-          }}
-        >
-          <EditorContent editor={editor} />
-        </Paper>
-        <ConsultAiButton
-          editor={editor}
-          save={async () => {
+        <NoteEditor
+          initialContent={note?.document ?? emptyDocument}
+          onEditorReady={setEditor}
+          onChange={(document) => setValue('document', document, { shouldDirty: true })}
+          readOnly={busy || !scope.canWrite}
+          toolsTriggerRef={readingTools?.triggerRef}
+          extraTools={
+            readingTools
+              ? (close) =>
+                  readingTools.href ? (
+                    <MenuItem component={Link} to={readingTools.href} onClick={close}>
+                      {readingTools.label}
+                    </MenuItem>
+                  ) : (
+                    <MenuItem
+                      onClick={() => {
+                        close()
+                        readingTools.open()
+                      }}
+                    >
+                      {readingTools.label}
+                    </MenuItem>
+                  )
+              : undefined
+          }
+          status={
+            <Typography variant="caption" color="text.secondary" role="status">
+              {busy
+                ? 'Guardando…'
+                : isDirty
+                  ? 'Cambios sin guardar'
+                  : saved || note
+                    ? 'Guardada'
+                    : ''}
+            </Typography>
+          }
+          saveAiSource={async () => {
             if (isDirty || !stored.current) {
               if (!(await save())) return null
             }

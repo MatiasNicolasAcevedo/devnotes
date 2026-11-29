@@ -2,16 +2,7 @@ import { Mark, Node, type Editor } from '@tiptap/core'
 import { toggleMark } from '@tiptap/pm/commands'
 import { dispatchFreeNoteChange } from './freeNoteHistory'
 
-export const formatOptions = [
-  ['paragraph', 'Párrafo'],
-  [1, 'Título 1'],
-  [2, 'Título 2'],
-  [3, 'Título 3'],
-  ['bold', 'Negrita'],
-  ['clear', 'Quitar formato'],
-] as const
-
-type Format = (typeof formatOptions)[number][0]
+type Format = 'paragraph' | 1 | 2 | 3 | 'bold' | 'clear'
 const headingTags = ['h1', 'h2', 'h3'] as const
 
 const heading = Node.create({
@@ -60,7 +51,8 @@ export function applyFormat(editor: Editor, format: Format) {
   doc.nodesBetween(from, to, (node, position) => {
     if (
       (node.type === schema.nodes.paragraph || node.type === schema.nodes.heading) &&
-      !node.hasMarkup(target, attrs)
+      !node.hasMarkup(target, attrs) &&
+      target.validContent(node.content)
     ) {
       tr.setNodeMarkup(position, target, attrs)
     }

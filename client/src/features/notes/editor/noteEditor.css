@@ -1,0 +1,107 @@
+.note-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--editor-border);
+  font:
+    13px system-ui,
+    sans-serif;
+  --note-tool-size: 32px;
+}
+
+.note-toolbar button.MuiIconButton-root {
+  width: var(--note-tool-size);
+  height: var(--note-tool-size);
+  padding: 0;
+  color: var(--editor-muted);
+  border-radius: 5px;
+  font: inherit;
+}
+
+.note-toolbar button[aria-pressed='true'] {
+  color: #fff;
+  background: #2f3a48;
+}
+
+.note-toolbar button.Mui-disabled {
+  opacity: 0.5;
+}
+
+.note-tool {
+  display: inline-flex;
+}
+
+.note-toolbar-blocks,
+.note-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.note-toolbar-blocks {
+  padding: 2px;
+  background: #131516;
+  border: 1px solid var(--editor-border);
+  border-radius: 7px;
+}
+
+.note-toolbar-actions {
+  margin-inline-start: auto;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.note-toolbar-divider {
+  width: 1px;
+  height: 20px;
+  margin-inline: 3px;
+  background: var(--editor-border);
+}
+
+.note-editor-content {
+  position: relative;
+}
+
+.note-editor-content > :is(h1, h2, h3, .react-renderer:has(> .free-note-code)),
+.note-editor-content li {
+  counter-increment: daily-line;
+}
+
+.note-editor-content > :is(h1, h2, h3, .react-renderer:has(> .free-note-code))::before,
+.note-editor-content li::before {
+  content: counter(daily-line);
+  position: absolute;
+  left: 12px;
+  width: 36px;
+  text-align: right;
+  color: var(--editor-muted);
+  font:
+    14px/1.45 'Roboto Mono',
+    monospace;
+  pointer-events: none;
+  user-select: none;
+}
+
+.note-editor-content li[data-type='taskItem']::before {
+  margin-top: 4px;
+}
+
+.note-reference-results {
+  position: relative;
+}
+
+@media (max-width: 599.95px), (pointer: coarse) {
+  .note-toolbar {
+    --note-tool-size: 44px;
+  }
+}
+
+@media (max-width: 599.95px) {
+  .note-editor-content > :is(h1, h2, h3, .react-renderer:has(> .free-note-code))::before,
+  .note-editor-content li::before {
+    left: 8px;
+    width: 24px;
+  }
+}

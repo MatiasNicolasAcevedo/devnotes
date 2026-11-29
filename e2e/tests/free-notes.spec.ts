@@ -131,8 +131,12 @@ test('free-notes: lists support editing, clipboard, reload and XLSX v4 restore',
   const title = page.getByRole('textbox', { name: 'Título' });
   const body = page.getByRole('textbox', { name: 'Contenido' });
   const format = async (name: string) => {
-    await page.getByRole('button', { name: 'Lista', exact: true }).click();
-    await page.getByRole('menuitem', { name, exact: true }).click();
+    if (name === 'Sin lista') {
+      await page.getByRole('button', { name: 'Más herramientas' }).click();
+      await page.getByRole('menuitem', { name, exact: true }).click();
+    } else {
+      await page.getByRole('button', { name, exact: true }).click();
+    }
     await expect(body).toBeFocused();
   };
   await title.fill('T-082 listas ficticias');
@@ -195,7 +199,7 @@ test('free-notes: lists support editing, clipboard, reload and XLSX v4 restore',
   await body.press('Enter');
   await body.press('Enter');
   await body.pressSequentially('Primero');
-  await format('Numerada');
+  await format('Lista numerada');
   await body.press('Enter');
   await body.pressSequentially('Segundo');
   await format('Sin lista');
@@ -251,9 +255,8 @@ test('free-notes: code blocks preserve clipboard, undo and XLSX v4', async ({
   const paragraph = editor.locator(':scope > p');
   const exit = card.getByRole('button', { name: 'Salir del bloque' });
   const choose = async (language: string) => {
-    await page.getByRole('button', { name: 'Herramientas' }).click();
-    await page.getByRole('menuitem', { name: 'Bloque de código' }).click();
-    await page.getByRole('menuitem', { name: language, exact: true }).click();
+    if (!(await card.count())) await page.getByRole('button', { name: 'Bloque de código' }).click();
+    await card.getByRole('combobox', { name: 'Lenguaje del bloque de código' }).selectOption({ label: language });
     await expect(editor).toBeFocused();
   };
 
@@ -385,8 +388,12 @@ test('free-notes: headings preserve selection, lists, code and reload', async ({
   };
   const selectedText = () => page.evaluate(() => window.getSelection()?.toString());
   const format = async (name: string) => {
-    await page.getByRole('button', { name: 'Formato', exact: true }).click();
-    await page.getByRole('menuitem', { name, exact: true }).click();
+    if (name === 'Quitar formato') {
+      await page.getByRole('button', { name: 'Más herramientas' }).click();
+      await page.getByRole('menuitem', { name, exact: true }).click();
+    } else {
+      await page.getByRole('button', { name, exact: true }).click();
+    }
     await expect(body).toBeFocused();
   };
   const heading = (level: number) => body.getByRole('heading', { level });
@@ -429,17 +436,15 @@ test('free-notes: headings preserve selection, lists, code and reload', async ({
 
   await select(paragraphs.nth(0), 0, 5);
   await format('Título 3');
-  await page.getByRole('button', { name: 'Lista', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Viñetas', exact: true }).click();
+  await page.getByRole('button', { name: 'Viñetas', exact: true }).click();
   await expect(body.locator('li p')).toHaveText('Punto');
   await format('Título 2');
   await format('Negrita');
   await expect(body.locator('li strong')).toHaveText('Punto');
 
   await select(paragraphs.nth(0), 0, 8);
-  await page.getByRole('button', { name: 'Herramientas' }).click();
-  await page.getByRole('menuitem', { name: 'Bloque de código' }).click();
-  await page.getByRole('menuitem', { name: 'SQL' }).click();
+  await page.getByRole('button', { name: 'Bloque de código' }).click();
+  await body.getByRole('combobox', { name: 'Lenguaje del bloque de código' }).selectOption('sql');
   await expect(body.locator('code')).toHaveText('SELECT 1');
   await body.locator('code .code-keyword').click();
   await page.keyboard.press('Control+b');
