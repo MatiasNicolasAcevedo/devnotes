@@ -7,19 +7,25 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { alpha } from '@mui/material/styles'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useId, useMemo, useRef, useState } from 'react'
+import type { JSONContent } from '@tiptap/react'
+import { useId, useRef, useState } from 'react'
 import { ApiError } from '../../../services/http'
 import { CopyButton } from '../../../shared/ui/CopyButton'
 import { ErrorAlert } from '../../../shared/ui/ErrorAlert'
 import { useFreeNoteDetail } from '../../free-notes/useFreeNoteQueries'
 import type { useFreeNotesScope } from '../../free-notes/useFreeNotesScope'
 import { NoteEditor } from '../editor/NoteEditor'
-import { restoreNoteVersion, versionQuery, type NoteVersion } from '../notesApi'
+import {
+  freeNoteInput,
+  restoreNoteVersion,
+  versionQuery,
+  type FreeNote,
+  type NoteVersion,
+} from '../notesApi'
 import { useNotesContext } from '../notesContext'
-import { lineDiff } from './lineDiff'
-import { noteDocumentLines, noteDocumentText } from './noteDocumentText'
+import { noteDocumentText } from './noteDocumentText'
+import { VersionChanges } from './VersionChanges'
 import { versionDate } from './versionDates'
 
 type Scope = ReturnType<typeof useFreeNotesScope>
@@ -67,14 +73,15 @@ function LoadedVersion({
   const queryClient = useQueryClient()
   const current = useFreeNoteDetail(scope, version.noteId, true)
   const [mode, setMode] = useState(openTab ? 'changes' : 'version')
-  const [confirmedRevision, setConfirmedRevision] = useState<number>()
+  const [confirmedNote, setConfirmedNote] = useState<FreeNote>()
   const [busy, setBusy] = useState(false)
   const [reloading, setReloading] = useState(false)
-  const [error, setError] = useState<unknown>(null)
+  const [failure, setFailure] = useState<{ error: unknown; document: FreeNote['document'] }>()
   const [restored, setRestored] = useState(false)
   const request = useRef(false)
   const dialogTitle = useId()
   const dialogDescription = useId()
+  const error = failure?.error
   const conflict = error instanceof ApiError && error.status === 409
   const unavailable = error instanceof ApiError && error.status === 404
   const canRestore =
@@ -87,22 +94,21 @@ function LoadedVersion({
     !conflict &&
     !unavailable
 
-  const currentDocument = current.data?.document
-  const lines = useMemo(() => {
-    if (!currentDocument || mode !== 'changes') return []
-    return lineDiff(noteDocumentLines(version.document), noteDocumentLines(currentDocument))
-  }, [version.document, currentDocument, mode])
-
   const restore = async () => {
-    if (!scope.canWrite || confirmedRevision === undefined || request.current) return
+    if (!scope.canWrite || !confirmedNote || request.current) return
     request.current = true
     setBusy(true)
-    setError(null)
+    setFailure(undefined)
     setRestored(false)
+    let work = confirmedNote
+    let unsavedDocument: JSONContent | undefined
     try {
-      const saved = await notes?.flushNote(version.noteId)
+      const pending = notes?.flushNote(version.noteId)
+      unsavedDocument = pending?.draft
+      work = (await pending?.saved) ?? work
+      unsavedDocument = undefined
       const updated = await scope.mutate((options) =>
-        restoreNoteVersion(scope.space, version.id, saved?.revision ?? confirmedRevision, options),
+        restoreNoteVersion(scope.space, version.id, work.revision, options),
       )
       scope.invalidate(updated.id)
       void queryClient.invalidateQueries({ queryKey: [...scope.key, 'note-versions'] })
@@ -111,11 +117,17 @@ function LoadedVersion({
         setRestored(true)
         void current.refetch()
       }
-    } catch (failure) {
-      if (scope.isCurrent()) setError(failure)
+    } catch (error) {
+      if (scope.isCurrent()) {
+        const draft =
+          unsavedDocument && error instanceof ApiError && error.status === 409
+            ? freeNoteInput.shape.document.safeParse(unsavedDocument)
+            : undefined
+        setFailure({ error, document: draft?.success ? draft.data : work.document })
+      }
     } finally {
       request.current = false
-      setConfirmedRevision(undefined)
+      setConfirmedNote(undefined)
       setBusy(false)
     }
   }
@@ -123,7 +135,7 @@ function LoadedVersion({
   const reload = async () => {
     setReloading(true)
     const result = await current.refetch()
-    if (scope.isCurrent() && result.isSuccess) setError(null)
+    if (scope.isCurrent() && result.isSuccess) setFailure(undefined)
     setReloading(false)
   }
   const copy = (
@@ -190,14 +202,14 @@ function LoadedVersion({
           </Box>
         )}
       </Stack>
-      {conflict ? (
+      {conflict && failure ? (
         <Alert severity="warning">
           La nota cambió en otro dispositivo
           <Button disabled={reloading} onClick={() => void reload()}>
             Recargar
           </Button>
           <CopyButton
-            text={() => noteDocumentText(version.document)}
+            text={() => noteDocumentText(failure.document)}
             aria-label="Copiar mi texto"
           />
         </Alert>
@@ -218,7 +230,16 @@ function LoadedVersion({
           onRetry={() => void reload()}
         />
       )}
-      <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', py: 1.5 }}>
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          flex: 1,
+          minHeight: 0,
+          overflow: 'auto',
+          py: 1.5,
+        }}
+      >
         {mode === 'version' ? (
           <NoteEditor
             initialContent={version.document}
@@ -230,66 +251,7 @@ function LoadedVersion({
             Cargando la nota actual…
           </Typography>
         ) : (
-          current.data && (
-            <>
-              {lines.every(({ kind }) => kind === 'equal') && (
-                <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1 }}>
-                  Sin cambios en el texto
-                </Typography>
-              )}
-              <Box sx={{ fontFamily: '"Roboto Mono", monospace', fontSize: '0.875rem' }}>
-                {lines.map(({ kind, text }, index) => (
-                  <Box
-                    key={index}
-                    sx={(theme) => ({
-                      display: 'grid',
-                      gridTemplateColumns: '3ch 2ch minmax(0, 1fr)',
-                      gap: 1,
-                      px: 2,
-                      minHeight: '1.6em',
-                      color:
-                        kind === 'added'
-                          ? 'success.light'
-                          : kind === 'removed'
-                            ? 'error.light'
-                            : 'text.primary',
-                      bgcolor:
-                        kind === 'equal'
-                          ? undefined
-                          : alpha(theme.palette[kind === 'added' ? 'success' : 'error'].main, 0.12),
-                    })}
-                  >
-                    <Box
-                      component="span"
-                      aria-hidden
-                      color="text.secondary"
-                      sx={{ textAlign: 'right' }}
-                    >
-                      {index + 1}
-                    </Box>
-                    <Box
-                      component="span"
-                      aria-label={
-                        kind === 'added' ? 'Agregada' : kind === 'removed' ? 'Quitada' : undefined
-                      }
-                    >
-                      {kind === 'added' ? '+' : kind === 'removed' ? '−' : ''}
-                    </Box>
-                    <Box
-                      component="span"
-                      sx={{
-                        whiteSpace: 'pre-wrap',
-                        overflowWrap: 'anywhere',
-                        textDecoration: kind === 'removed' ? 'line-through' : undefined,
-                      }}
-                    >
-                      {text}
-                    </Box>
-                  </Box>
-                ))}
-              </Box>
-            </>
-          )
+          current.data && <VersionChanges before={version.document} after={current.data.document} />
         )}
       </Box>
       <Stack
@@ -308,7 +270,7 @@ function LoadedVersion({
         <Button
           variant="contained"
           disabled={!canRestore}
-          onClick={() => setConfirmedRevision(current.data?.revision)}
+          onClick={() => setConfirmedNote(current.data)}
         >
           Restaurar como actual
         </Button>
@@ -319,11 +281,11 @@ function LoadedVersion({
         )}
         {copy}
       </Stack>
-      {confirmedRevision !== undefined && (
+      {confirmedNote && (
         <Dialog
           open
           onClose={() => {
-            if (!busy) setConfirmedRevision(undefined)
+            if (!busy) setConfirmedNote(undefined)
           }}
           aria-labelledby={dialogTitle}
           aria-describedby={dialogDescription}
@@ -334,7 +296,7 @@ function LoadedVersion({
             El contenido actual se guarda antes como versión.
           </DialogContent>
           <DialogActions>
-            <Button autoFocus disabled={busy} onClick={() => setConfirmedRevision(undefined)}>
+            <Button autoFocus disabled={busy} onClick={() => setConfirmedNote(undefined)}>
               Cancelar
             </Button>
             <Button disabled={busy || !scope.canWrite} onClick={() => void restore()}>

@@ -533,6 +533,7 @@ function ActiveNote({
     const detach = notes?.attach({
       id: initial.id,
       pending: () => autosave.pending() || savingVersion.current !== null,
+      draftDocument: () => autosave.draft.document,
       flush: async () => {
         await autosave.flush()
         await savingVersion.current

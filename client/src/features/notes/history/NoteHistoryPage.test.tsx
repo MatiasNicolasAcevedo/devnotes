@@ -1,12 +1,23 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { http as mock, HttpResponse } from 'msw'
-import { afterEach, expect, it, vi } from 'vitest'
+import { useLayoutEffect } from 'react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../../app/AppRoutes'
+import { ApiError } from '../../../services/http'
 import { buildAuthUser, problemResponse } from '../../../test/factories'
 import { installAuthBackend } from '../../../test/msw/authBackend'
 import { server } from '../../../test/msw/server'
 import { renderWithProviders } from '../../../test/render'
+import { FixedSpace } from '../../../test/space'
 import { setViewportWidth } from '../../../test/viewport'
+import { AuthSessionProvider } from '../../auth/AuthSessionProvider'
+import { useFreeNotesScope } from '../../free-notes/useFreeNotesScope'
+import { NotesProvider } from '../NotesProvider'
+import { freeNoteInput, type FreeNote, type FreeNoteDocument } from '../notesApi'
+import { useNotesContext } from '../notesContext'
+import { lineDiff } from './lineDiff'
+import { noteDocumentLines } from './noteDocumentText'
+import { VersionDetail } from './VersionDetail'
 
 const versionsPath = '/api/spaces/work/note-versions'
 const notesPath = '/api/spaces/work/free-notes'
@@ -15,7 +26,7 @@ const secondId = '01900000-0000-7000-8000-000000000002'
 const oldId = '01900000-0000-7000-8000-000000000010'
 const today = new Date(2026, 10, 29, 13)
 const stamp = (month: number, day: number) => new Date(2026, month, day, 18, 5).toISOString()
-const document = (text: string) => ({
+const document = (text: string): FreeNoteDocument => ({
   type: 'doc',
   content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
 })
@@ -50,9 +61,55 @@ const items = [
   old,
 ]
 
-function setup(path = '/history?space=work') {
+class DiffWorker {
+  onmessage?: (event: { data: ReturnType<typeof lineDiff> }) => void
+  private terminated = false
+
+  postMessage([before, after]: [FreeNoteDocument, FreeNoteDocument]) {
+    const compare = () => {
+      if (!this.terminated) {
+        this.onmessage?.({ data: lineDiff(noteDocumentLines(before), noteDocumentLines(after)) })
+      }
+    }
+    if (pendingComparisons) pendingComparisons.push(compare)
+    else setTimeout(compare, 0)
+  }
+
+  terminate() {
+    this.terminated = true
+  }
+}
+
+let pendingComparisons: Array<() => void> | undefined
+
+function DetailWithPendingSave({ flush }: { flush: () => Promise<FreeNote> }) {
+  const scope = useFreeNotesScope()
+  const notes = useNotesContext()
+  useLayoutEffect(
+    () =>
+      notes?.attach({
+        id: firstId,
+        pending: () => true,
+        draftDocument: () => document('Borrador local'),
+        flush,
+        discard: () => {},
+      }),
+    [notes, flush],
+  )
+  return <VersionDetail id={oldId} scope={scope} />
+}
+
+function setup(
+  path = '/history?space=work',
+  {
+    work = document('Contenido de trabajo'),
+    historical,
+    withPendingSave = false,
+  }: { work?: FreeNoteDocument; historical?: FreeNoteDocument; withPendingSave?: boolean } = {},
+) {
   vi.setSystemTime(today)
-  installAuthBackend({ user: buildAuthUser() })
+  const account = buildAuthUser()
+  installAuthBackend({ user: account })
   let conflict = false
   let note = {
     id: firstId,
@@ -60,8 +117,12 @@ function setup(path = '/history?space=work') {
     revision: 8,
     createdAt: today.toISOString(),
     updatedAt: today.toISOString(),
-    document: document('Contenido de trabajo'),
+    document: work,
   }
+  const flush = vi.fn(async () => {
+    note = { ...note, revision: 9, document: document('Borrador reconocido por autosave') }
+    return note
+  })
   const requests: string[] = []
   const restores: unknown[] = []
   server.use(
@@ -86,27 +147,54 @@ function setup(path = '/history?space=work') {
     mock.get(versionsPath + '/:id', ({ params }) => {
       const version = items.find(({ id }) => id === params.id)
       return version
-        ? HttpResponse.json({ ...version, sourceRevision: 4, document: document(version.preview) })
+        ? HttpResponse.json({
+            ...version,
+            sourceRevision: 4,
+            document: historical ?? document(version.preview),
+          })
         : problemResponse(404)
     }),
     mock.post(versionsPath + '/:id/restore', async ({ request }) => {
       restores.push(await request.json())
-      if (conflict) return problemResponse(409)
-      note = { ...note, revision: 9, document: document('Texto anterior') }
+      if (conflict) {
+        note = { ...note, revision: 12, document: document('Edición remota') }
+        return problemResponse(409)
+      }
+      note = { ...note, revision: note.revision + 1, document: document('Texto anterior') }
       return HttpResponse.json(note)
     }),
   )
   return {
-    ...renderWithProviders(<AppRoutes />, { route: path }),
+    ...renderWithProviders(
+      withPendingSave ? (
+        <AuthSessionProvider>
+          <FixedSpace space="work" owner={account.id}>
+            <NotesProvider>
+              <DetailWithPendingSave flush={flush} />
+            </NotesProvider>
+          </FixedSpace>
+        </AuthSessionProvider>
+      ) : (
+        <AppRoutes />
+      ),
+      { route: path },
+    ),
     requests,
     restores,
+    flush,
     conflict: () => {
       conflict = true
     },
   }
 }
 
+beforeEach(() => {
+  vi.stubGlobal('Worker', DiffWorker)
+})
+
 afterEach(() => {
+  pendingComparisons = undefined
+  vi.unstubAllGlobals()
   vi.useRealTimers()
   localStorage.clear()
 })
@@ -172,9 +260,98 @@ it('confirma la restauración y exige recargar y volver a confirmar tras un 409'
   expect(await screen.findByText('La nota cambió en otro dispositivo')).toBeVisible()
   expect(restores).toEqual([{ expectedRevision: 8 }])
   expect(restore).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Copiar mi texto' }))
+  expect(await navigator.clipboard.readText()).toBe('Contenido de trabajo')
+  await user.click(screen.getByRole('button', { name: 'Copiar texto' }))
+  expect(await navigator.clipboard.readText()).toBe('Texto anterior')
   await user.click(screen.getByRole('button', { name: 'Recargar' }))
   await waitFor(() => expect(restore).toBeEnabled())
   expect(restores).toHaveLength(1)
+  await user.click(restore)
+  dialog = screen.getByRole('alertdialog', { name: '¿Restaurar esta versión?' })
+  await user.click(within(dialog).getByRole('button', { name: /^Restaurar$/ }))
+  await waitFor(() => expect(restores).toEqual([{ expectedRevision: 8 }, { expectedRevision: 12 }]))
+})
+
+it.each([
+  {
+    saved: true,
+    text: 'Borrador reconocido por autosave',
+    expectedRequests: [{ expectedRevision: 9 }],
+  },
+  { saved: false, text: 'Borrador local', expectedRequests: [] },
+])(
+  'preserva «$text» ante un 409 con autosave pendiente',
+  async ({ saved, text, expectedRequests }) => {
+    const { user, restores, conflict, flush } = setup('/history?space=work', {
+      withPendingSave: true,
+    })
+    conflict()
+    if (!saved) flush.mockRejectedValueOnce(new ApiError(409, null))
+    const restore = await screen.findByRole('button', { name: 'Restaurar como actual' })
+    await waitFor(() => expect(restore).toBeEnabled())
+    await user.click(restore)
+    const dialog = screen.getByRole('alertdialog', { name: '¿Restaurar esta versión?' })
+    await user.click(within(dialog).getByRole('button', { name: /^Restaurar$/ }))
+    expect(await screen.findByText('La nota cambió en otro dispositivo')).toBeVisible()
+    expect(flush).toHaveBeenCalledOnce()
+    expect(restores).toEqual(expectedRequests)
+    await user.click(screen.getByRole('button', { name: 'Copiar mi texto' }))
+    expect(await navigator.clipboard.readText()).toBe(text)
+    await user.click(screen.getByRole('button', { name: 'Copiar texto' }))
+    expect(await navigator.clipboard.readText()).toBe('Texto anterior')
+  },
+)
+
+it('permite cambiar de vista mientras compara listas largas y navegar hasta la última fila', async () => {
+  const lines = (prefix: string) =>
+    Array.from({ length: 10_000 }, (_, index) => prefix + String(index).padStart(5, '0'))
+  const before = lines('Ant ')
+  const after = lines('Act ')
+  before[5_000] = after[5_000] = 'Coincidencia exacta'
+  const list = (texts: string[]) => {
+    const value = {
+      type: 'doc',
+      content: [
+        {
+          type: 'bulletList',
+          content: texts.map((text) => ({ type: 'listItem', content: document(text).content })),
+        },
+      ],
+    }
+    const bytes = new TextEncoder().encode(JSON.stringify(value)).length
+    expect(bytes).toBeGreaterThan(900_000)
+    expect(bytes).toBeLessThan(1_048_576)
+    return freeNoteInput.shape.document.parse(value)
+  }
+  pendingComparisons = []
+  const { user } = setup('/history?space=work&noteId=' + firstId, {
+    work: list(after),
+    historical: list(before),
+  })
+  const detail = within(await screen.findByRole('region', { name: 'Detalle de versión' }))
+  expect(await detail.findByText('Calculando cambios…')).toBeVisible()
+  await user.click(detail.getByRole('button', { name: 'Solo esta versión' }))
+  expect(detail.getByRole('button', { name: 'Solo esta versión' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(detail.queryByText('Calculando cambios…')).toBeNull()
+  await user.click(detail.getByRole('button', { name: 'Cambios' }))
+  const expected = lineDiff(before, after)
+  expect(expected).toHaveLength(19_999)
+  expect(expected.filter(({ kind }) => kind === 'equal')).toEqual([
+    { kind: 'equal', text: 'Coincidencia exacta' },
+  ])
+  act(() => pendingComparisons?.splice(0).forEach((complete) => complete()))
+  expect(await detail.findByText('Líneas 1–100 de 19999')).toBeVisible()
+  expect(detail.getAllByLabelText('Quitada')).toHaveLength(100)
+  expect(detail.getByText('Ant 00000')).toBeVisible()
+  expect(detail.queryByText('Act 09999')).toBeNull()
+  await user.click(detail.getByRole('button', { name: 'Última página' }))
+  expect(detail.getByText('Líneas 19901–19999 de 19999')).toBeVisible()
+  expect(detail.getAllByLabelText('Agregada')).toHaveLength(99)
+  expect(detail.getByText('Act 09999')).toBeVisible()
 })
 
 it('abre solo el detalle en una pantalla angosta y vuelve a la fila enfocada', async () => {

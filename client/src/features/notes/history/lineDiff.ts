@@ -1,4 +1,4 @@
-type DiffLine = { kind: 'equal' | 'removed' | 'added'; text: string }
+export type DiffLine = { kind: 'equal' | 'removed' | 'added'; text: string }
 
 export function lineDiff(before: string[], after: string[]): DiffLine[] {
   const ids = new Map<string, number>()

@@ -63,7 +63,8 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   const pending = useCallback(() => guard.current?.pending() ?? false, [])
   const flushNote = useCallback((id: string) => {
     const note = guard.current
-    return note?.id === id && note.pending() ? note.flush() : undefined
+    if (note?.id !== id || !note.pending()) return
+    return { draft: note.draftDocument(), saved: note.flush() }
   }, [])
   const attach = useCallback((note: NoteGuard) => {
     guard.current = note
