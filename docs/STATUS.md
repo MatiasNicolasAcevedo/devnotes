@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-105](tasks/T-105-general-history.md) · quinta de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_review` |
-| Siguiente acción | Segunda revisión independiente del PR #108 |
+| Estado | `mergeable` |
+| Siguiente acción | Confirmar el squash del PR #108 y habilitar T-106 |
 | Rama / PR | `codex/t-105-general-history` desde `main` · [PR #108](https://github.com/MatiasNicolasAcevedo/devnotes/pull/108) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -35,10 +35,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera reviewer independiente de T-105, ronda 2 de 2, en MatiasNicolasAcevedo/devnotes. Abrí una sesión nueva y distinta de la implementer.
-LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Historial), media/design/notes-tabs/README.md y docs/tasks/T-105-general-history.md.
-PRECONDICIÓN: gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefName,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, listo, rama codex/t-105-general-history y verify-required SUCCESS. Guardá headRefOid en $reviewHead. Hacé fetch de la rama y main, verificá que las referencias coincidan con los OID del PR y comprobá git diff --name-only d3defc9400b7cfd0cb1a78d49102a6ec384d8efb $reviewHead. Solo se admiten docs/STATUS.md y docs/tasks/T-105-general-history.md entre el SHA técnico y el HEAD publicado.
-ACCIÓN: comprobá las dos copias separadas ante el 409, el autosave propio y la nueva confirmación tras Recargar. Revisá que el Web Worker ejecute el LCS exacto y que se pueda cambiar de vista con la comparación pendiente y recorrer sus 19.999 filas. Contrastá el detalle con la maqueta 02. Repetí los componentes, typecheck y el E2E «note history:» desktop con un namespace propio. Si aprobás, hacé squash ligado al headRefOid revisado y confirmá MERGED con gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Si quedan hallazgos, entregalos a frontera o al dueño.
-GATE: diario. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: veredicto de la ronda 2, evidencia por hallazgo y prompt vigente.
+Actuá como frontera implementer de T-106 en MatiasNicolasAcevedo/devnotes, en una sesión nueva.
+LEER: AGENTS.md, client/AGENTS.md, server/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Retiro del Diario) y docs/tasks/T-106-retire-daily.md.
+PRECONDICIÓN: gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED, con fecha y OID válidos. Guardá mergeCommit.oid en $mergeOid, hacé git fetch origin main y comprobá que git merge-base --is-ancestor $mergeOid origin/main sale 0.
+ACCIÓN: abrí codex/t-106-retire-daily desde main actualizado. Conciliá T-105 como done y pasá T-106 a in_progress en el primer commit. Pasá la lectura lateral y la IA a notas y versiones, y retirá el código y los endpoints del Diario.
+GATE: diario con E2E «side reading:|ai workspace:» desktop. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: PR publicado y prompt del reviewer.
 ```
