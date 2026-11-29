@@ -1,13 +1,13 @@
 ---
 id: T-103
-status: in_review
+status: mergeable
 priority: P1
 size: M
 milestone: M10
 spec: S-118
 depends_on: [T-102]
 branch: codex/t-103-unified-note-editor
-role: implementer
+role: reviewer
 executor: frontier
 pr: 106
 ---
@@ -62,20 +62,18 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-2026-11-29 · Frontera implementer, Codex (GPT-6, esfuerzo no expuesto). Corrección excepcional del [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106) en `a0dfa06751b0df4010b2131940f0bbf7d648758b`, sobre base `727f6ab4b01863b66ee657f4fd9ff3c682f7a227`. El HEAD de entrada `d620348f8147e232d172079977d605d4927ea9c2` era hijo directo de `cf2fcf4a0ef34738f0f288fce6672bbe5931973c` y su delta solo incluía la tarea y STATUS.
+2026-11-29 · Frontera reviewer independiente en Codex (GPT-6, esfuerzo no expuesto), validación de la corrección excepcional del [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106). HEAD revisado `85717d032b3d62b630b56fedb9dfbc1fed5d1d35`, base `727f6ab4b01863b66ee657f4fd9ff3c682f7a227`. El HEAD es hijo directo de `a0dfa06751b0df4010b2131940f0bbf7d648758b` y solo modifica esta tarea y STATUS. La evidencia de implementación queda en `85717d0`.
 
-El botón «Copiar nota» serializa el átomo al pulsarlo y lee el título de la consulta de referencia del dueño y espacio activos. Escribe `@Título` si la consulta resolvió el título y `[Referencia no disponible]` en los demás casos. El impacto en UI y comportamiento se limita al texto copiado. La corrección usa la caché privada existente y conserva la API, los datos y los permisos.
+«Copiar nota» leyó el título con la clave privada de referencia del dueño, espacio e ID al pulsar el botón. En las pruebas con una nota de un solo átomo, `writeText` recibió `@Referencia ficticia` al resolver el título y `[Referencia no disponible]` ante un 404. Para Ctrl+K, el E2E esperó tanto la selección del navegador como el botón Enlace habilitado por ProseMirror. Tras recargar esperó `@Referencia T-103` y verificó el botón de la vista previa. Conservó las aserciones, 30 s por caso, 10 s por aserción y cero reintentos. La transición del reviewer es documental. Su diff no cambia comportamiento, API, permisos, datos ni UI.
 
 | Comando | Exit y evidencia |
 |---|---|
-| `gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup,headRefName`, `git ls-remote origin refs/heads/codex/t-103-unified-note-editor refs/heads/main`, `git show -s --format='%H %P %s' HEAD` | Primera consulta `gh` exit 1 por conectividad del sandbox. Las consultas autorizadas y Git local salieron 0 y confirmaron PR OPEN, listo, `verify-required` SUCCESS y coincidencia de HEAD/base con las ramas y el commit documental de entrada. |
-| En `client/`: `npx vitest run --maxWorkers=1 src/features/notes/editor/NoteEditor.test.tsx -t 'copia una nota'` | Exit 1 antes del arreglo. Los dos casos mostraron «Copiado» y llamaron a `writeText('')` una vez. |
-| En `client/`: `npx vitest run --maxWorkers=1 src/features/notes/editor/NoteEditor.test.tsx src/features/free-notes/FreeNotesPage.test.tsx src/features/daily/editor/DailyEditor.test.tsx src/features/daily/editor/separator.test.ts` y `npx tsc -b` | Exits 0 y 0. 57 pruebas verdes, incluidos `@Referencia ficticia` y `[Referencia no disponible]` ante 404. |
-| `STARTER_E2E_PROJECT=starter-e2e-t103-closure-1129 bash scripts/e2e.sh --grep 'notes editor:\|free-notes:' --project desktop` | Exit 0, 9/9. Dio verde el caso que enlaza `ABC-1279` con Ctrl+K, guarda, recarga y comprueba la vista previa de la referencia. Informe saneado en `e2e/artifacts/starter-e2e-t103-closure-1129/sanitized/index.html`. Cleanup del script y verificación de cero contenedores, redes y volúmenes por label exacto. |
-| `node scripts/docs-check.mjs`, `git diff --check` y `git diff --check 727f6ab4b01863b66ee657f4fd9ff3c682f7a227..HEAD` | Docs-check exit 1 en el checkout por `trailer/CLAUDE.md` sin seguimiento y exit 0 en worktree limpio con los documentos del cierre. Diff-check local y contra la base exit 0. |
-| `bash scripts/verify.sh --policy origin/main` | Exit 0 con `policy=FULL` y `profile=APPLICATION`, solo informativo. |
+| `gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefName,headRefOid,baseRefOid,statusCheckRollup`, `git ls-remote origin refs/heads/codex/t-103-unified-note-editor refs/heads/main` y `git show` del HEAD | `gh` salió 1 sin red y 0 con red autorizada. Git salió 0. PR OPEN, listo, base `main`, HEAD/base coincidentes y `verify-required` SUCCESS en `85717d0`. Consulta de conversaciones exit 0, cero hilos. |
+| En `client/`: `npx vitest run --maxWorkers=1 src/features/notes/editor/NoteEditor.test.tsx src/features/free-notes/FreeNotesPage.test.tsx src/features/daily/editor/DailyEditor.test.tsx src/features/daily/editor/separator.test.ts` y `npx tsc -b` | 0 y 0. Pasaron 57 pruebas en cuatro archivos, incluidos los dos casos de portapapeles. |
+| `STARTER_E2E_PROJECT=starter-e2e-t103-review-1129 bash scripts/e2e.sh --grep 'notes editor:\|free-notes:' --project desktop` | 0, 9/9. Pasaron Ctrl+K, recarga y vista previa en el caso de editor único, además de las regresiones de Libres. Informe saneado local en `.orchestrator/t103-review-1129-report/index.html`. Consulta Docker por label exacto exit 0: cero contenedores, redes y volúmenes. |
+| `node scripts/docs-check.mjs`, `git diff --check`, `git diff --check 727f6ab4..HEAD` y `bash scripts/verify.sh --policy origin/main` | 0 en todos los comandos sobre el worktree aislado. Git Bash necesitó ejecución autorizada tras `0xC0000022` en el sandbox. Perfil informativo `policy=FULL`, `profile=APPLICATION`. |
 
-Pendiente la revisión independiente de ambos puntos contra el HEAD/base publicados, gate dirigido y decisión de squash según AUTONOMY. El `verify-required` del cierre se consulta en el PR sobre el HEAD exacto. T-104 sigue pendiente hasta confirmar `MERGED`. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Gate dirigido completo y ambos pendientes de la corrección excepcional verificados. T-103 pasa a `mergeable`. Queda confirmar `verify-required` verde sobre el commit documental de transición, publicar el veredicto ligado al HEAD/base vigentes, hacer squash ligado al HEAD aprobado y verificar `MERGED` mediante `gh pr view`. T-104 sigue pendiente hasta esa confirmación. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
