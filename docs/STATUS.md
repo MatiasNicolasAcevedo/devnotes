@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-103](tasks/T-103-unified-note-editor.md) · tercera de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `changes_requested` |
-| Siguiente acción | Frontera implementer ejecuta la corrección excepcional de Copiar nota y del E2E en el mismo PR |
+| Estado | `in_review` |
+| Siguiente acción | Frontera reviewer independiente valida Copiar nota y la sincronización del E2E en el PR #106 |
 | Rama / PR | `codex/t-103-unified-note-editor` desde `main` · [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -35,10 +35,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de la corrección excepcional de T-103 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
-LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md, docs/agents/implementer.md, docs/tasks/T-103-unified-note-editor.md (checkpoint vigente) y docs/specs/S-118-notes-tabs.md (Editor único).
-PRECONDICIÓN: gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, listo, base 727f6ab4b01863b66ee657f4fd9ff3c682f7a227 y verify-required verde. Confirmá que el HEAD publicado es el commit de decisión documental, hijo de cf2fcf4a0ef34738f0f288fce6672bbe5931973c, en codex/t-103-unified-note-editor. Si difiere, conciliá el estado vigente antes de editar.
-ACCIÓN: en el PR #106, agregá una prueba de componente que falle con la nota que contiene solo una referencia visible. Hacé que «Copiar nota» copie @Título y use [Referencia no disponible] si no se puede resolver. Verificá en verde ambos casos. Diagnosticá los dos vencimientos de notes-editor.spec.ts: el botón de vista previa tras recargar y el campo URL tras Ctrl+K. Usá la evidencia del E2E y el antecedente de selección asíncrona en Diario para elegir la corrección mínima. Conservá aserciones, plazos y reintentos.
-GATE: diario dirigido de T-103 con el caso de portapapeles, typecheck, E2E «notes editor:|free-notes:» desktop completo, docs-check, diff-check, perfil informativo y verify-required verde del HEAD publicado. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: publicá la corrección y registrá las causas y los resultados. Dejá en STATUS el único prompt para una sesión frontera reviewer independiente, a cargo de validar los dos pendientes sobre el HEAD/base publicados, repetir el gate dirigido y, si se cumplen las condiciones de AUTONOMY, hacer squash y confirmar MERGED. Si persiste un bloqueo, devolvé la evidencia a frontera o al dueño. T-104 sigue pendiente hasta confirmar MERGED del PR #106.
+Actuá como frontera reviewer independiente de T-103 en MatiasNicolasAcevedo/devnotes. Sesión nueva y distinta de la implementer.
+LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md, docs/agents/reviewer.md, docs/tasks/T-103-unified-note-editor.md (checkpoint vigente) y docs/specs/S-118-notes-tabs.md (Editor único).
+PRECONDICIÓN: gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefName,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, listo, rama codex/t-103-unified-note-editor, base 727f6ab4b01863b66ee657f4fd9ff3c682f7a227 y verify-required SUCCESS. Confirmá con git show que el HEAD publicado es el cierre de esta corrección, hijo directo de a0dfa06751b0df4010b2131940f0bbf7d648758b, con solo la tarea y STATUS en su delta. Si difiere, conciliá el estado real antes de revisar.
+ACCIÓN: revisá sobre ese HEAD/base publicados los dos pendientes de la corrección excepcional. Validá que «Copiar nota» escriba @Título y [Referencia no disponible] para una nota que solo contiene una referencia y que el E2E sincronice la selección antes de Ctrl+K y la resolución de la referencia tras recargar, conservando aserciones, plazos y reintentos.
+GATE: repetí los componentes y el typecheck del checkpoint, el E2E «notes editor:|free-notes:» desktop con namespace propio, docs-check, diff-check y perfil informativo. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: si se cumplen AUTONOMY y el protocolo reviewer, publicá la transición, esperá verify-required verde del nuevo HEAD, ligá el veredicto y el squash a ese SHA y confirmá con gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit que hay MERGED, fecha y mergeCommit.oid. Si persiste un bloqueo, devolvé a frontera o al dueño con evidencia. T-104 sigue pendiente hasta confirmar MERGED.
 ```

@@ -1,6 +1,6 @@
 ---
 id: T-103
-status: changes_requested
+status: in_review
 priority: P1
 size: M
 milestone: M10
@@ -62,21 +62,20 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-2026-11-29 · Frontera, decisión de cierre en Codex (GPT-6, esfuerzo no expuesto). **Se autoriza una única corrección excepcional en el [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106)**, limitada a los dos pendientes de la segunda revisión. Una sesión nueva de frontera implementer corrige y publica en la rama actual. Una sesión nueva de frontera reviewer independiente de la implementación valida ambos pendientes, repite el gate dirigido sobre el HEAD/base publicados y queda a cargo del squash y la confirmación de `MERGED` si se cumple AUTONOMY. Si la validación falla, vuelve a frontera o al dueño con evidencia. T-103 sigue en `changes_requested` y T-104 sigue pendiente.
+2026-11-29 · Frontera implementer, Codex (GPT-6, esfuerzo no expuesto). Corrección excepcional del [PR #106](https://github.com/MatiasNicolasAcevedo/devnotes/pull/106) en `a0dfa06751b0df4010b2131940f0bbf7d648758b`, sobre base `727f6ab4b01863b66ee657f4fd9ff3c682f7a227`. El HEAD de entrada `d620348f8147e232d172079977d605d4927ea9c2` era hijo directo de `cf2fcf4a0ef34738f0f288fce6672bbe5931973c` y su delta solo incluía la tarea y STATUS.
 
-| Pendiente | Evidencia y condición de cierre |
-|---|---|
-| Copiar una nota con una referencia | La prueba temporal del segundo reviewer capturó `writeText('')` y el aviso «Copiado» con una referencia visible como único contenido. Copiar el título como `@Título` y usar `[Referencia no disponible]` si no se puede resolver. Conservar una prueba de componente roja antes y verde después, y verificar el reemplazo. |
-| E2E de Libres | El filtro desktop pasó 8/9. La vista previa tras recargar agotó 10 s aunque apareció en la captura de accesibilidad. El caso aislado agotó 30 s en el campo URL tras Ctrl+K. El nombre accesible de la vista previa depende de la consulta del título en `ReferenceView`. El E2E de Diario ya sincroniza la selección antes de Ctrl+K. Son pistas de diagnóstico. Registrar la causa de cada vencimiento y acreditar el filtro completo con las aserciones, plazos y reintentos vigentes. |
+El botón «Copiar nota» serializa el átomo al pulsarlo y lee el título de la consulta de referencia del dueño y espacio activos. Escribe `@Título` si la consulta resolvió el título y `[Referencia no disponible]` en los demás casos. El impacto en UI y comportamiento se limita al texto copiado. La corrección usa la caché privada existente y conserva la API, los datos y los permisos.
 
 | Comando | Exit y evidencia |
 |---|---|
-| `gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup,mergedAt,mergeCommit,url` | 1 en la primera consulta por conectividad en el sandbox. 0 en la consulta con red autorizada. PR OPEN y listo, `verify-required` SUCCESS en `cf2fcf4a0ef34738f0f288fce6672bbe5931973c`, base `727f6ab4b01863b66ee657f4fd9ff3c682f7a227`. |
-| `gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json title,reviewDecision,reviews,comments,headRefName,baseRefName` y `git ls-remote origin refs/heads/codex/t-103-unified-note-editor refs/heads/main` | 0 y 0. Las ramas publicadas coinciden con HEAD y base. El PR contiene los dos veredictos de cambios requeridos. |
-| `git show -s --format='%H %P' HEAD` y `git diff-tree --no-commit-id --name-only -r HEAD` | 0 y 0. Padre `f1a80d804457aca4ab48554627624012d13fe803`. El delta solo incluye esta tarea y STATUS. La evidencia completa de segunda revisión y cleanup queda en `cf2fcf4`. |
-| `node scripts/docs-check.mjs`, `git diff --check` y `bash scripts/verify.sh --policy origin/main` | Docs-check exit 1 en el checkout por `trailer/CLAUDE.md` sin seguimiento y exit 0 en un worktree aislado con los documentos de esta sesión. Diff-check exit 0. Git Bash falló con `0xC0000022` en el sandbox y salió 0 con ejecución autorizada: `policy=FULL`, `profile=APPLICATION`, solo informativo. |
+| `gh pr view 106 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup,headRefName`, `git ls-remote origin refs/heads/codex/t-103-unified-note-editor refs/heads/main`, `git show -s --format='%H %P %s' HEAD` | Primera consulta `gh` exit 1 por conectividad del sandbox. Las consultas autorizadas y Git local salieron 0 y confirmaron PR OPEN, listo, `verify-required` SUCCESS y coincidencia de HEAD/base con las ramas y el commit documental de entrada. |
+| En `client/`: `npx vitest run --maxWorkers=1 src/features/notes/editor/NoteEditor.test.tsx -t 'copia una nota'` | Exit 1 antes del arreglo. Los dos casos mostraron «Copiado» y llamaron a `writeText('')` una vez. |
+| En `client/`: `npx vitest run --maxWorkers=1 src/features/notes/editor/NoteEditor.test.tsx src/features/free-notes/FreeNotesPage.test.tsx src/features/daily/editor/DailyEditor.test.tsx src/features/daily/editor/separator.test.ts` y `npx tsc -b` | Exits 0 y 0. 57 pruebas verdes, incluidos `@Referencia ficticia` y `[Referencia no disponible]` ante 404. |
+| `STARTER_E2E_PROJECT=starter-e2e-t103-closure-1129 bash scripts/e2e.sh --grep 'notes editor:\|free-notes:' --project desktop` | Exit 0, 9/9. Dio verde el caso que enlaza `ABC-1279` con Ctrl+K, guarda, recarga y comprueba la vista previa de la referencia. Informe saneado en `e2e/artifacts/starter-e2e-t103-closure-1129/sanitized/index.html`. Cleanup del script y verificación de cero contenedores, redes y volúmenes por label exacto. |
+| `node scripts/docs-check.mjs`, `git diff --check` y `git diff --check 727f6ab4b01863b66ee657f4fd9ff3c682f7a227..HEAD` | Docs-check exit 1 en el checkout por `trailer/CLAUDE.md` sin seguimiento y exit 0 en worktree limpio con los documentos del cierre. Diff-check local y contra la base exit 0. |
+| `bash scripts/verify.sh --policy origin/main` | Exit 0 con `policy=FULL` y `profile=APPLICATION`, solo informativo. |
 
-Impacto de esta sesión: documental y de coordinación. El portapapeles y el E2E quedan pendientes de implementación y validación. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Pendiente la revisión independiente de ambos puntos contra el HEAD/base publicados, gate dirigido y decisión de squash según AUTONOMY. El `verify-required` del cierre se consulta en el PR sobre el HEAD exacto. T-104 sigue pendiente hasta confirmar `MERGED`. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
@@ -87,6 +86,9 @@ Impacto de esta sesión: documental y de coordinación. El portapapeles y el E2E
 | 2026-11-29 / `9b25d2d` | Enter descartaba la referencia al extraer el texto y admitía `constructor` por herencia del objeto de comandos. | Exigir un único nodo de texto sin marcas y consultar los cuatro comandos en un `Map`. | Dos rojos antes del arreglo y 55 pruebas verdes después, con los cuatro anchos. |
 | 2026-11-29 / `b082522` | La segunda identidad reiniciaba OIDC/backend durante el plazo de la prueba. El vencimiento registrado en primera revisión ocurrió en readiness, antes de importar. | Configurar OIDC interactivo en el fixture y conservar las claves entre los dos inicios de sesión. | Listas bajó de 27,048 s a 7,414 s en el E2E de cierre. Las tres restauraciones conservaron plazos, reintentos y aserciones. |
 | 2026-11-29 / `ebfe165` | En una corrida, la copia parcial de listas produjo «Preparar» sin una casilla HTML después de `Shift+End`. | Esperar el evento `selectionchange` para el texto seleccionado antes de `Control+c`. | E2E de cierre, exit 0. La selección parcial conservó la casilla marcada y el texto. |
+| 2026-11-29 / `a0dfa06` | El serializador de Tiptap omitía el átomo `reference`. Con una nota de un solo átomo, «Copiar nota» escribía `''` y mostraba éxito. | Serializar la referencia con el título de su consulta privada o el reemplazo explícito. | Dos rojos antes del arreglo. Ambos casos verdes en el gate de 57 pruebas. |
+| 2026-11-29 / `a0dfa06` | Tras `Shift+End`, ProseMirror actualiza la selección de forma asíncrona, como en Diario. Si Ctrl+K llega con la selección anterior vacía, el editor no abre el diálogo. El rastro aislado registró 29,826 s esperando URL. | Esperar la selección `ABC-1279` del navegador y el botón Enlace habilitado por la selección de ProseMirror antes de Ctrl+K. | Filtro desktop 9/9 con los plazos de 30 s por caso y 10 s por aserción, sin reintentos. |
+| 2026-11-29 / `a0dfa06` | Tras recargar, `ReferenceView` pasa del nombre genérico al título cuando responde una consulta separada. La espera de la vista previa venció a los 10 s y el volcado al fallo ya mostraba el botón. La evidencia ubica el problema en la espera de la referencia tras recargar, aunque no acredita el instante en que el selector perdió el botón. | Esperar que se vea `@Referencia T-103` antes de la misma aserción del botón de vista previa. | Filtro desktop 9/9. Se verificaron tanto el título visible como la vista previa por su nombre accesible. |
 
 ## Prompts de salida
 
