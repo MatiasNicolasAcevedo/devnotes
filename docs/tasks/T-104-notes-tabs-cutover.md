@@ -1,6 +1,6 @@
 ---
 id: T-104
-status: mergeable
+status: done
 priority: P1
 size: L
 milestone: M10
@@ -100,7 +100,7 @@ Los dos hallazgos quedan resueltos. El DELETE usa la revisión confirmada y admi
 | `node scripts/docs-check.mjs` y `git diff --check origin/main...HEAD` | Exit 0 en el worktree aislado. |
 | `bash scripts/verify.sh --policy origin/main` | Exit 0, perfil APPLICATION. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
 
-Pendiente en este checkpoint: validar el HEAD de transición documental y su CI, publicar el veredicto y confirmar el squash mediante la consulta explícita del PR.
+Conciliada en T-105. GitHub confirmó MERGED del PR #107 el 2026-11-29 a las 21:05:53 UTC, con squash `288472cf659399812b9226c07acd87c02577614c`. `git fetch origin main` y `git merge-base --is-ancestor $mergeOid origin/main` salieron 0.
 
 ## Correcciones significativas
 
@@ -127,4 +127,4 @@ Frontera implementer de T-105 en MatiasNicolasAcevedo/devnotes, sesión nueva. L
 
 ## Cierre y siguiente tarea
 
-No está done hasta comprobar el MERGED. Render despliega el merge y el dueño ve Notas en pestañas en sus dispositivos. El implementer de T-105 la concilia.
+T-104 quedó done al comprobar el merge del PR #107. Sigue T-105.

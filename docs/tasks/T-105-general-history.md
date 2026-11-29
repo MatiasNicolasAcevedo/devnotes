@@ -1,6 +1,6 @@
 ---
 id: T-105
-status: draft
+status: in_progress
 priority: P1
 size: M
 milestone: M10
@@ -63,7 +63,7 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Sin iniciar. Espera el MERGED de T-104.
+Frontera implementer, Codex (GPT-6), 2026-11-29. El PR #107 está MERGED en `288472cf659399812b9226c07acd87c02577614c`. `gh pr view 107 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main` y `git merge-base --is-ancestor $mergeOid origin/main`: exit 0 en terminal con acceso de red. Pendientes implementación, gate y PR. Impacto previsto en comportamiento y UI del cliente, con la API, permisos y persistencia vigentes.
 
 ## Correcciones significativas
 
