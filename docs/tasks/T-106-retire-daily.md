@@ -1,6 +1,6 @@
 ---
 id: T-106
-status: in_review
+status: changes_requested
 priority: P1
 size: M
 milestone: M10
@@ -55,20 +55,24 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Implementer frontera en Codex (GPT-6, variante no expuesta). Base `da5ad92`, [PR #109](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109). Código `f4a4d0f`, ajuste de lectura `bc9e1b3` y fixture E2E validado `a41e93c`. El cierre actual agrega el checkpoint y cambios de selectores en el demo diferido. Pendiente revisión independiente.
+Reviewer frontera independiente, ronda 1, Codex (GPT-6, variante no expuesta). [PR #109](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109), HEAD revisado `5038f986365576eedbecf9c7c8cb5abe07a14768` y base publicada `da5ad92c60b8762b5cb48fc29fa65cde40588edc`. Veredicto **CAMBIOS REQUERIDOS**. Sigue el mismo PR. Impacto revisado: lectura lateral y navegación, contrato y autorización de IA, retiro de rutas del Diario y portabilidad XLSX.
 
-- Lectura lateral con notas y versiones del espacio activo. Excluye la nota activa de «Notas». La consulta renderiza con `NoteEditor` de solo lectura y «Ver consulta» enlaza la versión exacta en Historial. El 404 permite elegir otra fuente.
-- IA adjunta notas guardadas mediante el origen `note`. El permiso único `DEVNOTES_AI_NOTE_EXCERPTS_ENABLED` viene apagado y cubre ambos espacios y los destinos habilitados del piloto. Se verifican propietario, espacio, revisión, rango y digest antes de enviar. Decisión del dueño en [AUTONOMY](../AUTONOMY.md#modo-y-decisiones-vigentes).
-- Retirados el cliente, los controladores y los servicios del Diario. Se conservan entidades, repositorios y tablas para el XLSX de portabilidad. Se usaron datos ficticios.
+| Hallazgo | Causa y evidencia | Condición de cierre |
+|---|---|---|
+| P2 · La nota en consulta conserva el texto anterior al refrescar | `ReadingContent.tsx:79` pasa el documento mediante `initialContent` al editor que sigue montado. Una prueba de revisión con MSW actualizó el título del panel a «Consulta revisión 2», pero el cuerpo siguió en «Texto de revisión 1». Copiar toma el documento nuevo | Un refetch de la misma nota actualiza juntos título, cuerpo de solo lectura y texto copiado. El borrador principal conserva su contenido |
+| P2 · El selector muestra versiones indistinguibles el mismo día | `sideReadingContext.ts:8` solo incluye fecha y título. Dos guardados a las 16:10 y 19:35 UTC devolvieron «Consulta ficticia · 29/11/2026» para ambas opciones | Dos versiones de una nota, incluso del mismo minuto, se distinguen en el selector y «Ver consulta» abre el ID y cuerpo elegidos |
+
+El servidor exige cuenta piloto, permiso global de fragmentos apagado por defecto, y destino habilitado antes de inferir. Resuelve la nota por propietario y espacio y valida revisión, rango y digest. Los IT confirman los 404 con sesión, la omisión en OpenAPI y la portabilidad XLSX con filas de Diario. Las migraciones y las consultas de portabilidad quedan fuera del diff.
 
 | Comando | Resultado |
 |---|---|
-| `gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`; `git fetch origin main`; `git merge-base --is-ancestor $mergeOid origin/main` | Exit 0. MERGED `2026-11-29T22:15:54Z`, squash `da5ad92c60b8762b5cb48fc29fa65cde40588edc` |
-| `npx tsc -b`; `rg -n "features/daily" client/src` | Typecheck exit 0. Búsqueda exit 1, sin resultados |
-| `npx vitest run src/features/side-reading src/features/ai src/features/notes --maxWorkers=2` | Exit 0, 173 casos en 13 archivos. Se repitió con dos workers luego de un timeout de componente durante el arranque paralelo de Docker |
-| `./mvnw -q verify -Dit.test=PortabilityExportApiIT,PortabilityImportApiIT,PortabilitySpacesApiIT,OpenApiContractIT,FreeNoteApiIT,AiMessageApiIT -Djacoco.skip=true` | Exit 0, 36 IT en PostgreSQL 18.6. Incluye 404 de rutas retiradas con sesión y omisión en OpenAPI |
-| `STARTER_E2E_PROJECT=starter-e2e-t106-r3 bash scripts/e2e.sh --grep "side reading:\|ai workspace:" --project desktop` | Exit 0, 7/7 tras preparación OIDC interactiva. Limpieza por etiqueta exacta |
-| `node scripts/docs-check.mjs`; `git diff origin/main HEAD --check`; `bash scripts/verify.sh --policy origin/main` | Docs-check exit 0 en worktree limpio. El directorio local preexistente `trailer/` tiene un CLAUDE.md fuera del producto que hace fallar la misma sonda en el checkout principal. Diff-check y perfil exit 0, `policy=FULL`, `profile=STARTER` |
+| `git fetch origin main codex/t-106-retire-daily` y `gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup` | Exit 0. OPEN, listo, HEAD y base coinciden con los refs de origen. El último `verify-required` del HEAD revisado terminó en SUCCESS |
+| `npm exec -- vitest run src/features/side-reading src/features/ai src/features/notes --maxWorkers=2`, repetido con `--maxWorkers=1` | Primer intento en paralelo con el arranque del stack, exit 1, 166/173. Repetición exit 0, 173/173 en 13 archivos con los plazos originales |
+| `STARTER_E2E_PROJECT=starter-e2e-t106-review-5038f98 bash scripts/e2e.sh --grep "side reading:\|ai workspace:" --project desktop` | Exit 0, 7/7, incluye la navegación al ID elegido y aislamiento entre cuentas y espacios. Cleanup de contenedores, red y volumen del namespace |
+| `npm exec -- tsc -b`; `rg -n "features/daily" client/src` | Typecheck exit 0. Búsqueda exit 1, sin resultados |
+| `./mvnw -q verify -Dit.test=PortabilityExportApiIT,PortabilityImportApiIT,PortabilitySpacesApiIT,OpenApiContractIT,FreeNoteApiIT,AiMessageApiIT -Djacoco.skip=true` | Exit 0, 36 IT en PostgreSQL 18.6. El primer intento terminó con exit 1 en el parseo de PowerShell. Se repitió con ambos argumentos `-D` entre comillas |
+| `node scripts/docs-check.mjs`; `git diff origin/main HEAD --check`; `bash scripts/verify.sh --policy origin/main` | Exit 0 en el worktree limpio. Perfil informativo `policy=FULL`, `profile=STARTER` |
+| Sondas temporales del refetch y de `readingVersionTitle` en el HEAD revisado | Exit 1 en ambas aserciones de regresión |
 
 FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
