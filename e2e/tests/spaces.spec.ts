@@ -110,6 +110,21 @@ async function counts(page: Page, space: Space) {
   return { references, dailyNotes, dailyVersions, voiceNotes };
 }
 
+async function activeCounts(page: Page, space: Space) {
+  const [references, freeNotes, noteVersions, voiceNotes] = await Promise.all([
+    json(page, scoped(refs, space)),
+    json(page, `/api/spaces/${space}/free-notes`),
+    json(page, `/api/spaces/${space}/note-versions`),
+    json(page, scoped(voice, space)),
+  ]);
+  return {
+    references: references.totalElements,
+    freeNotes: freeNotes.items.length,
+    noteVersions: noteVersions.items.length,
+    voiceNotes: voiceNotes.totalElements,
+  };
+}
+
 async function createItem(page: Page, resource: string, space: Space, data: Record<string, string>) {
   const result = await page.request.post(scoped(resource, space), { headers: await csrfHeaders(page), data });
   expect(result.status()).toBe(201);
@@ -151,13 +166,13 @@ async function loginForTwoActors(page: Page, identity: string) {
   return interactiveLogin(page, identity);
 }
 
-test('spaces: SP-01/SP-04/SP-10 independent notes, snapshots and legacy API', async ({ page, identity }) => {
+test('spaces: SP-01/SP-04/SP-10 independent notes, snapshots and retired API', async ({ page, identity }) => {
   await login(page, identity);
   const paths = {} as Record<Space, string>;
   for (const space of spaces) {
     await openNotes(page, space);
     await expect(page.getByText('Todavía no hay notas')).toBeVisible();
-    expect((await counts(page, space)).dailyNotes).toBe(0);
+    expect((await json(page, `/api/spaces/${space}/free-notes`)).items).toHaveLength(0);
     await createTab(page, 'Mismo título');
     paths[space] = notesResource(page);
     expect(paths[space]).toMatch(new RegExp('^/api/spaces/' + space + '/free-notes/'));
@@ -177,22 +192,26 @@ test('spaces: SP-01/SP-04/SP-10 independent notes, snapshots and legacy API', as
   expect((await json(page, paths.personal)).document).toEqual(noteContent('Borrador Personal posterior'));
   expect((await page.request.get(paths.work.replace('/work/', '/personal/'))).status()).toBe(404);
 
-  // Las rutas antiguas siguen disponibles para clientes API hasta la tarea que las retira.
-  expect((await putNote(page, 'work', 'Cliente anterior')).status()).toBe(200);
-  const legacy = await json(page, daily + '/' + date);
-  expect(legacy).toEqual(await json(page, scoped(daily + '/' + date, 'work')));
+  // T-106 retiró el Diario. Los espacios inválidos se comprueban en la API de Notas.
+  expect((await putNote(page, 'work', 'Cliente anterior')).status()).toBe(404);
+  for (const path of [daily, daily + '/' + date, versions, versions + '/' + date]) {
+    expect((await page.request.get(path)).status()).toBe(404);
+    expect((await page.request.get(scoped(path, 'work'))).status()).toBe(404);
+  }
   const headers = await csrfHeaders(page);
   const previous = await page.request.post(scoped(daily + '/' + date + '/version', 'work'), {
-    headers, data: { expectedRevision: legacy.revision },
+    headers, data: { expectedRevision: 1 },
   });
-  expect(previous.status()).toBe(200);
-  expect(await json(page, versions + '/' + date)).toEqual(await json(page, scoped(versions + '/' + date, 'work')));
-  for (const bad of ['space=', 'space=WORK', 'space=work&space=personal']) {
-    expect((await page.request.put(daily + '/' + date + '?' + bad, {
-      headers, data: { content: noteContent('Cambio inválido'), expectedRevision: legacy.revision },
+  expect(previous.status()).toBe(404);
+  const workNote = await json(page, paths.work);
+  for (const bad of ['WORK', 'unknown']) {
+    expect((await page.request.put(paths.work.replace('/work/', '/' + bad + '/'), {
+      headers, data: {
+        title: workNote.title, document: noteContent('Cambio inválido'), expectedRevision: workNote.revision,
+      },
     })).status()).toBe(400);
   }
-  expect((await json(page, scoped(daily + '/' + date, 'work'))).content).toEqual(noteContent('Cliente anterior'));
+  expect((await json(page, paths.work)).document).toEqual(noteContent('Copia de Trabajo'));
   expect((await page.request.get(scoped(daily + '/' + date, 'personal'))).status()).toBe(404);
 });
 
@@ -249,14 +268,16 @@ test('spaces: SP-03/SP-04/SP-10 reference picker, voice and second actor stay is
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   expect((await voiceUpdate).status()).toBe(200);
   await expect(page.getByText('Nota guardada correctamente.')).toBeVisible();
-  expect((await counts(page, 'personal')).voiceNotes).toBe(1);
-  expect((await counts(page, 'work')).voiceNotes).toBe(1);
+  expect((await activeCounts(page, 'personal')).voiceNotes).toBe(1);
+  expect((await activeCounts(page, 'work')).voiceNotes).toBe(1);
 
   const second = await browser.newContext({ baseURL: origin, viewport: page.viewportSize()! });
   try {
     const other = await second.newPage();
     expect(await interactiveLogin(other, randomUUID())).not.toBe(owner);
-    for (const space of spaces) expect(await counts(other, space)).toEqual(none);
+    for (const space of spaces) {
+      expect(await activeCounts(other, space)).toEqual({ references: 0, freeNotes: 0, noteVersions: 0, voiceNotes: 0 });
+    }
 
     const targets = [
       { path: refs, id: personalRef.id, data: { title: 'Referencia ficticia', description: '' } },
@@ -280,11 +301,11 @@ test('spaces: SP-03/SP-04/SP-10 reference picker, voice and second actor stay is
     }
     await other.goto(scoped('/history/' + date, 'personal'));
     await expect(other).toHaveURL(origin + scoped('/history', 'personal'));
-    const absent = await other.request.get(scoped(daily + '/' + date, 'personal'));
+    const absent = await other.request.get(personalNote);
     expect(absent.status()).toBe(404);
-    expect(await absent.json()).not.toHaveProperty('content');
-    expect((await counts(other, 'personal')).dailyNotes).toBe(0);
-    expect((await other.request.post(scoped(daily + '/' + date + '/version', 'personal'), {
+    expect(await absent.json()).not.toHaveProperty('document');
+    expect((await activeCounts(other, 'personal')).freeNotes).toBe(0);
+    expect((await other.request.post(personalNote + '/versions', {
       headers: await csrfHeaders(other), data: { expectedRevision: stored.revision + 1 },
     })).status()).toBe(404);
 
@@ -297,8 +318,7 @@ test('spaces: SP-03/SP-04/SP-10 reference picker, voice and second actor stay is
     await page.getByRole('button', { name: 'Eliminar Runbook Personal editado' }).click();
     await page.getByRole('button', { name: 'Confirmar eliminación' }).click();
     expect((await deletedRef).status()).toBe(204);
-    expect(await counts(page, 'personal')).toEqual(none);
-    expect((await json(page, '/api/spaces/personal/note-versions')).items).toHaveLength(1);
+    expect(await activeCounts(page, 'personal')).toEqual({ references: 0, freeNotes: 1, noteVersions: 1, voiceNotes: 0 });
     expect(await json(page, scoped(refs + '/' + workRef.id, 'work'))).toEqual(workRef);
     expect(await json(page, scoped(voice + '/' + workVoice.id, 'work'))).toEqual(workVoice);
     expect((await page.request.post(scoped(refs, 'personal'), { data: { title: 'Sin CSRF', description: '' } })).status()).toBe(403);

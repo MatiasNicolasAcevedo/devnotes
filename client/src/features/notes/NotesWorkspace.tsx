@@ -546,6 +546,7 @@ function ActiveNote({
   const narrow = useIsNarrow()
   const { header, keyboardInset } = useContext(NotePhoneContext)
   const [menu, setMenu] = useState<HTMLButtonElement | null>(null)
+  const renameAfterMenu = useRef(false)
   const clipboard = useCopyToClipboard()
   const [versionBusy, setVersionBusy] = useState(false)
   const autosave = useNoteAutosave(initial, scope, versionBusy)
@@ -721,12 +722,27 @@ function ActiveNote({
                 >
                   <MoreIcon />
                 </IconButton>
-                <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
+                <Menu
+                  anchorEl={menu}
+                  open={!!menu}
+                  onClose={() => setMenu(null)}
+                  slotProps={{
+                    transition: {
+                      onExited: () => {
+                        if (renameAfterMenu.current) {
+                          renameAfterMenu.current = false
+                          onRename()
+                        }
+                      },
+                    },
+                  }}
+                >
                   {scope.canWrite && (
                     <MenuItem
                       onClick={() => {
+                        // Open the title field after the menu has restored focus to its trigger.
+                        renameAfterMenu.current = true
                         setMenu(null)
-                        onRename()
                       }}
                     >
                       Renombrar
