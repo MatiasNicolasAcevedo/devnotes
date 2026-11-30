@@ -53,7 +53,17 @@ export function SpaceSelector({ compact = false }: { compact?: boolean }) {
           py: 'var(--shell-control-block-padding, 6px)',
           px: compact ? 0.75 : 1.25,
           fontSize: compact ? 'var(--shell-label-size, .8125rem)' : 'var(--shell-label-size, 1rem)',
-          ...(compact && { '& .MuiButton-endIcon': { ml: 0.25, mr: 0 } }),
+          ...(compact && {
+            '& .MuiButton-endIcon': { ml: 0.25, mr: 0 },
+            '& [data-space-icon]': { display: 'none' },
+            '@media (max-width: 369.95px)': {
+              minWidth: 44,
+              width: 44,
+              px: 0,
+              '& .MuiButton-endIcon, & [data-space-label]': { display: 'none' },
+              '& [data-space-icon]': { display: 'block' },
+            },
+          }),
           fontWeight: 600,
           whiteSpace: 'nowrap',
           color,
@@ -66,7 +76,14 @@ export function SpaceSelector({ compact = false }: { compact?: boolean }) {
           },
         }}
       >
-        {label}
+        {compact ? (
+          <>
+            <Icon data-space-icon="" />
+            <span data-space-label="">{label}</span>
+          </>
+        ) : (
+          label
+        )}
       </Button>
       {lockReason && (
         <Box component="span" id={`${id}-lock`} hidden>

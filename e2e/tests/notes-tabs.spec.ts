@@ -1,7 +1,7 @@
 import { expect, layout, login, test } from './fixtures';
 
 
-import { createTab, isPhoneNotes, openAllNotes, requestNoteDeletion } from './notes-tabs-helpers';
+import { createTab, isPhoneNotes, openAllNotes, requestNoteDeletion, saveAcknowledged } from './notes-tabs-helpers';
 
 test('notes tabs: desktop lifecycle, persistent order and Ctrl+S', async ({ page, identity, isMobile }, testInfo) => {
   await login(page, identity);
@@ -161,3 +161,38 @@ test('notes tabs: phone can edit, version, reopen and delete a note', async ({ p
   await remaining.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await expect(remaining).toHaveCount(0);
 });
+
+for (const initiallyOpen of [true, false]) {
+  test(`notes tabs: phone renames an initially ${initiallyOpen ? 'active' : 'closed'} note from All Notes`, async ({ page, identity, isMobile }) => {
+    test.skip(!isMobile, 'Caso del proyecto mobile');
+    await login(page, identity);
+    await page.goto('/notes?space=work');
+    const title = 'Nota para renombrar';
+    const renamed = 'Nota renombrada desde el panel';
+    await createTab(page, title);
+    const tab = page.getByRole('tab', { name: title, exact: true });
+    if (initiallyOpen) {
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+    } else {
+      await page.getByRole('button', { name: `Cerrar pestaña ${title}`, exact: true }).click();
+      await expect(tab).toHaveCount(0);
+    }
+
+    const panel = await openAllNotes(page);
+    await panel.getByRole('button', { name: `Acciones de ${title}`, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Renombrar', exact: true }).click();
+    await expect(panel).toHaveCount(0);
+    const input = page.getByRole('textbox', { name: 'Título', exact: true });
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue(title);
+    await input.fill(renamed);
+    const saved = saveAcknowledged(page);
+    await input.press('Enter');
+    expect((await saved).ok()).toBe(true);
+    const renamedTab = page.getByRole('tab', { name: renamed, exact: true });
+    await expect(renamedTab).toHaveAttribute('aria-selected', 'true');
+    await page.reload();
+    await expect(renamedTab).toHaveAttribute('aria-selected', 'true');
+    await expect((await openAllNotes(page)).getByRole('button', { name: new RegExp(`^${renamed}`) })).toBeVisible();
+  });
+}

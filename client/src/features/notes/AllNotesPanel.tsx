@@ -57,6 +57,7 @@ export function AllNotesPanel({
   const narrow = useIsNarrow()
   const drag = useRef<{ id: number; x: number; y: number } | null>(null)
   const [menu, setMenu] = useState<{ anchor: HTMLButtonElement; note: FreeNoteItem } | null>(null)
+  const [renameAfterClose, setRenameAfterClose] = useState<string | null>(null)
   const selectedIndex = menu ? ids.indexOf(menu.note.id) : -1
   const [search, setSearch] = useState('')
   const title = useId()
@@ -206,7 +207,7 @@ export function AllNotesPanel({
               disabled={!canWrite}
               onClick={() => {
                 setMenu(null)
-                rename(menu.note.id)
+                setRenameAfterClose(menu.note.id)
               }}
             >
               Renombrar
@@ -261,7 +262,7 @@ export function AllNotesPanel({
       </DialogContent>
     </>
   )
-  return !narrow ? (
+  return !narrow && renameAfterClose === null ? (
     <Popover
       open
       onClose={onClose}
@@ -281,12 +282,18 @@ export function AllNotesPanel({
     </Popover>
   ) : (
     <Dialog
-      open
+      open={renameAfterClose === null}
       onClose={onClose}
       aria-labelledby={title}
       fullWidth
       maxWidth="sm"
       slotProps={{
+        transition: {
+          onExited: () => {
+            // Let the menu and panel finish restoring focus before opening the title field.
+            if (renameAfterClose !== null) rename(renameAfterClose)
+          },
+        },
         container: { sx: { alignItems: 'flex-end' } },
         paper: {
           sx: {
