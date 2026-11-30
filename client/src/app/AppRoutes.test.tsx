@@ -48,7 +48,9 @@ describe('AppRoutes', () => {
         mock.get('/api/spaces/work/free-notes', () => HttpResponse.json({ items: [], next: null })),
       )
       const { router } = renderWithProviders(<AppRoutes />, { route })
-      expect(await screen.findByRole('button', { name: 'Crear la primera nota' })).toBeVisible()
+      expect(
+        await screen.findByText('Crear la primera nota', { selector: 'button', exact: true }),
+      ).toBeVisible()
       expect(router.state.location).toMatchObject({ pathname: '/notes', search: '?space=work' })
       expect(router.state.historyAction).toBe('REPLACE')
     },

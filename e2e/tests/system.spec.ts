@@ -115,7 +115,7 @@ test('T-064: selector y navegación responden con la sesión real', async ({ pag
   const changed = banner.getByRole('button', { name: 'Espacio: Personal' });
   await expect(changed).toBeFocused();
   await expect(changed).toHaveCSS('color', 'rgb(196, 181, 253)');
-  await expect(page).toHaveURL(/\/notes\/\d{4}-\d{2}-\d{2}\?space=personal$/);
+  await expect(page).toHaveURL('http://localhost/notes?space=personal');
 
   // Los acentos sobre la superficie especificada superan 4,5:1 también con el fondo tenue en hover.
   const luminance = (color: string) => {

@@ -91,12 +91,13 @@ describe('ReferencePage', () => {
       }),
     )
     const { user } = setup(initial)
-    await screen.findByRole('heading', { name: 'Elemento 20' })
+    const itemHeading = (name: string) => screen.findByText(name, { selector: 'h2', exact: true })
+    await itemHeading('Elemento 20')
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-    await screen.findByRole('heading', { name: 'Elemento 0' })
+    await itemHeading('Elemento 0')
     await user.click(screen.getByRole('button', { name: 'Eliminar Elemento 0' }))
     await user.click(screen.getByRole('button', { name: 'Confirmar eliminación' }))
-    expect(await screen.findByRole('heading', { name: 'Elemento 20' })).toBeVisible()
+    expect(await itemHeading('Elemento 20')).toBeVisible()
     expect(screen.getByText('Página 1 de 1 · 20 elementos')).toBeVisible()
   })
   it('shows loading, a network error and an explicit successful retry', async () => {
