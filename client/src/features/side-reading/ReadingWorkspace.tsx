@@ -13,10 +13,8 @@ import {
   type RefObject,
 } from 'react'
 import { useSession } from '../auth/sessionContext'
-import { formatDateLocal } from '../daily/dateUtils'
-import { useFreeNotesLinks } from '../free-notes/freeNotesContext'
 import { useSpaceHref } from '../spaces/spaceContext'
-import { DailyReading, FreeReading } from './ReadingContent'
+import { NoteReading, VersionReading } from './ReadingContent'
 import { ReadingSelector } from './ReadingSelector'
 import { SideReadingContext, type ReadingSource } from './sideReadingContext'
 
@@ -30,16 +28,15 @@ export type ReadingTools = {
 }
 
 export function ReadingWorkspace({
-  excludeFreeId,
+  excludeNoteId,
   children,
 }: {
-  excludeFreeId?: string
+  excludeNoteId?: string
   children: (tools: ReadingTools | null) => ReactNode
 }) {
   const context = useContext(SideReadingContext)
   const { logoutPending } = useSession()
   const href = useSpaceHref()
-  const { noteHref } = useFreeNotesLinks()
   const layout = useRef<HTMLDivElement>(null)
   const writing = useRef<HTMLDivElement>(null)
   const reader = useRef<HTMLElement>(null)
@@ -57,7 +54,7 @@ export function ReadingWorkspace({
   }, [choosing])
   const source = context?.source
   const available = !!context && !logoutPending
-  const selected = source?.kind === 'free' && source.id === excludeFreeId ? null : source
+  const selected = source?.kind === 'note' && source.id === excludeNoteId ? null : source
   const split = available && wide && !!selected
 
   useLayoutEffect(() => {
@@ -121,9 +118,9 @@ export function ReadingWorkspace({
           href:
             wide || !selected
               ? undefined
-              : selected.kind === 'daily'
-                ? href(`/history?date=${selected.date}`)
-                : noteHref(`/free-notes/${selected.id}`),
+              : selected.kind === 'version'
+                ? href(`/history?versionId=${selected.id}`)
+                : href(`/notes/${selected.id}`),
           open: () => startChoosing('tools'),
           triggerRef: trigger,
         }
@@ -207,13 +204,16 @@ export function ReadingWorkspace({
             bgcolor: 'background.paper',
           }}
         >
-          {selected.kind === 'daily' ? (
-            <>
-              {header(`Versión del ${formatDateLocal(selected.date)}`)}
-              <DailyReading key={selected.date} date={selected.date} onChange={change} />
-            </>
+          {selected.kind === 'version' ? (
+            <VersionReading
+              key={selected.id}
+              id={selected.id}
+              onChange={change}
+              header={header}
+              fallbackTitle={selected.title}
+            />
           ) : (
-            <FreeReading
+            <NoteReading
               key={selected.id}
               id={selected.id}
               onChange={change}
@@ -224,7 +224,7 @@ export function ReadingWorkspace({
         </Box>
       )}
       {available && wide && choosing && (
-        <ReadingSelector excludeFreeId={excludeFreeId} onSelect={select} onClose={closeSelector} />
+        <ReadingSelector excludeNoteId={excludeNoteId} onSelect={select} onClose={closeSelector} />
       )}
     </Box>
   )

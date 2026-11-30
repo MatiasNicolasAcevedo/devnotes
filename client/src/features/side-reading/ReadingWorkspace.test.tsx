@@ -10,14 +10,28 @@ import { renderWithProviders } from '../../test/render'
 const id = '01900000-0000-7000-8000-000000000011'
 const writingId = '01900000-0000-7000-8000-000000000012'
 const stamp = '2026-11-20T12:00:00Z'
-const date = '2026-11-20'
+const versionId = '01900000-0000-7000-8000-000000000013'
 const freePath = '/api/spaces/work/free-notes'
 const note = { id, title: 'Consulta de Trabajo', revision: 1, createdAt: stamp, updatedAt: stamp }
-const version = { date, sourceRevision: 1, savedAt: stamp }
+const versionsPath = '/api/spaces/work/note-versions'
+const version = {
+  id: versionId,
+  noteId: id,
+  noteTitle: note.title,
+  sourceRevision: 1,
+  savedAt: stamp,
+  expiresAt: null,
+  latest: true,
+  preview: '',
+}
 const content = {
   type: 'doc',
   content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Versión ficticia' }] }],
 }
+const documentWithText = (text: string) => ({
+  type: 'doc',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+})
 let resize: (width: number) => void
 
 beforeEach(() => {
@@ -41,22 +55,11 @@ beforeEach(() => {
     http.get(`${freePath}/${writingId}`, () =>
       HttpResponse.json({ ...note, id: writingId, title: 'Borrador', document: content }),
     ),
-    http.get('/api/spaces/work/note-versions', () =>
-      HttpResponse.json({ items: [], nextCursor: null }),
+    http.get(versionsPath, () => HttpResponse.json({ items: [version], nextCursor: null })),
+    http.get(`${versionsPath}/${versionId}`, () =>
+      HttpResponse.json({ ...version, document: content }),
     ),
     http.put(`${freePath}/${writingId}`, () => problemResponse(503)),
-    http.get('/api/v1/daily-versions', () =>
-      HttpResponse.json({
-        content: [version],
-        page: 0,
-        size: 20,
-        totalElements: 1,
-        totalPages: 1,
-      }),
-    ),
-    http.get(`/api/v1/daily-versions/${date}`, () =>
-      HttpResponse.json({ ...version, id, content }),
-    ),
   )
 })
 afterEach(() => {
@@ -86,10 +89,12 @@ describe('Consulta al lado', () => {
     await user.keyboard('{Escape}')
     expect(tools).toHaveFocus()
     const selector = await open()
-    await user.click(await selector.findByRole('button', { name: 'Versión del 20/11/2026' }))
-    const heading = screen.getByRole('heading', { name: 'Versión del 20/11/2026' })
+    expect(selector.getByRole('region', { name: 'Notas' })).toBeVisible()
+    const versionTitle = /^Consulta de Trabajo · 20\/11\/2026/
+    await user.click(await selector.findByRole('button', { name: versionTitle }))
+    const heading = screen.getByRole('heading', { name: versionTitle })
     expect(heading).toHaveFocus()
-    const panel = within(screen.getByRole('complementary', { name: 'Versión del 20/11/2026' }))
+    const panel = within(screen.getByRole('complementary', { name: versionTitle }))
     expect(await panel.findByRole('textbox', { name: 'Versión en consulta' })).toHaveAttribute(
       'contenteditable',
       'false',
@@ -97,12 +102,12 @@ describe('Consulta al lado', () => {
     await user.keyboard('{Tab}{Enter}')
     expect(body).toHaveFocus()
     resize(1099)
-    expect(screen.queryByRole('complementary', { name: 'Versión del 20/11/2026' })).toBeNull()
+    expect(screen.queryByRole('complementary', { name: versionTitle })).toBeNull()
     expect(body).toHaveFocus()
     await user.click(tools)
     expect(screen.getByRole('menuitem', { name: 'Ver consulta' })).toHaveAttribute(
       'href',
-      `/history?date=${date}&space=work`,
+      `/history?versionId=${versionId}&space=work`,
     )
     await user.click(screen.getByRole('menuitem', { name: 'Ver consulta' }))
     const guard = within(
@@ -111,12 +116,110 @@ describe('Consulta al lado', () => {
     await user.click(guard.getByRole('button', { name: 'Cancelar' }))
     await screen.findByRole('textbox', { name: 'Contenido' })
     resize(1100)
-    const restored = within(screen.getByRole('complementary', { name: 'Versión del 20/11/2026' }))
+    const restored = within(screen.getByRole('complementary', { name: versionTitle }))
     expect(await restored.findByRole('textbox', { name: 'Versión en consulta' })).toBeVisible()
     await user.click(restored.getByRole('button', { name: 'Cerrar consulta' }))
     expect(tools).toHaveFocus()
     expect(screen.getByRole('textbox', { name: 'Contenido' })).toBe(body)
     expect(body).toHaveTextContent('Borrador sin guardar')
+  })
+
+  it('actualiza título, texto y copia al refrescar una nota en consulta y conserva el borrador', async () => {
+    let revision = 1
+    server.use(
+      http.get(`${freePath}/${id}`, () =>
+        HttpResponse.json({
+          ...note,
+          revision,
+          title: `Consulta revisión ${revision}`,
+          document: documentWithText(`Texto de revisión ${revision}`),
+        }),
+      ),
+    )
+    const { user, queryClient } = renderWithProviders(<AppRoutes />, {
+      route: `/notes/${writingId}?space=work`,
+    })
+    const tools = await screen.findByRole('button', { name: 'Más herramientas' })
+    const body = await screen.findByRole('textbox', { name: 'Contenido' })
+    fireEvent.paste(body, { clipboardData: { getData: () => 'Borrador sin guardar ' } })
+    resize(1200)
+    await user.click(tools)
+    await user.click(screen.getByRole('menuitem', { name: 'Abrir al lado' }))
+    await user.click(await screen.findByRole('button', { name: note.title }))
+    const initialPanel = within(
+      await screen.findByRole('complementary', { name: 'Consulta revisión 1' }),
+    )
+    expect(
+      await initialPanel.findByRole('textbox', { name: 'Nota en consulta' }),
+    ).toHaveTextContent('Texto de revisión 1')
+
+    revision = 2
+    await act(async () => {
+      await queryClient.refetchQueries({
+        predicate: ({ queryKey }) => queryKey.at(-2) === 'detail' && queryKey.at(-1) === id,
+      })
+    })
+    const panel = within(await screen.findByRole('complementary', { name: 'Consulta revisión 2' }))
+    const reader = panel.getByRole('textbox', { name: 'Nota en consulta' })
+    expect(reader).toHaveAttribute('contenteditable', 'false')
+    expect(reader).toHaveTextContent('Texto de revisión 2')
+    expect(reader).not.toHaveTextContent('Texto de revisión 1')
+    await user.click(panel.getByRole('button', { name: 'Copiar texto' }))
+    expect(await navigator.clipboard.readText()).toBe('Texto de revisión 2')
+    expect(screen.getByRole('textbox', { name: 'Contenido' })).toBe(body)
+    expect(body).toHaveTextContent('Borrador sin guardar')
+  })
+
+  it.each([1, 2])('abre la versión %i entre dos guardadas en el mismo minuto', async (choice) => {
+    const saved = [
+      version,
+      {
+        ...version,
+        id: '01900000-0000-7000-8000-000000000014',
+        savedAt: '2026-11-20T12:00:00.000001Z',
+        sourceRevision: 2,
+      },
+    ]
+    const selected = saved[choice - 1]
+    server.use(
+      http.get(versionsPath, () => HttpResponse.json({ items: saved, nextCursor: null })),
+      http.get(`${freePath}/${id}`, () => HttpResponse.json({ ...note, document: content })),
+      ...saved.map((item) =>
+        http.get(`${versionsPath}/${item.id}`, () =>
+          HttpResponse.json({
+            ...item,
+            document: documentWithText(`Texto guardado ${item.sourceRevision}`),
+          }),
+        ),
+      ),
+    )
+    const { user, router } = renderWithProviders(<AppRoutes />, {
+      route: `/notes/${writingId}?space=work`,
+    })
+    const tools = await screen.findByRole('button', { name: 'Más herramientas' })
+    resize(1200)
+    await user.click(tools)
+    await user.click(screen.getByRole('menuitem', { name: 'Abrir al lado' }))
+    const group = within(screen.getByRole('region', { name: 'Versiones guardadas' }))
+    const options = await group.findAllByRole('button')
+    expect(options).toHaveLength(2)
+    expect(options[0].textContent).not.toBe(options[1].textContent)
+    const timestamp = choice === 1 ? /:00\s+GMT/ : /:00,000001\s+GMT/
+    await user.click(group.getByRole('button', { name: timestamp }))
+    expect(await screen.findByRole('textbox', { name: 'Versión en consulta' })).toHaveTextContent(
+      `Texto guardado ${choice}`,
+    )
+
+    resize(1099)
+    await user.click(tools)
+    const link = screen.getByRole('menuitem', { name: 'Ver consulta' })
+    const target = `/history?versionId=${selected.id}&space=work`
+    expect(link).toHaveAttribute('href', target)
+    await user.click(link)
+    expect(
+      await screen.findByRole('textbox', { name: 'Versión de solo lectura' }),
+    ).toHaveTextContent(`Texto guardado ${choice}`)
+    expect(router.state.location.pathname + router.state.location.search).toBe(target)
   })
 
   it('ofrece elegir otra fuente después de un 404 y pierde la consulta al cambiar de espacio', async () => {

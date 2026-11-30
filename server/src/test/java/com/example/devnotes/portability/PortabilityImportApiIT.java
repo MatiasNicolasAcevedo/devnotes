@@ -134,21 +134,13 @@ class PortabilityImportApiIT {
     }
 
     private void daily(OidcHttpBrowser browser, String date, String document, long expectedRevision) throws Exception {
-        api(
-                browser,
-                "/api/v1/daily-notes/" + date,
-                "PUT",
-                "{\"content\":" + document + ",\"expectedRevision\":" + expectedRevision + "}",
-                200);
+        LegacyDailyFixtures.write(
+                jdbc, LegacyDailyFixtures.owner(browser), PrivateSpace.WORK, date, document, expectedRevision);
     }
 
     private void version(OidcHttpBrowser browser, String date, long expectedRevision) throws Exception {
-        api(
-                browser,
-                "/api/v1/daily-notes/" + date + "/version",
-                "POST",
-                "{\"expectedRevision\":" + expectedRevision + "}",
-                200);
+        LegacyDailyFixtures.saveVersion(
+                jdbc, LegacyDailyFixtures.owner(browser), PrivateSpace.WORK, date, expectedRevision);
     }
 
     private static String document(String text, String... referenceIds) {
@@ -539,7 +531,7 @@ class PortabilityImportApiIT {
                 .containsEntry("day", "2026-10-21");
 
         // B works with the copy through the regular API, and A is intact.
-        JsonNode opened = JSON.readTree(b.get("/api/v1/daily-notes/2026-10-21").body());
+        JsonNode opened = LegacyDailyFixtures.read(jdbc, LegacyDailyFixtures.owner(b), PrivateSpace.WORK, "2026-10-21");
         assertThat(opened.get("revision").asLong()).isEqualTo(1L);
         assertThat(b.get("/api/v1/reference-items/" + newIds.values().iterator().next())
                         .statusCode())

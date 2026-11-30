@@ -131,27 +131,31 @@ class PortabilitySpacesApiIT {
     }
 
     private void daily(OidcHttpBrowser browser, String space, String document, long expectedRevision) throws Exception {
-        api(
-                browser,
-                "/api/v1/daily-notes/" + DATE + space,
-                "PUT",
-                "{\"content\":" + document + ",\"expectedRevision\":" + expectedRevision + "}",
-                200);
+        LegacyDailyFixtures.write(
+                jdbc,
+                LegacyDailyFixtures.owner(browser),
+                space.equals(WORK) ? PrivateSpace.WORK : PrivateSpace.PERSONAL,
+                DATE,
+                document,
+                expectedRevision);
     }
 
     private void version(OidcHttpBrowser browser, String space, long expectedRevision) throws Exception {
-        api(
-                browser,
-                "/api/v1/daily-notes/" + DATE + "/version" + space,
-                "POST",
-                "{\"expectedRevision\":" + expectedRevision + "}",
-                200);
+        LegacyDailyFixtures.saveVersion(
+                jdbc,
+                LegacyDailyFixtures.owner(browser),
+                space.equals(WORK) ? PrivateSpace.WORK : PrivateSpace.PERSONAL,
+                DATE,
+                expectedRevision);
     }
 
     private JsonNode dailyContent(OidcHttpBrowser browser, String space) throws Exception {
-        HttpResponse<String> response = browser.get("/api/v1/daily-notes/" + DATE + space);
-        assertThat(response.statusCode()).isEqualTo(200);
-        return JSON.readTree(response.body()).get("content");
+        return LegacyDailyFixtures.read(
+                        jdbc,
+                        LegacyDailyFixtures.owner(browser),
+                        space.equals(WORK) ? PrivateSpace.WORK : PrivateSpace.PERSONAL,
+                        DATE)
+                .get("content");
     }
 
     private static String document(String text, String... referenceIds) {

@@ -4,8 +4,8 @@ import Typography from '@mui/material/Typography'
 import type { Editor } from '@tiptap/core'
 import { TextSelection } from '@tiptap/pm/state'
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
-import { CopyButton } from '../../shared/ui/CopyButton'
-import { codeLanguageLabels, codeLanguages } from './codeLanguages'
+import { CopyButton } from '../../../shared/ui/CopyButton'
+import { codeLanguageLabels, codeLanguages } from '../../free-notes/codeLanguages'
 import { dispatchFreeNoteChange } from './freeNoteHistory'
 
 function exitCodeBlock(editor: Editor, position: number) {

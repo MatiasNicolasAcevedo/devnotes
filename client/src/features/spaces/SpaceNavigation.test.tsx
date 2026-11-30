@@ -11,7 +11,7 @@ import { renderWithProviders } from '../../test/render'
 import { clickLogout } from '../../test/session'
 import { AuthSessionProvider } from '../auth/AuthSessionProvider'
 import { LoginPage } from '../auth/LoginPage'
-import { documentToPlainText, type DailyContent } from '../daily/editor/dailyDocument'
+import { documentToPlainText, type NoteContent } from '../notes/editor/noteDocument'
 import { NotesWorkspace } from '../notes/NotesWorkspace'
 import { ReferencePage } from '../reference/ReferencePage'
 import { VoicePage } from '../voice/VoicePage'
@@ -24,7 +24,7 @@ const NOTE = '01900000-0000-7000-8000-000000000001'
 const USER = buildAuthUser()
 const OTHER_ACCOUNT = '01900000-0000-7000-8000-0000000000ff'
 
-function makeContent(text: string): DailyContent {
+function makeContent(text: string): NoteContent {
   return {
     type: 'doc',
     content: [{ type: 'paragraph', ...(text ? { content: [{ type: 'text', text }] } : {}) }],
@@ -104,7 +104,7 @@ function installNotesBackend(initial: Record<string, string> = {}) {
     mock.put('/api/spaces/:space/free-notes/:id', async ({ request }) => {
       const space = spaceOf(request)
       control.puts.push(space)
-      const body = (await request.json()) as { document: DailyContent; expectedRevision: number }
+      const body = (await request.json()) as { document: NoteContent; expectedRevision: number }
       if (control.putGate) await control.putGate
       if (control.putStatus) return problemResponse(control.putStatus)
       notes.set(`${space}:${DATE}`, { content: body.document, revision: body.expectedRevision + 1 })

@@ -143,21 +143,13 @@ class PortabilityExportApiIT {
     }
 
     private void daily(OidcHttpBrowser browser, String date, String document, long expectedRevision) throws Exception {
-        created(
-                browser,
-                "/api/v1/daily-notes/" + date,
-                "PUT",
-                "{\"content\":" + document + ",\"expectedRevision\":" + expectedRevision + "}",
-                200);
+        LegacyDailyFixtures.write(
+                jdbc, LegacyDailyFixtures.owner(browser), PrivateSpace.WORK, date, document, expectedRevision);
     }
 
     private void version(OidcHttpBrowser browser, String date, long expectedRevision) throws Exception {
-        created(
-                browser,
-                "/api/v1/daily-notes/" + date + "/version",
-                "POST",
-                "{\"expectedRevision\":" + expectedRevision + "}",
-                200);
+        LegacyDailyFixtures.saveVersion(
+                jdbc, LegacyDailyFixtures.owner(browser), PrivateSpace.WORK, date, expectedRevision);
     }
 
     private static String document(String text, String referenceId) {

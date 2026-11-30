@@ -5,8 +5,8 @@ import { installAuthBackend } from '../../../test/msw/authBackend'
 import { installReferenceBackend, referenceItem } from '../../../test/msw/referenceBackend'
 import { renderWithProviders } from '../../../test/render'
 import { AuthSessionProvider } from '../../auth/AuthSessionProvider'
-import { DailyEditor } from './DailyEditor'
-import { type DailyContent } from './dailyDocument'
+import { NoteEditor } from './NoteEditor'
+import { type NoteContent } from './noteDocument'
 
 // jsdom no calcula geometría ni hit-testing. Las medidas reales se comprueban con Playwright.
 beforeAll(() => {
@@ -25,7 +25,7 @@ afterAll(() => {
 
 const REF_ID = '01900000-0000-7000-8000-000000000301'
 
-function setup(initialContent?: DailyContent) {
+function setup(initialContent?: NoteContent) {
   const auth = installAuthBackend({ user: buildAuthUser() })
   installReferenceBackend(auth, [
     { owner: auth.state.user!.id, item: referenceItem({ id: REF_ID, title: 'Referencia E2E' }) },
@@ -33,7 +33,7 @@ function setup(initialContent?: DailyContent) {
   const onChange = vi.fn()
   const rendered = renderWithProviders(
     <AuthSessionProvider>
-      <DailyEditor initialContent={initialContent} onChange={onChange} />
+      <NoteEditor initialContent={initialContent} onChange={onChange} />
     </AuthSessionProvider>,
   )
   return { ...rendered, onChange }
@@ -44,7 +44,7 @@ async function pickFirstResult(
   user: ReturnType<typeof setup>['user'],
   caret?: { paragraph: number; offset: number },
 ) {
-  const editor = await screen.findByRole('textbox', { name: 'Editor de nota diaria' })
+  const editor = await screen.findByRole('textbox', { name: 'Contenido' })
   if (caret) {
     const target = editor.querySelectorAll('p')[caret.paragraph]
     await user.pointer({ keys: '[MouseLeft]', target, offset: caret.offset })
@@ -56,7 +56,7 @@ async function pickFirstResult(
   await user.click(option)
 }
 
-describe('DailyEditor · inserción de referencia con @', () => {
+describe('NoteEditor · inserción de referencia con @', () => {
   it('reemplaza @consulta al final del documento por el átomo y cierra el picker', async () => {
     const { user, onChange } = setup()
     await pickFirstResult(user)

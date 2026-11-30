@@ -12,8 +12,8 @@ import { z } from 'zod'
 import { ErrorAlert } from '../../../shared/ui/ErrorAlert'
 import { visuallyHidden } from '../../../shared/ui/visuallyHidden'
 import { useSession } from '../../auth/sessionContext'
-import { useFreeNoteList } from '../../free-notes/useFreeNoteQueries'
-import { useFreeNotesScope } from '../../free-notes/useFreeNotesScope'
+import { useFreeNoteList } from '../useFreeNoteQueries'
+import { useFreeNotesScope } from '../useFreeNotesScope'
 import { useOptionalActiveSpace, useSpaceHref } from '../../spaces/spaceContext'
 import { fetchNoteVersions } from '../notesApi'
 import { evictedTabNotice, useNoteTabs, versionTabId } from '../useOpenTabs'
@@ -46,6 +46,7 @@ function PrivateHistory() {
   const [params, setParams] = useSearchParams()
   const parsed = z.uuidv7().safeParse(params.get('noteId'))
   const noteId = parsed.success ? parsed.data : null
+  const directVersion = z.uuidv7().safeParse(params.get('versionId'))
   const [search, setSearch] = useState('')
   const [selection, setSelection] = useState<{ id: string; noteId: string | null } | null>(null)
   const back = useRef<HTMLButtonElement>(null)
@@ -82,23 +83,36 @@ function PrivateHistory() {
   const selected =
     (selection?.noteId === noteId && visible.find(({ id }) => id === selection.id)) ||
     (desktop ? visible[0] : undefined)
+  const selectedId = directVersion.success ? directVersion.data : selected?.id
+  const closeDirectVersion = () => {
+    if (directVersion.success)
+      setParams(
+        (current) => {
+          const updated = new URLSearchParams(current)
+          updated.delete('versionId')
+          return updated
+        },
+        { replace: true },
+      )
+  }
 
   useLayoutEffect(() => {
     if (desktop) return
-    if (selected) back.current?.focus()
+    if (selectedId) back.current?.focus()
     else if (returnFocus.current) {
       listPanel.current
         ?.querySelector<HTMLButtonElement>(`[data-version-id="${returnFocus.current}"]`)
         ?.focus()
       returnFocus.current = null
     }
-  }, [desktop, selected])
+  }, [desktop, selectedId])
 
   const filter = (next: string) => {
     setSelection(null)
     setParams(
       (current) => {
         const updated = new URLSearchParams(current)
+        updated.delete('versionId')
         if (next) updated.set('noteId', next)
         else updated.delete('noteId')
         return updated
@@ -109,7 +123,7 @@ function PrivateHistory() {
 
   return (
     <>
-      {(desktop || !selected) && (
+      {(desktop || !selectedId) && (
         <Alert severity="info">
           <strong>Las versiones se guardan 15 días y después se borran solas.</strong>
           <Typography variant="body2">
@@ -125,10 +139,10 @@ function PrivateHistory() {
           display: 'grid',
           gridTemplateColumns: desktop ? 'minmax(310px, 34%) minmax(0, 1fr)' : 'minmax(0, 1fr)',
           ...(desktop && { height: 'max(470px, calc(100dvh - 172px))' }),
-          ...(!desktop && selected && { minHeight: 'calc(100dvh - 128px)' }),
+          ...(!desktop && selectedId && { minHeight: 'calc(100dvh - 128px)' }),
         }}
       >
-        {(desktop || !selected) && (
+        {(desktop || !selectedId) && (
           <Stack
             ref={listPanel}
             component="section"
@@ -165,9 +179,10 @@ function PrivateHistory() {
               filter={filter}
               search={search}
               setSearch={setSearch}
-              selected={selected?.id}
+              selected={selectedId}
               select={(id) => {
                 returnFocus.current = id
+                closeDirectVersion()
                 setSelection({ id, noteId })
               }}
               more={versions.hasNextPage ? () => void versions.fetchNextPage() : undefined}
@@ -180,7 +195,7 @@ function PrivateHistory() {
             />
           </Stack>
         )}
-        {(desktop || selected) && (
+        {(desktop || selectedId) && (
           <Box
             component="section"
             aria-label="Detalle de versión"
@@ -196,19 +211,23 @@ function PrivateHistory() {
             {!desktop && (
               <Button
                 ref={back}
-                onClick={() => setSelection(null)}
+                onClick={() => {
+                  closeDirectVersion()
+                  setSelection(null)
+                }}
                 sx={{ alignSelf: 'flex-start', minHeight: 44 }}
               >
                 Volver
               </Button>
             )}
-            {selected ? (
+            {selectedId ? (
               <VersionDetail
-                key={selected.id}
-                id={selected.id}
+                key={selectedId}
+                id={selectedId}
                 scope={scope}
+                initialMode={directVersion.success ? 'version' : 'changes'}
                 openTab={() => {
-                  const id = versionTabId(selected.id)
+                  const id = versionTabId(selectedId)
                   const evicted = tabs.open(id)
                   void navigate(href(`/notes/${id}`), { state: evicted ? evictedTabNotice : null })
                 }}

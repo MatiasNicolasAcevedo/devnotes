@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Tarea y contrato | [T-105](tasks/T-105-general-history.md) · quinta de [S-118](specs/S-118-notes-tabs.md) |
+| Tarea y contrato | [T-106](tasks/T-106-retire-daily.md) · sexta de [S-118](specs/S-118-notes-tabs.md) |
 | Estado | `mergeable` |
-| Siguiente acción | Confirmar el squash del PR #108 y habilitar T-106 |
-| Rama / PR | `codex/t-105-general-history` desde `main` · [PR #108](https://github.com/MatiasNicolasAcevedo/devnotes/pull/108) |
+| Siguiente acción | Confirmar el squash del PR #109 antes de iniciar T-107 |
+| Rama / PR | `codex/t-106-retire-daily` desde `main` · [PR #109](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -30,15 +30,15 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 | Último integrado válido | FULL local del 2026-11-15 sobre `398801f` ([T-069](tasks/T-069-ocr-workspace.md#evidencia-del-full-de-cierre)); STARTER de T-068 conservado |
 | Mergeado desde entonces | T-070 (recorrido E2E de OCR), T-074 (navegación de Imagen), T-071 y T-092 (documentales), la adopción documental del flujo, el encadenamiento del lote hasta T-085 y T-093 a T-096 (IA Free, tráiler y demo narrada), T-101 a T-103 (documento de nota, versiones y editor unificado) |
 | Corte acumulado | Desde `7aa8946` hasta el HEAD de `main` que indique el dueño ([TESTING](TESTING.md#corte-acumulado-vigente)). El FULL/STARTER de I5 sigue diferido |
-| Orden del dueño | El 2026-11-28 el dueño ordenó correr el integrado STARTER (incluye FULL) **una sola vez, al terminar T-108**, sobre el corte acumulado de `main`, y corregir sus fallos en T-109 ([AUTONOMY](AUTONOMY.md#modo-y-decisiones-vigentes)). Cubre V8 a V12, Compose, Spring Session JDBC y el corte de Notas. Ninguna tarea anterior lo ejecuta |
+| Orden del dueño | El 2026-11-28 el dueño ordenó correr el integrado STARTER (incluye FULL) **una sola vez, al terminar T-108**, sobre el corte acumulado de `main`, y corregir sus fallos en T-109 ([AUTONOMY](AUTONOMY.md#modo-y-decisiones-vigentes)). Cubre V8 a V12, Compose, Spring Session JDBC y el corte de Notas, incluidos el retiro de rutas y el permiso de fragmentos de IA de T-106. Ninguna tarea anterior lo ejecuta |
 
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de T-106 en MatiasNicolasAcevedo/devnotes, en una sesión nueva.
-LEER: AGENTS.md, client/AGENTS.md, server/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Retiro del Diario) y docs/tasks/T-106-retire-daily.md.
-PRECONDICIÓN: gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED, con fecha y OID válidos. Guardá mergeCommit.oid en $mergeOid, hacé git fetch origin main y comprobá que git merge-base --is-ancestor $mergeOid origin/main sale 0.
-ACCIÓN: abrí codex/t-106-retire-daily desde main actualizado. Conciliá T-105 como done y pasá T-106 a in_progress en el primer commit. Pasá la lectura lateral y la IA a notas y versiones, y retirá el código y los endpoints del Diario.
-GATE: diario con E2E «side reading:|ai workspace:» desktop. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: PR publicado y prompt del reviewer.
+Actuá como frontera implementer de T-107 en MatiasNicolasAcevedo/devnotes, en una sesión nueva.
+LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Teléfono), media/design/notes-tabs/README.md y docs/tasks/T-107-mobile-notes.md.
+PRECONDICIÓN: ejecutá git fetch origin main y gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Debe confirmar MERGED con mergedAt y mergeCommit.oid válidos. Guardá el SHA del squash con $mergeOid = gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json mergeCommit --jq .mergeCommit.oid y comprobá que git merge-base --is-ancestor $mergeOid origin/main salga 0.
+ACCIÓN: en codex/t-107-mobile-notes desde main, conciliá T-106 como done y pasá T-107 a in_progress en el primer commit. Llevá Notas e Historial en teléfono a las maquetas 03 a 07.
+GATE: diario con E2E «notes tabs: phone|note history: phone» mobile. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: PR publicado y prompt de la sesión reviewer.
 ```

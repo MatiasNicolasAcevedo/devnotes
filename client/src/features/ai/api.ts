@@ -28,7 +28,7 @@ export type AiProviderOption = z.infer<typeof providerSchema>
 export type AiOutput = z.infer<typeof outputSchema>
 export type Destination = { provider: string; model: string }
 export type Excerpt = {
-  source: 'daily' | 'free'
+  source: 'note'
   id: string
   revision: number
   start: number

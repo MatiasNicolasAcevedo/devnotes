@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { fetchFreeNote, fetchFreeNotes } from './api'
+import { fetchFreeNote, fetchFreeNotes } from '../free-notes/api'
 import { useFreeNotesScope } from './useFreeNotesScope'
 
 export function useFreeNoteList(

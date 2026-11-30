@@ -44,6 +44,43 @@ function initial() {
 }
 
 describe('IA', () => {
+  it('elige una nota guardada y proyecta su texto antes de adjuntarlo', async () => {
+    const id = '01900000-0000-7000-8000-000000000014'
+    const stamp = '2026-11-20T12:00:00Z'
+    const note = {
+      id,
+      title: 'Nota para consultar',
+      revision: 1,
+      updatedAt: stamp,
+      createdAt: stamp,
+    }
+    const path = '/api/spaces/work/free-notes'
+    server.use(
+      http.get(path, () => HttpResponse.json({ items: [note], next: null })),
+      http.get(`${path}/${id}`, () =>
+        HttpResponse.json({
+          ...note,
+          document: {
+            type: 'doc',
+            content: [
+              { type: 'separator', attrs: { width: 25 } },
+              { type: 'paragraph', content: [{ type: 'text', text: 'Fragmento de prueba' }] },
+            ],
+          },
+        }),
+      ),
+    )
+    const { user } = initial()
+    await user.click(await screen.findByRole('button', { name: 'Añadir fragmento' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Añadir fragmento' }))
+    await dialog.findByRole('option', { name: note.title })
+    expect(dialog.queryByRole('option', { name: 'Diario' })).toBeNull()
+    await user.selectOptions(dialog.getByRole('combobox', { name: 'Nota guardada' }), id)
+    expect(await dialog.findByRole('textbox', { name: 'Texto guardado' })).toHaveValue(
+      '────────\nFragmento de prueba',
+    )
+  })
+
   it('confirma el modelo elegido sin enviar hasta pulsar Enviar y conserva el borrador ante un límite temporal', async () => {
     const turns: unknown[] = []
     server.use(

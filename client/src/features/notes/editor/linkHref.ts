@@ -1,4 +1,4 @@
-import { MAX_HREF_LENGTH } from './dailyDocument'
+import { MAX_HREF_LENGTH } from './noteDocument'
 
 export const LINK_HREF_MESSAGES = {
   empty: 'Ingresá una dirección web.',
@@ -59,7 +59,7 @@ function encodeForJavaUri(rest: string): string {
 
 /**
  * Normaliza lo escrito en el diálogo de enlace a un href HTTP/HTTPS absoluto que aceptan
- * `validateDailyContent` del cliente y `DailyContent` del servidor (T-100, S-102).
+ * `validateNoteContent` del cliente y `NoteContent` del servidor (T-100, S-102).
  */
 export function normalizeLinkHref(input: string): LinkHrefResult {
   const value = input.trim()

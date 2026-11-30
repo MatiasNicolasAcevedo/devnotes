@@ -15,8 +15,8 @@ import { ErrorAlert } from '../../shared/ui/ErrorAlert'
 import { visuallyHidden } from '../../shared/ui/visuallyHidden'
 import { newUuidV7 } from '../../shared/uuidV7'
 import { useSession } from '../auth/sessionContext'
-import { freeNoteDetailKey, useFreeNoteList } from '../free-notes/useFreeNoteQueries'
-import { useFreeNotesScope } from '../free-notes/useFreeNotesScope'
+import { freeNoteDetailKey, useFreeNoteList } from './useFreeNoteQueries'
+import { useFreeNotesScope } from './useFreeNotesScope'
 import { ReadingWorkspace } from '../side-reading/ReadingWorkspace'
 import { useOptionalActiveSpace, useSpaceHref } from '../spaces/spaceContext'
 import { AllNotesPanel } from './AllNotesPanel'
@@ -619,7 +619,7 @@ function ActiveNote({
     autosave.conflict || (versionError instanceof ApiError && versionError.status === 409)
   const savedAt = version?.savedAt ?? lastVersion.data?.savedAt
   return (
-    <ReadingWorkspace excludeFreeId={initial.id}>
+    <ReadingWorkspace excludeNoteId={initial.id}>
       {(tools) => (
         <Stack spacing={0.75} sx={{ height: 'var(--notes-writing-height)', minHeight: 300 }}>
           {conflict ? (
@@ -695,7 +695,7 @@ function ActiveNote({
             saveAiSource={async () => {
               try {
                 const { id, revision } = await autosave.flush()
-                return { source: 'free', id, revision }
+                return { source: 'note', id, revision }
               } catch {
                 return null
               }

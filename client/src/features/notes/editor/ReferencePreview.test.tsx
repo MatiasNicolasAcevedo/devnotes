@@ -2,20 +2,27 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { buildAuthUser } from '../../test/factories'
-import { installAuthBackend } from '../../test/msw/authBackend'
-import { installReferenceBackend, referenceItem } from '../../test/msw/referenceBackend'
-import { server } from '../../test/msw/server'
-import { renderWithProviders } from '../../test/render'
-import { AppRoutes } from '../../app/AppRoutes'
+import { buildAuthUser } from '../../../test/factories'
+import { installAuthBackend } from '../../../test/msw/authBackend'
+import { installReferenceBackend, referenceItem } from '../../../test/msw/referenceBackend'
+import { server } from '../../../test/msw/server'
+import { renderWithProviders } from '../../../test/render'
+import { AppRoutes } from '../../../app/AppRoutes'
 
+const versionId = '01900000-0000-7000-8000-000000000001'
+const noteId = '01900000-0000-7000-8000-000000000002'
+const versionsPath = '/api/spaces/work/note-versions'
 const REFERENCE_PATH = '/api/v1/reference-items'
 
 function buildDetailWithReference(refId: string) {
   return {
-    id: '01900000-0000-7000-8000-000000000001',
-    date: '2024-01-15',
-    content: {
+    id: versionId,
+    noteId,
+    noteTitle: 'Nota ficticia',
+    preview: 'Nota con referencia',
+    expiresAt: null,
+    latest: true,
+    document: {
       type: 'doc',
       content: [
         {
@@ -33,6 +40,18 @@ function buildDetailWithReference(refId: string) {
   }
 }
 
+function openVersion() {
+  server.use(
+    mock.get(versionsPath, () => HttpResponse.json({ items: [], nextCursor: null })),
+    mock.get('/api/spaces/work/free-notes', () => HttpResponse.json({ items: [], next: null })),
+    mock.get(
+      `/api/spaces/work/free-notes/${noteId}`,
+      () => new HttpResponse(null, { status: 404 }),
+    ),
+  )
+  return renderWithProviders(<AppRoutes />, { route: `/history?versionId=${versionId}&space=work` })
+}
+
 describe('ReferencePreview — vista previa accesible', () => {
   it('muestra @Título en el historial cuando la referencia está disponible', async () => {
     const auth = installAuthBackend({ user: buildAuthUser() })
@@ -40,12 +59,12 @@ describe('ReferencePreview — vista previa accesible', () => {
     installReferenceBackend(auth, [{ owner: auth.state.user!.id, item: ref }])
 
     server.use(
-      mock.get('/api/v1/daily-versions/2024-01-15', () =>
+      mock.get(`${versionsPath}/${versionId}`, () =>
         HttpResponse.json(buildDetailWithReference(ref.id)),
       ),
     )
 
-    renderWithProviders(<AppRoutes />, { route: '/history/2024-01-15' })
+    openVersion()
 
     // El átomo muestra @Título
     expect(await screen.findByText(`@${ref.title}`)).toBeInTheDocument()
@@ -55,7 +74,7 @@ describe('ReferencePreview — vista previa accesible', () => {
     installAuthBackend({ user: buildAuthUser() })
 
     server.use(
-      mock.get('/api/v1/daily-versions/2024-01-15', () =>
+      mock.get(`${versionsPath}/${versionId}`, () =>
         HttpResponse.json(buildDetailWithReference('01900000-0000-7000-8000-000000000999')),
       ),
       mock.get(`${REFERENCE_PATH}/01900000-0000-7000-8000-000000000999`, () =>
@@ -66,7 +85,7 @@ describe('ReferencePreview — vista previa accesible', () => {
       ),
     )
 
-    renderWithProviders(<AppRoutes />, { route: '/history/2024-01-15' })
+    openVersion()
 
     expect(await screen.findByText('Referencia no disponible')).toBeInTheDocument()
   })
@@ -77,12 +96,12 @@ describe('ReferencePreview — vista previa accesible', () => {
     installReferenceBackend(auth, [{ owner: auth.state.user!.id, item: ref }])
 
     server.use(
-      mock.get('/api/v1/daily-versions/2024-01-15', () =>
+      mock.get(`${versionsPath}/${versionId}`, () =>
         HttpResponse.json(buildDetailWithReference(ref.id)),
       ),
     )
 
-    renderWithProviders(<AppRoutes />, { route: '/history/2024-01-15' })
+    openVersion()
 
     await screen.findByText(`@${ref.title}`)
     const atom = document.querySelector('[data-reference-id]')
@@ -101,12 +120,12 @@ describe('ReferencePreview — vista previa accesible', () => {
     installReferenceBackend(auth, [{ owner: auth.state.user!.id, item: ref }])
 
     server.use(
-      mock.get('/api/v1/daily-versions/2024-01-15', () =>
+      mock.get(`${versionsPath}/${versionId}`, () =>
         HttpResponse.json(buildDetailWithReference(ref.id)),
       ),
     )
 
-    renderWithProviders(<AppRoutes />, { route: '/history/2024-01-15' })
+    openVersion()
 
     await screen.findByText(`@${ref.title}`)
     const atom = document.querySelector<HTMLElement>('[data-reference-id]')!
@@ -144,12 +163,12 @@ describe('ReferencePreview — vista previa accesible', () => {
     installReferenceBackend(auth, [{ owner: auth.state.user!.id, item: ref }])
 
     server.use(
-      mock.get('/api/v1/daily-versions/2024-01-15', () =>
+      mock.get(`${versionsPath}/${versionId}`, () =>
         HttpResponse.json(buildDetailWithReference(ref.id)),
       ),
     )
 
-    renderWithProviders(<AppRoutes />, { route: '/history/2024-01-15' })
+    openVersion()
 
     await screen.findByText(`@${ref.title}`)
     const atom = document.querySelector<HTMLElement>('[data-reference-id]')!
@@ -164,7 +183,7 @@ describe('ReferencePreview — vista previa accesible', () => {
     installAuthBackend({ user: buildAuthUser() })
 
     server.use(
-      mock.get('/api/v1/daily-versions/2024-01-15', () =>
+      mock.get(`${versionsPath}/${versionId}`, () =>
         HttpResponse.json(buildDetailWithReference('01900000-0000-7000-8000-000000000204')),
       ),
       mock.get(`${REFERENCE_PATH}/01900000-0000-7000-8000-000000000204`, () =>
@@ -172,7 +191,7 @@ describe('ReferencePreview — vista previa accesible', () => {
       ),
     )
 
-    renderWithProviders(<AppRoutes />, { route: '/history/2024-01-15' })
+    openVersion()
 
     expect(await screen.findByText('Referencia no disponible')).toBeInTheDocument()
 

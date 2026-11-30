@@ -9,7 +9,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.example.devnotes.shared.space.PrivateSpace;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,15 +23,12 @@ class AiMessageServiceTest {
     private final AiClient client = mock(AiClient.class);
     private final AiNoteContext notes = mock(AiNoteContext.class);
     private final AiProperties config = new AiProperties(
-            true,
-            PILOT,
-            false,
-            Map.of("groq", new AiProperties.Provider(true, "fictitious", "", List.of("work/daily"))));
+            true, PILOT, false, false, Map.of("groq", new AiProperties.Provider(true, "fictitious", "")));
     private final AiMessageService service = new AiMessageService(
             config, new AiOptions(config, null), notes, Map.of("groq", client), false, id -> Optional.empty());
 
     @Test
-    void rejectsMissingSecretUnlistedPairOversizedUnicodeAndUnpermittedOriginsBeforeInference() {
+    void rejectsMissingSecretUnlistedPairOversizedUnicodeAndDisabledExcerptsBeforeInference() {
         assertFailure(AiFailure.Reason.MODEL, "gemini", "gemini-3.1-flash-lite", "Hola", null);
         assertFailure(AiFailure.Reason.MODEL, "groq", "some-other-model", "Hola", null);
         assertFailure(AiFailure.Reason.INVALID, "groq", MODEL, "🧪".repeat(4001), null);
@@ -41,7 +37,7 @@ class AiMessageServiceTest {
                 "groq",
                 MODEL,
                 "",
-                new AiNoteContext.Excerpt("free", "fixture", 1, 0, 1, AiNoteContext.digest("a")));
+                new AiNoteContext.Excerpt("note", "fixture", 1, 0, 1, AiNoteContext.digest("a")));
         verifyNoInteractions(client, notes);
     }
 

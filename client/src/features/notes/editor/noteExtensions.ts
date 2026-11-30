@@ -1,10 +1,10 @@
 import { Extension, type Editor } from '@tiptap/core'
 import { Plugin, TextSelection } from '@tiptap/pm/state'
-import { Link } from '../../daily/editor/link'
-import { Reference } from '../../daily/editor/reference'
-import { Separator } from '../../daily/editor/separator'
-import { freeNoteExtensions } from '../../free-notes/freeNoteContent'
-import { applyFormat } from '../../free-notes/freeNoteFormatting'
+import { Link } from './link'
+import { Reference } from './reference'
+import { Separator } from './separator'
+import { freeNoteExtensions } from './freeNoteContent'
+import { applyFormat } from './freeNoteFormatting'
 
 const blockShortcuts = Extension.create({
   name: 'noteBlockShortcuts',
