@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Tarea y contrato | [T-108](tasks/T-108-xlsx-v5.md) · octava de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `mergeable` |
-| Siguiente acción | Frontera reviewer verifica la CI del commit de transición y hace squash. Tras MERGED, frontera de cierre retoma T-109 |
-| Rama / PR | `codex/t-108-xlsx-v5` desde `main` · [PR #111](https://github.com/MatiasNicolasAcevedo/devnotes/pull/111) |
+| Tarea y contrato | [T-109](tasks/T-109-s118-integrated-gate.md) · integrado final de [S-118](specs/S-118-notes-tabs.md) |
+| Estado | `in_progress` |
+| Siguiente acción | Ejecutar STARTER autorizado y recorrer Notas, Historial y Exportar |
+| Rama / PR | `codex/t-109-s118-integrated-gate` desde `main` · PR pendiente |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -28,12 +28,12 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 | Dato | Valor |
 |---|---|
 | Último integrado válido | FULL local del 2026-11-15 sobre `398801f` ([T-069](tasks/T-069-ocr-workspace.md#evidencia-del-full-de-cierre)); STARTER de T-068 conservado |
-| Mergeado desde entonces | T-070 (recorrido E2E de OCR), T-074 (navegación de Imagen), T-071 y T-092 (documentales), la adopción documental del flujo, el encadenamiento del lote hasta T-085 y T-093 a T-096 (IA Free, tráiler y demo narrada), T-101 a T-103 (documento de nota, versiones y editor unificado) |
+| Mergeado desde entonces | T-070 (recorrido E2E de OCR), T-074 (navegación de Imagen), T-071 y T-092 (documentales), la adopción documental del flujo, el encadenamiento del lote hasta T-085 y T-093 a T-096 (IA Free, tráiler y demo narrada), T-101 a T-108 (Notas, versiones, Historial, móvil y XLSX v5) |
 | Corte acumulado | Desde `7aa8946` hasta el HEAD de `main` que indique el dueño ([TESTING](TESTING.md#corte-acumulado-vigente)). El FULL/STARTER de I5 sigue diferido |
 | Orden del dueño | El 2026-11-28 el dueño ordenó correr el integrado STARTER (incluye FULL) **una sola vez, al terminar T-108**, sobre el corte acumulado de `main`, y corregir sus fallos en T-109 ([AUTONOMY](AUTONOMY.md#modo-y-decisiones-vigentes)). Cubre V8 a V12, Compose, Spring Session JDBC y el corte de Notas, incluidos el retiro de rutas y el permiso de fragmentos de IA de T-106. Ninguna tarea anterior lo ejecuta |
 
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera de cierre de S-118 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md (orden del 2026-11-28 sobre FULL/STARTER), docs/TESTING.md (Gates diferidos y Cómo se ejecuta un integrado ordenado por el dueño), docs/specs/S-118-notes-tabs.md y docs/tasks/T-108-xlsx-v5.md. PRECONDICIÓN: gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED y, tras git fetch origin main, git merge-base --is-ancestor "$(gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json mergeCommit --jq .mergeCommit.oid)" origin/main sale 0 en Git Bash. ACCIÓN: crea desde la plantilla la tarea T-109 (integrado final y ajustes de S-118) en codex/t-109-s118-integrated-gate desde main, concilia T-108 y pasá T-109 a in_progress en el primer commit. Por orden expresa del dueño corré una vez el integrado STARTER, que incluye el FULL de aplicación: COMPOSE_ENV_FILES=.env.example COMPOSE_PROJECT_NAME=starter-verify-t109 STARTER_E2E_PROJECT=starter-e2e-t109 STARTER_SERVER_TESTS=container bash scripts/verify.sh --starter, con log y exit. Corregí cada fallo en T-109 (rojo antes del arreglo) y repetí lo que falló. Recorré Notas, Historial y Exportar a 1280 y 375 px contra media/design/notes-tabs, actualizá el registro de gates de STATUS y publicá el PR para revisión independiente. SALIDA: PR con la evidencia del integrado y prompt del reviewer. Después del merge, el dueño recrea la base vacía de Render y empieza el uso productivo.
+Frontera de cierre de T-109 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, docs/STATUS.md, docs/TESTING.md y docs/tasks/T-109-s118-integrated-gate.md. PRECONDICIÓN: git branch --show-current devuelve codex/t-109-s118-integrated-gate y gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED. ACCIÓN: recuperá el exit y el log de la única invocación STARTER registrada. Si todavía no se invocó, ejecutá el comando del checkpoint una vez. Reproducí en rojo y corregí cada fallo, comprobá las etapas pendientes y recorré Notas, Historial y Exportar en ambos anchos. SALIDA: PR con evidencia y prompt del reviewer independiente.
 ```
