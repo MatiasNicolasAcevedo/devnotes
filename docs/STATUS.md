@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Tarea y contrato | [T-107](tasks/T-107-mobile-notes.md) · séptima de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_review` |
-| Siguiente acción | El dueño acepta y cierra el PR #110 en otra sesión, con el gate verde sobre el HEAD exacto |
-| Rama / PR | `codex/t-107-mobile-notes` desde `main` · [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110) |
+| Tarea y contrato | [T-108](tasks/T-108-xlsx-v5.md) · octava de [S-118](specs/S-118-notes-tabs.md) |
+| Estado | `mergeable` |
+| Siguiente acción | Frontera reviewer verifica la CI del commit de transición y hace squash. Tras MERGED, frontera de cierre retoma T-109 |
+| Rama / PR | `codex/t-108-xlsx-v5` desde `main` · [PR #111](https://github.com/MatiasNicolasAcevedo/devnotes/pull/111) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -35,10 +35,5 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como dueño de T-107 para la aceptación final del PR #110 en MatiasNicolasAcevedo/devnotes. Sesión nueva y distinta de la implementer de corrección.
-LEER: AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md, docs/agents/merger.md y docs/tasks/T-107-mobile-notes.md (checkpoint y hallazgos de ronda 2).
-PRECONDICIÓN: ejecutá git fetch origin main codex/t-107-mobile-notes y gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup. Confirmá OPEN, listo, HEAD igual a origin/codex/t-107-mobile-notes y a git log -1 --format=%H origin/codex/t-107-mobile-notes -- docs/STATUS.md. Confirmá base 627c388e148beda64baa81fd4584ea8df85f8877 igual a origin/main y verify-required COMPLETED/SUCCESS en ese HEAD.
-ACCIÓN: verificá la evidencia del gate diario para B3 y B4 y que las conversaciones bloqueantes estén resueltas. El ciclo de revisión independiente terminó en la ronda 2. Si aceptás, hacé squash en el PR #110 con --match-head-commit ligado al SHA exacto verificado. Si falla una precondición, registrá el motivo y dejá el PR abierto.
-GATE: gate diario documentado sobre las fuentes y base de entrega, junto con verify-required verde para el HEAD que vas a integrar. FULL/STARTER: DIFERIDO POR EL DUEÑO. SP-06 en Android físico con teclado y zoom nativos sigue pendiente del dueño.
-SALIDA: confirmá el cierre con gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. T-108 queda pendiente hasta obtener MERGED con fecha y SHA válidos. Tras confirmarlo, entregá el prompt de T-108 para que la siguiente sesión concilie T-107.
+Frontera de cierre de S-118 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md (orden del 2026-11-28 sobre FULL/STARTER), docs/TESTING.md (Gates diferidos y Cómo se ejecuta un integrado ordenado por el dueño), docs/specs/S-118-notes-tabs.md y docs/tasks/T-108-xlsx-v5.md. PRECONDICIÓN: gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED y, tras git fetch origin main, git merge-base --is-ancestor "$(gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json mergeCommit --jq .mergeCommit.oid)" origin/main sale 0 en Git Bash. ACCIÓN: crea desde la plantilla la tarea T-109 (integrado final y ajustes de S-118) en codex/t-109-s118-integrated-gate desde main, concilia T-108 y pasá T-109 a in_progress en el primer commit. Por orden expresa del dueño corré una vez el integrado STARTER, que incluye el FULL de aplicación: COMPOSE_ENV_FILES=.env.example COMPOSE_PROJECT_NAME=starter-verify-t109 STARTER_E2E_PROJECT=starter-e2e-t109 STARTER_SERVER_TESTS=container bash scripts/verify.sh --starter, con log y exit. Corregí cada fallo en T-109 (rojo antes del arreglo) y repetí lo que falló. Recorré Notas, Historial y Exportar a 1280 y 375 px contra media/design/notes-tabs, actualizá el registro de gates de STATUS y publicá el PR para revisión independiente. SALIDA: PR con la evidencia del integrado y prompt del reviewer. Después del merge, el dueño recrea la base vacía de Render y empieza el uso productivo.
 ```

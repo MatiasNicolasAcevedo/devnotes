@@ -2,8 +2,8 @@ package com.example.devnotes.portability.xlsx;
 
 import static com.example.devnotes.portability.xlsx.XlsxErrorCode.IMPORT_INVALID_RECORD;
 import static com.example.devnotes.portability.xlsx.XlsxErrorCode.IMPORT_UNSUPPORTED_FORMAT;
-import static com.example.devnotes.portability.xlsx.XlsxTestBooks.DATE;
 import static com.example.devnotes.portability.xlsx.XlsxTestBooks.DOC;
+import static com.example.devnotes.portability.xlsx.XlsxTestBooks.FREE_NOTE_ID;
 import static com.example.devnotes.portability.xlsx.XlsxTestBooks.REF_ID;
 import static com.example.devnotes.portability.xlsx.XlsxTestBooks.VOICE_ID;
 import static com.example.devnotes.portability.xlsx.XlsxTestBooks.build;
@@ -46,8 +46,8 @@ class XlsxWorkbookReaderTest {
 
         assertThat(content.exportedAt()).isEqualTo(Instant.parse("2026-11-10T20:00:00.123456Z"));
         assertThat(content.records().references()).hasSize(1);
-        assertThat(content.records().dailyNotes()).hasSize(1);
-        assertThat(content.records().dailyVersions()).hasSize(1);
+        assertThat(content.records().freeNotes()).hasSize(1);
+        assertThat(content.records().imageTexts()).hasSize(1);
         assertThat(content.records().voiceNotes()).hasSize(1);
         assertThat(content.records().voiceNotes().get(0).text()).isEqualTo("Idea ficticia\n");
     }
@@ -55,11 +55,11 @@ class XlsxWorkbookReaderTest {
     @Test
     void integersAreAcceptedAsNumbersOrAsIntegerText() {
         List<RawSheet> sheets = validSheets();
-        sheet(sheets, "devnotes").rows.get(1).set(1, 1);
-        sheet(sheets, "devnotes").rows.get(6).set(1, 1);
+        sheet(sheets, "devnotes").rows.get(1).set(1, 5);
+        sheet(sheets, "devnotes").rows.get(4).set(1, 1);
         sheet(sheets, "voz").rows.get(1).set(1, "1");
         sheet(sheets, "voz").rows.get(1).set(2, "1");
-        sheet(sheets, "diarias").rows.get(1).set(1, 1.0);
+        sheet(sheets, "notas").rows.get(1).set(1, 1.0);
 
         assertThat(reader.read(build(sheets)).records().voiceNotes()).hasSize(1);
     }
@@ -99,25 +99,12 @@ class XlsxWorkbookReaderTest {
                 "voz",
                 VOICE_ID,
                 "{\"id\":\"" + VOICE_ID + "\",\"text\":\"x\",\"createdAt\":\"0001-01-01T00:00:00.000001Z\","
-                        + "\"updatedAt\":\"9999-12-31T23:59:59.999999Z\"}");
+                        + "\"updatedAt\":\"9999-12-31T23:59:59.999999Z\",\"space\":\"work\"}");
 
         PortabilityRecords records = reader.read(build(sheets)).records();
 
         assertThat(records.references().get(0).description()).hasSize(2000);
         assertThat(records.voiceNotes().get(0).createdAt()).isEqualTo(Instant.parse("0001-01-01T00:00:00.000001Z"));
-    }
-
-    @Test
-    void dailyNotePreservesHistoricallyInvertedInstants() {
-        List<RawSheet> sheets = validSheets();
-        String created = "2026-11-10T20:00:21.946Z";
-        String updated = "2026-11-10T20:00:21.002Z";
-        setRecord(sheets, "diarias", DATE, daily(DATE, DOC, created, updated));
-
-        var note = reader.read(build(sheets)).records().dailyNotes().getFirst();
-
-        assertThat(note.createdAt()).isEqualTo(Instant.parse(created));
-        assertThat(note.updatedAt()).isEqualTo(Instant.parse(updated));
     }
 
     @Test
@@ -164,8 +151,8 @@ class XlsxWorkbookReaderTest {
         return Stream.of(
                 mutation("otro formato", s -> meta(s, 0).set(1, "devnotes-csv")),
                 mutation("formato con otra capitalización", s -> meta(s, 0).set(1, "DevNotes-XLSX")),
-                mutation("versión 5", s -> meta(s, 1).set(1, "5")),
-                mutation("versión numérica 5", s -> meta(s, 1).set(1, 5)),
+                mutation("versión 6", s -> meta(s, 1).set(1, "6")),
+                mutation("versión numérica 6", s -> meta(s, 1).set(1, 6)),
                 mutation("versión 1.0", s -> meta(s, 1).set(1, "1.0")),
                 mutation("sin fila formato", s -> sheet(s, "devnotes").rows.remove(0)),
                 mutation("clave formato alterada", s -> meta(s, 0).set(0, "format")),
@@ -194,10 +181,10 @@ class XlsxWorkbookReaderTest {
     static Stream<Arguments> invalidStructures() {
         return Stream.of(
                 // Sheets
-                structure("hoja faltante", s -> s.remove(4), "voz", null),
-                structure("hoja intermedia faltante", s -> s.remove(2), "diarias", null),
+                structure("hoja faltante", s -> s.remove(4), "notas", null),
+                structure("hoja intermedia faltante", s -> s.remove(2), "voz", null),
                 structure("hoja extra", s -> s.add(new RawSheet("otra").row("x")), null, null),
-                structure("hojas desordenadas", s -> Collections.swap(s, 2, 3), "diarias", null),
+                structure("hojas desordenadas", s -> Collections.swap(s, 2, 3), "voz", null),
                 structure("hoja renombrada", s -> sheet(s, "voz").name = "Voz", "voz", null),
                 // devnotes sheet
                 structure("exportado_utc inválido", s -> meta(s, 2).set(1, "ayer"), "devnotes", 3),
@@ -212,14 +199,14 @@ class XlsxWorkbookReaderTest {
                 structure("tercera columna en devnotes", s -> meta(s, 2).add("x"), "devnotes", 3),
                 structure("fórmula en devnotes", s -> meta(s, 7).set(1, new Formula("1+1")), "devnotes", 8),
                 // Headers
-                structure("cabecera alterada", s -> data(s, "diarias", 0).set(4, "Texto"), "diarias", 1),
+                structure("cabecera alterada", s -> data(s, "notas", 0).set(4, "Texto"), "notas", 1),
                 structure("cabecera con columna extra", s -> data(s, "voz", 0).add("extra"), "voz", 1),
                 structure(
                         "cabecera con columna faltante", s -> data(s, "voz", 0).remove(6), "voz", 1),
                 structure(
                         "cabecera con columnas permutadas",
-                        s -> Collections.swap(data(s, "versiones", 0), 1, 2),
-                        "versiones",
+                        s -> Collections.swap(data(s, "imagen_textos", 0), 1, 2),
+                        "imagen_textos",
                         1),
                 structure("hoja sin cabecera", s -> sheet(s, "referencias").rows.clear(), "referencias", 1),
                 structure(
@@ -234,7 +221,7 @@ class XlsxWorkbookReaderTest {
     void sheetWithoutHeaderAndWithoutRecordsIsRejectedOnItsOwnSheet() {
         List<RawSheet> sheets = validSheets();
         sheet(sheets, "voz").rows.clear();
-        meta(sheets, 6).set(1, "0");
+        meta(sheets, 4).set(1, "0");
 
         XlsxCodecException error = reject(sheets);
 
@@ -310,7 +297,10 @@ class XlsxWorkbookReaderTest {
                                 row(VOICE_ID, 1, 2, voice("a".repeat(40_000)).substring(0, 30_001)),
                                 row(VOICE_ID, 2, 2, voice("a".repeat(40_000)).substring(30_001))),
                         2),
-                Arguments.of("celda más allá de la cabecera", rows(row(VOICE_ID, 1, 1, json, "t", T, T, "extra")), 2),
+                Arguments.of(
+                        "celda más allá de la cabecera",
+                        rows(row(VOICE_ID, 1, 1, json, "t", T, T, "Trabajo", "extra")),
+                        2),
                 Arguments.of("fórmula en dato_json", rows(row(VOICE_ID, 1, 1, new Formula("1+1"))), 2),
                 Arguments.of("fórmula en clave", rows(row(new Formula("A1"), 1, 1, json)), 2),
                 Arguments.of("fórmula en parte", rows(row(VOICE_ID, new Formula("1"), 1, json)), 2),
@@ -346,19 +336,17 @@ class XlsxWorkbookReaderTest {
                 record("campo faltante", "voz", VOICE_ID, "{\"id\":\"" + VOICE_ID + "\",\"text\":\"Idea\"}"),
                 record("campo null", "voz", VOICE_ID, voice("Idea").replace("\"Idea\"", "null")),
                 record("texto numérico", "voz", VOICE_ID, voice("Idea").replace("\"Idea\"", "7")),
-                record("campo content null en diaria", "diarias", DATE, daily(DATE, "null", T, T)),
+                record("campo content null en nota", "notas", FREE_NOTE_ID, note("null", T, T)),
                 record(
                         "campo extra en referencia",
                         "referencias",
                         REF_ID,
                         reference("t", "d", T, T).replace("}", ",\"ownerId\":\"x\"}")),
                 record(
-                        "campo extra en diaria",
-                        "diarias",
-                        DATE,
-                        daily(DATE, DOC, T, T).replace("{\"date\"", "{\"revision\":1,\"date\"")),
-                record("savedAt faltante", "versiones", DATE, "{\"date\":\"" + DATE + "\",\"content\":" + DOC + "}"),
-                record("versión con campos de nota", "versiones", DATE, daily(DATE, DOC, T, T)),
+                        "campo extra en nota",
+                        "notas",
+                        FREE_NOTE_ID,
+                        note(DOC, T, T).replace("{\"", "{\"revision\":1,\"")),
                 // Identifiers and keys
                 record(
                         "UUID en mayúsculas",
@@ -371,13 +359,6 @@ class XlsxWorkbookReaderTest {
                         VOICE_ID.replace("-", ""),
                         voice("Idea").replace(VOICE_ID, VOICE_ID.replace("-", ""))),
                 record("clave distinta del id", "voz", "01900000-0000-7000-8000-000000000999", voice("Idea")),
-                record("clave distinta de la fecha", "diarias", "2026-10-20", daily(DATE, DOC, T, T)),
-                // Dates
-                record("fecha inexistente", "diarias", "2026-02-30", daily("2026-02-30", DOC, T, T)),
-                record("fecha sin ceros", "diarias", "2026-2-3", daily("2026-2-3", DOC, T, T)),
-                record("año cero", "diarias", "0000-01-01", daily("0000-01-01", DOC, T, T)),
-                record("año de cinco dígitos", "diarias", "10000-01-01", daily("10000-01-01", DOC, T, T)),
-                record("fecha con hora", "diarias", DATE + "T00:00:00Z", daily(DATE + "T00:00:00Z", DOC, T, T)),
                 // Instants
                 record("instante sin Z", "voz", VOICE_ID, voice("Idea", "2026-10-19T12:00:00", T)),
                 record("instante con offset", "voz", VOICE_ID, voice("Idea", "2026-10-19T12:00:00+00:00", T)),
@@ -405,16 +386,11 @@ class XlsxWorkbookReaderTest {
                         VOICE_ID,
                         voice("Idea").replace("\"2026-11-01T09:00:00Z\"", "1760000000")),
                 record(
-                        "savedAt inválido",
-                        "versiones",
-                        DATE,
-                        "{\"date\":\"" + DATE + "\",\"content\":" + DOC + ",\"savedAt\":\"hoy\"}"),
-                record(
                         "referencia con updatedAt anterior",
                         "referencias",
                         REF_ID,
                         reference("t", "d", "2026-10-19T12:00:01Z", T)),
-                record("updatedAt de diaria inválido", "diarias", DATE, daily(DATE, DOC, T, "hoy")),
+                record("updatedAt de nota inválido", "notas", FREE_NOTE_ID, note(DOC, T, "hoy")),
                 // Reference rules (S-003/S-106)
                 record("título vacío", "referencias", REF_ID, reference("", "d", T, T)),
                 record("título solo espacios", "referencias", REF_ID, reference("   ", "d", T, T)),
@@ -431,114 +407,64 @@ class XlsxWorkbookReaderTest {
                 record("voz con CRLF sin normalizar", "voz", VOICE_ID, voice("a\\r\\nb")),
                 record("voz con NUL", "voz", VOICE_ID, voice("a\\u0000b")),
                 record("voz con sustituto suelto", "voz", VOICE_ID, voice("a\\udc00b")),
-                // Daily content rules (S-101/S-102/S-103/S-106)
-                record("contenido que no es objeto", "diarias", DATE, daily(DATE, "\"texto\"", T, T)),
-                record(
-                        "documento sin bloques",
-                        "diarias",
-                        DATE,
-                        daily(DATE, "{\"type\":\"doc\",\"content\":[]}", T, T)),
+                // Note document rules
+                record("contenido que no es objeto", "notas", FREE_NOTE_ID, note("\"texto\"", T, T)),
+                record("documento sin bloques", "notas", FREE_NOTE_ID, note("{\"type\":\"doc\",\"content\":[]}", T, T)),
                 record(
                         "bloque no permitido",
-                        "diarias",
-                        DATE,
-                        daily(DATE, "{\"type\":\"doc\",\"content\":[{\"type\":\"heading\"}]}", T, T)),
+                        "notas",
+                        FREE_NOTE_ID,
+                        note("{\"type\":\"doc\",\"content\":[{\"type\":\"heading\"}]}", T, T)),
                 record(
                         "separador con ancho inválido",
-                        "diarias",
-                        DATE,
-                        daily(
-                                DATE,
+                        "notas",
+                        FREE_NOTE_ID,
+                        note(
                                 "{\"type\":\"doc\",\"content\":[{\"type\":\"separator\",\"attrs\":{\"width\":30}}]}",
                                 T,
                                 T)),
                 record(
                         "enlace con esquema no permitido",
-                        "diarias",
-                        DATE,
-                        daily(
-                                DATE,
+                        "notas",
+                        FREE_NOTE_ID,
+                        note(
                                 "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"a\","
                                         + "\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"javascript:alert(1)\"}}]}]}]}",
                                 T,
                                 T)),
                 record(
                         "átomo con UUID en mayúsculas",
-                        "diarias",
-                        DATE,
-                        daily(
-                                DATE,
+                        "notas",
+                        FREE_NOTE_ID,
+                        note(
                                 "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"reference\","
                                         + "\"attrs\":{\"id\":\"" + upper + "\"}}]}]}",
                                 T,
                                 T)),
-                record("101 átomos de referencia", "diarias", DATE, daily(DATE, documentWithReferences(101), T, T)),
-                record(
-                        "texto de nota con salto de línea",
-                        "diarias",
-                        DATE,
-                        daily(
-                                DATE,
-                                "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"a\\nb\"}]}]}",
-                                T,
-                                T)),
+                record("101 átomos de referencia", "notas", FREE_NOTE_ID, note(documentWithReferences(101), T, T)),
                 record(
                         "texto de nota con NUL",
-                        "diarias",
-                        DATE,
-                        daily(
-                                DATE,
+                        "notas",
+                        FREE_NOTE_ID,
+                        note(
                                 "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"a\\u0000b\"}]}]}",
                                 T,
-                                T)),
-                record(
-                        "versión con documento inválido",
-                        "versiones",
-                        DATE,
-                        "{\"date\":\"" + DATE + "\",\"content\":{\"type\":\"doc\"},\"savedAt\":\"" + T + "\"}"));
+                                T)));
     }
 
     @Test
     void documentWithOneHundredReferenceAtomsIsAccepted() {
         List<RawSheet> sheets = validSheets();
-        String json = daily(DATE, documentWithReferences(100), T, T);
-        RawSheet daily = sheet(sheets, "diarias");
-        daily.rows.remove(1);
+        String json = note(documentWithReferences(100), T, T);
+        RawSheet notes = sheet(sheets, "notas");
+        notes.rows.remove(1);
         for (int i = 0; i * 30_000 < json.length(); i++) {
             int parts = (json.length() + 29_999) / 30_000;
-            daily.row(DATE, i + 1, parts, json.substring(i * 30_000, Math.min(json.length(), (i + 1) * 30_000)));
+            notes.row(
+                    FREE_NOTE_ID, i + 1, parts, json.substring(i * 30_000, Math.min(json.length(), (i + 1) * 30_000)));
         }
 
-        assertThat(reader.read(build(sheets)).records().dailyNotes()).hasSize(1);
-    }
-
-    @Test
-    void versionWithoutItsDailyNoteIsRejected() {
-        List<RawSheet> sheets = validSheets();
-        setRecord(
-                sheets,
-                "versiones",
-                "2026-10-20",
-                "{\"date\":\"2026-10-20\",\"content\":" + DOC + ",\"savedAt\":\"" + T + "\"}");
-
-        XlsxCodecException error = reject(sheets);
-
-        assertThat(error.getCode()).isEqualTo(IMPORT_INVALID_RECORD);
-        assertThat(error.getSheet()).isEqualTo("versiones");
-        assertThat(error.getRow()).isEqualTo(2);
-    }
-
-    @Test
-    void secondVersionForTheSameDateIsRejected() {
-        List<RawSheet> sheets = validSheets();
-        sheet(sheets, "versiones")
-                .row(DATE, 1, 1, "{\"date\":\"" + DATE + "\",\"content\":" + DOC + ",\"savedAt\":\"" + T + "\"}");
-        meta(sheets, 5).set(1, "2");
-
-        XlsxCodecException error = reject(sheets);
-
-        assertThat(error.getSheet()).isEqualTo("versiones");
-        assertThat(error.getRow()).isEqualTo(3);
+        assertThat(reader.read(build(sheets)).records().freeNotes()).hasSize(1);
     }
 
     @Test
@@ -547,7 +473,7 @@ class XlsxWorkbookReaderTest {
         String other = "01900000-0000-7000-8000-000000000202";
         String bad = voice("").replace(VOICE_ID, other);
         sheet(sheets, "voz").row(other, 1, 2, bad.substring(0, 20)).row(other, 2, 2, bad.substring(20));
-        meta(sheets, 6).set(1, "2");
+        meta(sheets, 4).set(1, "2");
 
         XlsxCodecException error = reject(sheets);
 
@@ -571,7 +497,7 @@ class XlsxWorkbookReaderTest {
                     instant));
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        new XlsxWorkbookWriter().write(new PortabilityRecords(List.of(), List.of(), List.of(), voice), instant, out);
+        new XlsxWorkbookWriter().write(new PortabilityRecords(List.of(), voice, List.of(), List.of()), instant, out);
 
         if (count == 10_000) {
             assertThat(reader.read(out.toByteArray()).records().voiceNotes()).hasSize(10_000);
@@ -661,16 +587,16 @@ class XlsxWorkbookReaderTest {
 
     private static String voice(String text, String createdAt, String updatedAt) {
         return "{\"id\":\"" + VOICE_ID + "\",\"text\":\"" + text + "\",\"createdAt\":\"" + createdAt
-                + "\",\"updatedAt\":\"" + updatedAt + "\"}";
+                + "\",\"updatedAt\":\"" + updatedAt + "\",\"space\":\"work\"}";
     }
 
     private static String reference(String title, String description, String createdAt, String updatedAt) {
         return "{\"id\":\"" + REF_ID + "\",\"title\":\"" + title + "\",\"description\":\"" + description
-                + "\",\"createdAt\":\"" + createdAt + "\",\"updatedAt\":\"" + updatedAt + "\"}";
+                + "\",\"createdAt\":\"" + createdAt + "\",\"updatedAt\":\"" + updatedAt + "\",\"space\":\"work\"}";
     }
 
-    private static String daily(String date, String content, String createdAt, String updatedAt) {
-        return "{\"date\":\"" + date + "\",\"content\":" + content + ",\"createdAt\":\"" + createdAt
+    private static String note(String content, String createdAt, String updatedAt) {
+        return "{\"title\":\"Nota\",\"document\":" + content + ",\"space\":\"work\",\"createdAt\":\"" + createdAt
                 + "\",\"updatedAt\":\"" + updatedAt + "\"}";
     }
 

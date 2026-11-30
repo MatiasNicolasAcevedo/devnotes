@@ -40,15 +40,15 @@ class PortabilityExportServiceTest {
         byte[] exact = XlsxTestBooks.atByteSize(compressed, 0);
         byte[] excess = XlsxTestBooks.atByteSize(compressed, 1);
         doAnswer(call -> {
-                    call.<OutputStream>getArgument(8).write(exact);
+                    call.<OutputStream>getArgument(6).write(exact);
                     return null;
                 })
                 .doAnswer(call -> {
-                    call.<OutputStream>getArgument(8).write(excess);
+                    call.<OutputStream>getArgument(6).write(excess);
                     return null;
                 })
                 .when(writer)
-                .write(any(), any(), any(), any(), any(), any(), any(), any(), any());
+                .write(any(), any(), any(), any(), any(), any(), any());
 
         var out = new ByteArrayOutputStream();
         Set<Path> before = exportFiles();

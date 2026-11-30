@@ -2,9 +2,7 @@ package com.example.devnotes.freenote;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.example.devnotes.daily.domain.DailyContent;
 import com.example.devnotes.freenote.application.FreeNoteService;
 import com.example.devnotes.freenote.domain.FreeNoteDocument;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -53,7 +51,6 @@ class FreeNoteDocumentTest {
                 {"type":"paragraph"},
                 {"type":"paragraph","content":[]}
                 """.formatted(REFERENCE, width));
-        assertThat(DailyContent.validate(daily).getTree()).isEqualTo(daily);
         assertThat(FreeNoteDocument.read(FreeNoteDocument.validate(daily))).isEqualTo(daily);
     }
 
@@ -78,7 +75,6 @@ class FreeNoteDocumentTest {
         }
 
         assertThat(JSON.writeValueAsBytes(daily)).hasSize(1_054_026);
-        assertThat(DailyContent.validate(daily).getTree()).isEqualTo(daily);
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> FreeNoteDocument.validate(daily))
                 .withMessageContaining("1 MiB");
@@ -160,7 +156,7 @@ class FreeNoteDocumentTest {
     }
 
     @Test
-    void preservesSimpleListsAndKeepsTheDailySchemaSeparate() throws Exception {
+    void preservesSimpleLists() throws Exception {
         var lists = JSON.readTree("""
                 {"type":"doc","content":[
                   {"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph"}]}]},
@@ -172,13 +168,11 @@ class FreeNoteDocumentTest {
                 ]}
                 """);
         assertThat(FreeNoteDocument.read(FreeNoteDocument.validate(lists))).isEqualTo(lists);
-        assertThatThrownBy(() -> DailyContent.validate(lists)).isInstanceOf(DailyContent.DailyContentException.class);
-        assertThat(DailyContent.validate(document("Diario anterior"))).isNotNull();
     }
 
     @ParameterizedTest
     @ValueSource(ints = {1, 2, 3})
-    void preservesHeadingsAndBoldWithoutExtendingTheDailySchema(int level) throws Exception {
+    void preservesHeadingsAndBold(int level) throws Exception {
         var bold = """
                 {"type":"paragraph","content":[{"type":"text","text":"Detalle","marks":[{"type":"bold"}]}]}
                 """;
@@ -190,10 +184,6 @@ class FreeNoteDocumentTest {
                 """.formatted(bold);
         var formatted = readBlocks(heading + "," + bold + "," + list);
         assertThat(FreeNoteDocument.read(FreeNoteDocument.validate(formatted))).isEqualTo(formatted);
-        assertThatThrownBy(() -> DailyContent.validate(readBlocks(heading)))
-                .isInstanceOf(DailyContent.DailyContentException.class);
-        assertThatThrownBy(() -> DailyContent.validate(readBlocks(bold)))
-                .isInstanceOf(DailyContent.DailyContentException.class);
     }
 
     @ParameterizedTest
@@ -257,13 +247,12 @@ class FreeNoteDocumentTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"json", "sql", "text"})
-    void preservesCodeExactlyAndRejectsItInDailyDocuments(String language) throws Exception {
+    void preservesCodeExactly(String language) throws Exception {
         var code = JSON.readTree("""
                 {"type":"doc","content":[{"type":"codeBlock","attrs":{"language":"%s"},
                   "content":[{"type":"text","text":"\\n  incompleto\\t\\r\\n  "}]}]}
                 """.formatted(language));
         assertThat(FreeNoteDocument.read(FreeNoteDocument.validate(code))).isEqualTo(code);
-        assertThatThrownBy(() -> DailyContent.validate(code)).isInstanceOf(DailyContent.DailyContentException.class);
     }
 
     @ParameterizedTest
@@ -326,6 +315,50 @@ class FreeNoteDocumentTest {
             content.addObject().put("type", "paragraph");
         }
         return doc;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"""
+        {"type":"reference"}
+        """, """
+        {"type":"reference","attrs":{}}
+        """, """
+        {"type":"reference","attrs":{"id":null}}
+        """, """
+        {"type":"reference","attrs":{"id":42}}
+        """, """
+        {"type":"reference","attrs":{"id":"01900000000070008000000000000101"}}
+        """, """
+        {"type":"reference","attrs":{"id":"01900000-0000-7000-8000-000000000101","title":"Extra"}}
+        """, """
+        {"type":"reference","attrs":{"id":"01900000-0000-7000-8000-000000000101"},"marks":[]}
+        """, """
+        {"type":"reference","attrs":{"id":"01900000-0000-7000-8000-000000000101"},"content":[]}
+        """})
+    void rejectsMalformedReferenceAtoms(String inline) throws Exception {
+        var document = readBlocks("""
+                {"type":"paragraph","content":[%s]}
+                """.formatted(inline));
+        assertThatIllegalArgumentException().isThrownBy(() -> FreeNoteDocument.validate(document));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"""
+        {"type":"link"}
+        """, """
+        {"type":"link","attrs":{}}
+        """, """
+        {"type":"link","attrs":{"href":42}}
+        """, """
+        {"type":"link","attrs":{"href":"https://example.test","title":"Extra"}}
+        """, """
+        {"type":"link","attrs":{"href":"https://example.test"},"extra":true}
+        """})
+    void rejectsMalformedLinkMarks(String mark) throws Exception {
+        var document = readBlocks("""
+                {"type":"paragraph","content":[{"type":"text","text":"Link","marks":[%s]}]}
+                """.formatted(mark));
+        assertThatIllegalArgumentException().isThrownBy(() -> FreeNoteDocument.validate(document));
     }
 
     @Test

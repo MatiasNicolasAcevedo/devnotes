@@ -2,8 +2,7 @@ package com.example.devnotes.portability.application;
 
 import com.example.devnotes.portability.persistence.PortabilityWriteRepository;
 import com.example.devnotes.portability.xlsx.PortabilityRecords;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyNoteRecord;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyVersionRecord;
+import com.example.devnotes.portability.xlsx.PortabilityRecords.FreeNoteRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.ReferenceRecord;
 import com.example.devnotes.portability.xlsx.XlsxWorkbookContent;
 import com.example.devnotes.portability.xlsx.XlsxWorkbookReader;
@@ -12,7 +11,6 @@ import com.example.devnotes.shared.space.PrivateSpace;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -36,7 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class PortabilityImportService {
 
-    /** Summary of a valid file: its format version (1 to 4), counts and whether the account can receive it. */
+    /** Summary of a valid file: its format version, counts and whether the account can receive it. */
     public record ImportPreview(
             int version, Instant exportedAt, Counts counts, SpaceCounts countsBySpace, boolean accountEmpty) {}
 
@@ -45,9 +43,6 @@ public class PortabilityImportService {
 
     /** What an import wrote, globally and by space. */
     public record ImportResult(Counts counts, SpaceCounts countsBySpace) {}
-
-    /** The key of a daily note and of its version (S-109): the same date exists once per space. */
-    private record SpaceDate(PrivateSpace space, LocalDate date) {}
 
     private final XlsxWorkbookReader reader;
     private final PortabilityWriteRepository repository;
@@ -114,38 +109,18 @@ public class PortabilityImportService {
         }
         repository.insertReferences(ownerId, newReferenceIds, records.references());
 
-        Map<SpaceDate, UUID> noteIds = new HashMap<>();
-        List<UUID> newNoteIds = newIds(records.dailyNotes().size());
-        List<DailyNoteRecord> notes = new ArrayList<>(newNoteIds.size());
-        for (int i = 0; i < newNoteIds.size(); i++) {
-            DailyNoteRecord note = records.dailyNotes().get(i);
-            noteIds.put(new SpaceDate(note.space(), note.date()), newNoteIds.get(i));
-            notes.add(new DailyNoteRecord(
-                    note.space(),
-                    note.date(),
-                    rewritten(note.content(), referenceIds.get(note.space())),
-                    note.createdAt(),
-                    note.updatedAt()));
-        }
-        repository.insertDailyNotes(ownerId, newNoteIds, notes);
-
-        List<DailyVersionRecord> versions =
-                new ArrayList<>(records.dailyVersions().size());
-        List<UUID> versionNoteIds = new ArrayList<>(records.dailyVersions().size());
-        for (DailyVersionRecord version : records.dailyVersions()) {
-            // The reader guarantees a daily note of the same space and date for every version.
-            versionNoteIds.add(Objects.requireNonNull(noteIds.get(new SpaceDate(version.space(), version.date()))));
-            versions.add(new DailyVersionRecord(
-                    version.space(),
-                    version.date(),
-                    rewritten(version.content(), referenceIds.get(version.space())),
-                    version.savedAt()));
-        }
-        repository.insertDailyVersions(newIds(versions.size()), versionNoteIds, versions);
-
         repository.insertVoiceNotes(ownerId, newIds(records.voiceNotes().size()), records.voiceNotes());
         repository.insertImageTexts(ownerId, newIds(records.imageTexts().size()), records.imageTexts());
-        repository.insertFreeNotes(ownerId, newIds(records.freeNotes().size()), records.freeNotes());
+        List<FreeNoteRecord> notes = records.freeNotes().stream()
+                .map(note -> new FreeNoteRecord(
+                        note.space(),
+                        note.id(),
+                        note.title(),
+                        rewritten(note.document(), referenceIds.get(note.space())),
+                        note.createdAt(),
+                        note.updatedAt()))
+                .toList();
+        repository.insertFreeNotes(ownerId, newIds(notes.size()), notes);
     }
 
     /**
@@ -183,14 +158,12 @@ public class PortabilityImportService {
     private static Counts counts(PortabilityRecords records) {
         return new Counts(
                 records.references().size(),
-                records.dailyNotes().size(),
-                records.dailyVersions().size(),
                 records.voiceNotes().size(),
                 records.imageTexts().size(),
                 records.freeNotes().size());
     }
 
-    /** Counts of each space. A version 1 book is read as Trabajo, so its Personal counts are zero. */
+    /** Counts of each private space. */
     private static SpaceCounts countsBySpace(PortabilityRecords records) {
         return new SpaceCounts(countsOf(records, PrivateSpace.WORK), countsOf(records, PrivateSpace.PERSONAL));
     }
@@ -198,12 +171,6 @@ public class PortabilityImportService {
     private static Counts countsOf(PortabilityRecords records, PrivateSpace space) {
         return new Counts(
                 (int) records.references().stream()
-                        .filter(record -> record.space() == space)
-                        .count(),
-                (int) records.dailyNotes().stream()
-                        .filter(record -> record.space() == space)
-                        .count(),
-                (int) records.dailyVersions().stream()
                         .filter(record -> record.space() == space)
                         .count(),
                 (int) records.voiceNotes().stream()

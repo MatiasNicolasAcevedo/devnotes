@@ -47,21 +47,14 @@ public class PortabilityController {
     private static final String FILE_PART = "file";
     private static final String IMPORT_FORMAT = "devnotes-xlsx";
 
-    /** Counts of a workbook, including zero counts for collections absent in older versions. */
-    public record ImportCounts(
-            int references, int dailyNotes, int dailyVersions, int voiceNotes, int imageTexts, int freeNotes) {
+    /** Counts of the collections included in the workbook. */
+    public record ImportCounts(int references, int voiceNotes, int imageTexts, int freeNotes) {
         static ImportCounts of(Counts counts) {
-            return new ImportCounts(
-                    counts.references(),
-                    counts.dailyNotes(),
-                    counts.dailyVersions(),
-                    counts.voiceNotes(),
-                    counts.imageTexts(),
-                    counts.freeNotes());
+            return new ImportCounts(counts.references(), counts.voiceNotes(), counts.imageTexts(), counts.freeNotes());
         }
     }
 
-    /** Counts of each private space (S-109); for a version 1 book Personal is zero. */
+    /** Counts of each private space (S-109). */
     public record CountsBySpace(ImportCounts work, ImportCounts personal) {
         static CountsBySpace of(SpaceCounts counts) {
             return new CountsBySpace(ImportCounts.of(counts.work()), ImportCounts.of(counts.personal()));
@@ -89,9 +82,8 @@ public class PortabilityController {
     @GetMapping("/export")
     @Operation(
             summary = "Descarga los datos de la cuenta en .xlsx",
-            description =
-                    "Libro devnotes-xlsx v4 con referencias, notas diarias, versiones, voz, textos de Imagen y notas libres de "
-                            + "Trabajo y Personal. No admite filtro por espacio.")
+            description = "Libro devnotes-xlsx v5 con referencias, voz, textos de Imagen y notas actuales de "
+                    + "Trabajo y Personal. El historial queda fuera del respaldo.")
     @ApiResponse(
             responseCode = "200",
             description = "Adjunto devnotes-YYYY-MM-DD.xlsx (fecha UTC de exportación)",
@@ -136,8 +128,7 @@ public class PortabilityController {
             description = "Multipart con exactamente una parte file de 1 a 10 485 760 bytes. No modifica la cuenta.")
     @ApiResponse(
             responseCode = "200",
-            description =
-                    "Versión leída (1, 2, 3 o 4), conteos totales y por espacio, y si la cuenta está vacía en ambos")
+            description = "Versión 5, conteos totales y por espacio, y si la cuenta está vacía en ambos")
     @ApiResponse(
             responseCode = "400",
             description = "IMPORT_INVALID_FILE, IMPORT_UNSUPPORTED_FORMAT o IMPORT_INVALID_RECORD (con sheet y row)",
@@ -171,9 +162,8 @@ public class PortabilityController {
     @SecurityRequirement(name = AuthOpenApi.CSRF_HEADER)
     @Operation(
             summary = "Importa un .xlsx en la cuenta vacía de la sesión",
-            description =
-                    "Todo o nada. Recrea referencias, notas diarias, versiones, voz, textos de Imagen y notas libres con IDs nuevos, "
-                            + "cada registro en el espacio del archivo; un libro v1 entra en Trabajo.")
+            description = "Acepta solo v5. Recrea referencias, voz, textos de Imagen y notas con IDs nuevos, "
+                    + "cada registro en el espacio del archivo, en una sola transacción.")
     @ApiResponse(responseCode = "201", description = "Conteos importados, totales y por espacio")
     @ApiResponse(
             responseCode = "400",

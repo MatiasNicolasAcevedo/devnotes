@@ -3,8 +3,7 @@ package com.example.devnotes.portability.xlsx;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyNoteRecord;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyVersionRecord;
+import com.example.devnotes.portability.xlsx.PortabilityRecords.FreeNoteRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.ReferenceRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.VoiceNoteRecord;
 import com.example.devnotes.shared.space.PrivateSpace;
@@ -15,7 +14,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -47,30 +45,26 @@ class XlsxWorkbookRoundTripTest {
 
         XlsxWorkbookContent content = reader.read(file);
 
-        assertThat(content.version()).isEqualTo(4);
+        assertThat(content.version()).isEqualTo(5);
         assertThat(content.exportedAt()).isEqualTo(EXPORTED);
         assertThat(content.records()).isEqualTo(PortabilityRecords.empty());
-        assertThat(sheetNames(file))
-                .containsExactly(
-                        "devnotes", "referencias", "diarias", "versiones", "voz", "imagen_textos", "notas_libres");
+        assertThat(sheetNames(file)).containsExactly("devnotes", "referencias", "voz", "imagen_textos", "notas");
         assertThat(texts(rawRows(file, 0)))
                 .containsExactly(
                         List.of("formato", "devnotes-xlsx"),
-                        List.of("version", "4"),
+                        List.of("version", "5"),
                         List.of("exportado_utc", "2026-11-10T20:00:20.973456Z"),
                         List.of("referencias", "0"),
-                        List.of("diarias", "0"),
-                        List.of("versiones", "0"),
                         List.of("voz", "0"),
                         List.of("imagen_textos", "0"),
-                        List.of("notas_libres", "0"),
+                        List.of("notas", "0"),
                         List.of(
                                 "aviso",
                                 "Respaldo de DevNotes. La importación usa solo la columna dato_json; no editar."));
         assertThat(texts(rawRows(file, 1))).containsExactly(XlsxFormat.HEADER_REFERENCES);
-        assertThat(texts(rawRows(file, 2))).containsExactly(XlsxFormat.HEADER_DAILY);
-        assertThat(texts(rawRows(file, 3))).containsExactly(XlsxFormat.HEADER_VERSIONS);
-        assertThat(texts(rawRows(file, 4))).containsExactly(XlsxFormat.HEADER_VOICE);
+        assertThat(texts(rawRows(file, 2))).containsExactly(XlsxFormat.HEADER_VOICE);
+        assertThat(texts(rawRows(file, 3))).containsExactly(XlsxFormat.HEADER_IMAGE_TEXTS);
+        assertThat(texts(rawRows(file, 4))).containsExactly(XlsxFormat.HEADER_NOTES);
     }
 
     @Test
@@ -83,28 +77,22 @@ class XlsxWorkbookRoundTripTest {
                 + "{\"type\":\"paragraph\"}]}");
         PortabilityRecords records = new PortabilityRecords(
                 List.of(new ReferenceRecord(PrivateSpace.WORK, REF, "Runbook", "", T1, T2)),
-                List.of(new DailyNoteRecord(PrivateSpace.WORK, LocalDate.parse("2026-10-19"), document, T1, T2)),
-                List.of(new DailyVersionRecord(PrivateSpace.WORK, LocalDate.parse("2026-10-19"), document, T2)),
-                List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE, "Idea ficticia\n", T1, T1)));
+                List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE, "Idea ficticia\n", T1, T1)),
+                List.of(),
+                List.of(new FreeNoteRecord(PrivateSpace.WORK, REF, "Nota", document, T1, T2)));
 
         byte[] file = write(records);
 
         assertThat(reader.read(file).records()).isEqualTo(records);
-        List<Row> daily = rawRows(file, 2);
-        assertThat(daily.get(1).getCell(0).asString()).isEqualTo("work:2026-10-19");
-        assertThat(daily.get(1).getCell(1).getType()).isEqualTo(CellType.NUMBER);
-        assertThat(daily.get(1).getCell(1).asNumber().intValueExact()).isEqualTo(1);
-        assertThat(daily.get(1).getCell(2).asNumber().intValueExact()).isEqualTo(1);
-        assertThat(daily.get(1).getCell(3).asString())
-                .isEqualTo(
-                        "{\"date\":\"2026-10-19\",\"content\":" + document
-                                + ",\"createdAt\":\"2026-10-19T12:00:00.123456Z\",\"updatedAt\":\"2026-10-19T12:30:00Z\",\"space\":\"work\"}");
-        // Readable text: visible text, unresolved reference placeholder and an empty line per separator.
-        assertThat(daily.get(1).getCell(4).asString()).isEqualTo("Ver docs[Referencia no disponible]\n\n");
-        assertThat(daily.get(1).getCell(5).asString()).isEqualTo("2026-10-19T12:00:00.123456Z");
-        assertThat(daily.get(1).getCell(6).asString()).isEqualTo("2026-10-19T12:30:00Z");
-        List<Row> versions = rawRows(file, 3);
-        assertThat(versions.get(1).getCell(5).asString()).isEqualTo("2026-10-19T12:30:00Z");
+        List<Row> notes = rawRows(file, 4);
+        assertThat(notes.get(1).getCell(0).asString()).isEqualTo(REF.toString());
+        assertThat(notes.get(1).getCell(1).getType()).isEqualTo(CellType.NUMBER);
+        assertThat(notes.get(1).getCell(1).asNumber().intValueExact()).isEqualTo(1);
+        assertThat(notes.get(1).getCell(2).asNumber().intValueExact()).isEqualTo(1);
+        assertThat(notes.get(1).getCell(4).asString()).isEqualTo("Nota");
+        assertThat(notes.get(1).getCell(5).asString()).isEqualTo("Ver docs[Referencia no disponible]\n\n");
+        assertThat(notes.get(1).getCell(6).asString()).isEqualTo("2026-10-19T12:00:00.123456Z");
+        assertThat(notes.get(1).getCell(7).asString()).isEqualTo("2026-10-19T12:30:00Z");
         List<Row> references = rawRows(file, 1);
         assertThat(references.get(1).getCell(4).asString()).isEqualTo("Runbook");
         assertThat(references.get(1).getCell(0).asString()).isEqualTo(XlsxTestBooks.REF_ID);
@@ -115,9 +103,9 @@ class XlsxWorkbookRoundTripTest {
         Instant nanos = Instant.parse("2026-10-19T12:00:00.123456789Z");
         PortabilityRecords records = new PortabilityRecords(
                 List.of(),
+                List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE, "x", nanos, nanos)),
                 List.of(),
-                List.of(),
-                List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE, "x", nanos, nanos)));
+                List.of());
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         writer.write(records, nanos, out);
 
@@ -132,11 +120,11 @@ class XlsxWorkbookRoundTripTest {
         // {"id":"<36>","text":" is 53 units, so the pair starts at index 29 999 of the JSON.
         String text = "a".repeat(29_999 - 53) + PAIR + "b".repeat(15_000);
         PortabilityRecords records = new PortabilityRecords(
-                List.of(), List.of(), List.of(), List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE, text, T1, T2)));
+                List.of(), List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE, text, T1, T2)), List.of(), List.of());
 
         byte[] file = write(records);
 
-        List<Row> rows = rawRows(file, 4);
+        List<Row> rows = rawRows(file, 2);
         assertThat(rows).hasSize(3);
         String first = rows.get(1).getCell(3).asString();
         String second = rows.get(2).getCell(3).asString();
@@ -159,7 +147,7 @@ class XlsxWorkbookRoundTripTest {
         String text = "áé ".repeat(16_666) + "zz";
         assertThat(text).hasSize(50_000);
         PortabilityRecords records = new PortabilityRecords(
-                List.of(), List.of(), List.of(), List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE, text, T1, T2)));
+                List.of(), List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE, text, T1, T2)), List.of(), List.of());
 
         assertThat(reader.read(write(records)).records()).isEqualTo(records);
     }
@@ -182,9 +170,9 @@ class XlsxWorkbookRoundTripTest {
                                                                 .put("text", odd)))));
         PortabilityRecords records = new PortabilityRecords(
                 List.of(new ReferenceRecord(PrivateSpace.WORK, REF, odd, odd, T1, T2)),
-                List.of(new DailyNoteRecord(PrivateSpace.WORK, LocalDate.parse("2026-10-19"), document, T1, T2)),
+                List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE, odd + "\n", T1, T2)),
                 List.of(),
-                List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE, odd + "\n", T1, T2)));
+                List.of(new FreeNoteRecord(PrivateSpace.WORK, REF, "Nota", document, T1, T2)));
 
         byte[] file = write(records);
 
@@ -192,7 +180,7 @@ class XlsxWorkbookRoundTripTest {
         String readable = "a�b�c�d\u007Fe\te";
         assertThat(rawRows(file, 1).get(1).getCell(4).asString()).isEqualTo(readable);
         assertThat(rawRows(file, 1).get(1).getCell(5).asString()).isEqualTo(readable);
-        assertThat(rawRows(file, 2).get(1).getCell(4).asString()).isEqualTo(readable);
+        assertThat(rawRows(file, 4).get(1).getCell(5).asString()).isEqualTo(readable);
     }
 
     @Test
@@ -206,7 +194,7 @@ class XlsxWorkbookRoundTripTest {
             references.add(new ReferenceRecord(
                     PrivateSpace.WORK, id, risky.get(i).trim(), risky.get(i).trim(), T1, T2));
         }
-        PortabilityRecords records = new PortabilityRecords(references, List.of(), List.of(), voice);
+        PortabilityRecords records = new PortabilityRecords(references, voice, List.of(), List.of());
 
         byte[] file = write(records);
 
@@ -221,7 +209,7 @@ class XlsxWorkbookRoundTripTest {
                 }
             }
         }
-        List<Row> rows = rawRows(file, 4);
+        List<Row> rows = rawRows(file, 2);
         for (int i = 0; i < risky.size(); i++) {
             assertThat(rows.get(i + 1).getCell(4).asString()).isEqualTo(risky.get(i));
         }
@@ -231,11 +219,11 @@ class XlsxWorkbookRoundTripTest {
     void whitespaceAtFragmentBordersIsPreserved() throws IOException {
         String text = "a".repeat(30_000 - 53 - 2) + "    " + "b".repeat(10) + "\n";
         PortabilityRecords records = new PortabilityRecords(
-                List.of(), List.of(), List.of(), List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE, text, T1, T2)));
+                List.of(), List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE, text, T1, T2)), List.of(), List.of());
 
         byte[] file = write(records);
 
-        List<Row> rows = rawRows(file, 4);
+        List<Row> rows = rawRows(file, 2);
         assertThat(rows.get(1).getCell(3).asString()).endsWith("  ");
         assertThat(rows.get(2).getCell(3).asString()).startsWith("  ");
         assertThat(reader.read(file).records()).isEqualTo(records);
@@ -252,7 +240,7 @@ class XlsxWorkbookRoundTripTest {
                     T1,
                     T2));
         }
-        PortabilityRecords records = new PortabilityRecords(List.of(), List.of(), List.of(), voice);
+        PortabilityRecords records = new PortabilityRecords(List.of(), voice, List.of(), List.of());
 
         assertThat(reader.read(write(records)).records()).isEqualTo(records);
     }
@@ -263,9 +251,7 @@ class XlsxWorkbookRoundTripTest {
 
         assertThatThrownBy(() -> writer.write(
                         EXPORTED,
-                        new XlsxWorkbookWriter.Counts(0, 0, 0, 2),
-                        List.of(),
-                        List.of(),
+                        new XlsxWorkbookWriter.Counts(0, 2, 0, 0),
                         List.of(),
                         voice,
                         List.of(),
@@ -304,16 +290,16 @@ class XlsxWorkbookRoundTripTest {
     @Test
     void recordsAreImmutableCopies() throws IOException {
         JsonNode document = JSON.readTree(XlsxTestBooks.DOC);
-        DailyNoteRecord note = new DailyNoteRecord(PrivateSpace.WORK, LocalDate.parse("2026-10-19"), document, T1, T2);
+        FreeNoteRecord note = new FreeNoteRecord(PrivateSpace.WORK, REF, "Nota", document, T1, T2);
         ((com.fasterxml.jackson.databind.node.ObjectNode) document).put("type", "changed");
-        ((com.fasterxml.jackson.databind.node.ObjectNode) note.content()).put("type", "changed");
+        ((com.fasterxml.jackson.databind.node.ObjectNode) note.document()).put("type", "changed");
 
-        assertThat(note.content().path("type").asText()).isEqualTo("doc");
+        assertThat(note.document().path("type").asText()).isEqualTo("doc");
         List<ReferenceRecord> source = new ArrayList<>();
-        PortabilityRecords records = new PortabilityRecords(source, List.of(note), List.of(), List.of());
+        PortabilityRecords records = new PortabilityRecords(source, List.of(), List.of(), List.of(note));
         source.add(new ReferenceRecord(PrivateSpace.WORK, REF, "t", "", T1, T2));
         assertThat(records.references()).isEmpty();
-        assertThatThrownBy(() -> records.dailyNotes().clear()).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> records.freeNotes().clear()).isInstanceOf(UnsupportedOperationException.class);
     }
 
     // ── helpers ──

@@ -289,9 +289,6 @@ function PrivateData({ owner }: { owner: string }) {
                   Versión {importState.preview.version} · Exportado el{' '}
                   {formatExportedAt(importState.preview.exportedAt)}
                 </Typography>
-                {importState.preview.version === 1 && (
-                  <Typography color="text.secondary">{texts.legacyHelp}</Typography>
-                )}
                 <AccountCounts result={importState.preview} />
                 {!importState.preview.accountEmpty ? (
                   <Alert severity="info" role="status" sx={{ alignSelf: 'stretch' }}>
@@ -358,14 +355,7 @@ function PrivateData({ owner }: { owner: string }) {
         <DialogTitle id="data-import-confirm-title">{texts.confirmTitle}</DialogTitle>
         <DialogContent>
           <DialogContentText>{texts.confirmHelp}</DialogContentText>
-          {importState.kind === 'preview' ? (
-            <>
-              {importState.preview.version === 1 && (
-                <DialogContentText>{texts.legacyHelp}</DialogContentText>
-              )}
-              <AccountCounts result={importState.preview} />
-            </>
-          ) : null}
+          {importState.kind === 'preview' ? <AccountCounts result={importState.preview} /> : null}
         </DialogContent>
         <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
           <Button onClick={() => setConfirming(false)}>{texts.cancel}</Button>

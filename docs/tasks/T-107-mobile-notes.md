@@ -1,6 +1,6 @@
 ---
 id: T-107
-status: in_review
+status: done
 priority: P1
 size: M
 milestone: M10
@@ -157,3 +157,7 @@ Frontera implementer de T-108 en MatiasNicolasAcevedo/devnotes, sesión nueva. L
 ## Cierre y siguiente tarea
 
 No está done hasta comprobar el MERGED. El implementer de T-108 la concilia.
+
+## Conciliación
+
+El 2026-11-30, GitHub confirmó el [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110) MERGED a las 16:40:13 UTC con squash `06eb02eed2b5eeb5e12e9aab63408e378d1ad1e7`. El SHA es ancestro de `origin/main` (exit 0).

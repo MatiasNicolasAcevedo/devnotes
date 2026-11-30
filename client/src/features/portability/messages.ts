@@ -8,7 +8,7 @@ export const texts = {
     'Descargá un respaldo de tu cuenta en Excel o recuperalo en una cuenta sin datos. Incluye Trabajo y Personal.',
   exportTitle: 'Exportar',
   exportHelp:
-    'El archivo incluye tus notas diarias, la versión guardada de cada una, tus notas de voz, tus referencias, los textos guardados de Imagen y tus notas libres. Conservá el archivo tal como se descargó y usá una versión de DevNotes compatible con XLSX v4 para restaurarlo.',
+    'Incluye el contenido actual de cada nota; el historial de versiones no se exporta. También incluye tus notas de voz, referencias y textos guardados de Imagen. Conservá el archivo tal como se descargó.',
   exportButton: 'Descargar Excel',
   exporting: 'Descargando…',
   exportError: 'No se pudo descargar el Excel',
@@ -18,7 +18,6 @@ export const texts = {
   fileLabel: 'Archivo de respaldo (.xlsx)',
   previewing: 'Revisando el archivo…',
   previewTitle: 'Contenido del archivo',
-  legacyHelp: 'Los respaldos de versión 1 se importan en Trabajo.',
   total: 'Total de la cuenta',
   notEmpty: 'Solo se puede importar en una cuenta sin datos.',
   importButton: 'Importar',
@@ -37,8 +36,7 @@ const CODE_MESSAGES: Record<string, string> = {
   EXPORT_LIMIT_EXCEEDED:
     'Tu cuenta supera los límites de cantidad o tamaño de un respaldo restaurable. No se generó ningún archivo.',
   IMPORT_INVALID_FILE: 'El archivo no es un Excel exportado desde DevNotes.',
-  IMPORT_UNSUPPORTED_FORMAT:
-    'El archivo no tiene el formato devnotes-xlsx con una versión compatible (1, 2, 3 o 4).',
+  IMPORT_UNSUPPORTED_FORMAT: 'El archivo no es un respaldo de DevNotes compatible.',
   IMPORT_INVALID_RECORD: 'El archivo tiene datos inválidos y no se puede importar.',
   IMPORT_TOO_LARGE: 'El archivo supera el máximo de 10 MB.',
   IMPORT_ACCOUNT_NOT_EMPTY: texts.notEmpty,
@@ -48,22 +46,27 @@ const CODE_MESSAGES: Record<string, string> = {
 const SHEETS: ReadonlySet<string> = new Set([
   'devnotes',
   'referencias',
-  'diarias',
-  'versiones',
   'voz',
   'imagen_textos',
-  'notas_libres',
+  'notas',
 ])
 
 /**
- * Mensaje por código de S-107, con hoja y fila si el servidor las informó. Nunca usa `detail` ni contenido del
- * archivo. Cualquier 413 es «archivo demasiado grande»: el proxy y el multipart lo responden sin `code`.
+ * Mensaje por código de S-107, con hoja y fila si el servidor las informó. Para el formato usa el mensaje fijo
+ * del servidor. Cualquier 413 es «archivo demasiado grande»: el proxy y el multipart lo responden sin `code`.
  * 401, 403, red y 5xx usan el mensaje común.
  */
 export function portabilityErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return errorMessage(error)
   if (error.status === 413) return CODE_MESSAGES.IMPORT_TOO_LARGE
   const code: unknown = error.problem?.code
+  const detail = error.problem?.detail
+  if (
+    code === 'IMPORT_UNSUPPORTED_FORMAT' &&
+    detail === 'Este respaldo es de una versión anterior. Exportá de nuevo desde DevNotes.'
+  ) {
+    return detail
+  }
   const base = typeof code === 'string' ? CODE_MESSAGES[code] : undefined
   if (base === undefined) {
     if (error.status === 401 || error.status === 403 || error.status >= 500) {
@@ -84,12 +87,10 @@ function location(sheet: unknown, row: unknown): string {
 }
 
 export const COUNT_LABELS = [
-  { key: 'dailyNotes', label: 'Notas diarias', to: '/notes', link: 'Notas' },
-  { key: 'dailyVersions', label: 'Versiones guardadas', to: '/history', link: 'Historial' },
   { key: 'voiceNotes', label: 'Notas de voz', to: '/voice', link: 'Voz' },
   { key: 'references', label: 'Referencias', to: '/reference', link: 'Referencias' },
   { key: 'imageTexts', label: 'Textos de Imagen', to: null },
-  { key: 'freeNotes', label: 'Notas libres', to: null },
+  { key: 'freeNotes', label: 'Notas', to: '/notes', link: 'Notas' },
 ] as const
 
 const dateFormat = new Intl.DateTimeFormat('es-AR', {

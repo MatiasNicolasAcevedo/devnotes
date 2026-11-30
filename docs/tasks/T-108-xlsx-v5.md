@@ -1,6 +1,6 @@
 ---
 id: T-108
-status: draft
+status: mergeable
 priority: P1
 size: M
 milestone: M10
@@ -9,7 +9,7 @@ depends_on: [T-107]
 branch: codex/t-108-xlsx-v5
 role: implementer
 executor: frontier
-pr: null
+pr: 111
 ---
 # T-108 · XLSX v5 sin historial y tablas del Diario eliminadas
 
@@ -65,13 +65,30 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO hasta la sesión siguiente, que lo corre po
 
 ## Checkpoint vigente
 
-Sin iniciar. Espera el MERGED de T-107.
+Frontera reviewer independiente, ronda 1 de 2, Codex desktop (GPT-6, variante y esfuerzo no expuestos). PowerShell, Git/GitHub CLI, Git Bash, Java 21, Node 24.21.0 y Docker 28.5.1. [PR #111](https://github.com/MatiasNicolasAcevedo/devnotes/pull/111), HEAD de fuentes `b4e92a6eda09eb95fbfd624aa9e5f587d27e1e93` y base `06eb02eed2b5eeb5e12e9aab63408e378d1ad1e7`. La evidencia de implementación queda en el checkpoint de ese HEAD.
+
+AC-08 y AC-14 conformes. El libro contiene `devnotes`, `referencias`, `voz`, `imagen_textos` y `notas`. El lector rechaza v1–v4 con `IMPORT_UNSUPPORTED_FORMAT`, valida los documentos con `FreeNoteDocument` y la importación vuelve a comprobar la cuenta vacía bajo el bloqueo del propietario. Las notas y referencias conservan su espacio, con IDs nuevos y remapeo de átomos limitado al mismo espacio. El respaldo contiene solo documentos actuales y la importación deja el historial vacío. V12 es la única migración del diff, borra `daily_version` y `daily_note`, y las referencias de persistencia a esas tablas se limitan a las migraciones. La UI de Datos muestra el alcance del respaldo y el mensaje de formato anterior.
+
+| Comando del gate | Exit y evidencia |
+|---|---|
+| `git fetch origin main codex/t-108-xlsx-v5`, `gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup`, `git rev-parse`, `git log -1 --format=%H origin/codex/t-108-xlsx-v5 -- docs/STATUS.md` y `gh run view 46517104286 --repo MatiasNicolasAcevedo/devnotes --json headSha,status,conclusion` | Exit 0. OPEN, listo, HEAD igual a la rama remota y al último commit de STATUS, base igual a `origin/main`, `verify-required` COMPLETED/SUCCESS para el HEAD. Cero conversaciones de revisión. |
+| `./mvnw -q test -Dtest=XlsxNotesV5RoundTripTest,XlsxWorkbookReaderTest,XlsxZipInspectionTest,FreeNoteDocumentTest` | Exit 0, 257 pruebas. |
+| `./mvnw -q verify -Dit.test=PortabilityNotesV5ApiIT,PortabilityImportApiIT,PortabilityExportApiIT -Djacoco.skip=true` | Exit 0, 20 IT con PostgreSQL 18.6. |
+| `./mvnw -q verify -Dit.test=DailyTablesDropMigrationIT,FreeNoteMigrationIT,NoteVersionApiIT -Djacoco.skip=true` | Exit 0, 7 IT. V1–V12 desde base vacía y actualización desde V11 con filas ficticias. |
+| `./mvnw -q verify -Dtest=XlsxSpacesRoundTripTest,XlsxImageTextsRoundTripTest,XlsxWorkbookRoundTripTest,PortabilityExportServiceTest -Dit.test=PortabilityImportServiceIT,PortabilityImageTextsApiIT -Djacoco.skip=true` | Exit 0, 37 unitarias y 26 IT adicionales de espacios, concurrencia e Imagen. |
+| `npx vitest run src/features/portability` y `npx tsc -b` | Exit 0 y 0, 93 pruebas de cliente. |
+| `STARTER_E2E_PROJECT=starter-e2e-t108-review-b4e92a6 bash scripts/e2e.sh --grep "portability:" --project desktop` | Exit 0, 1 recorrido con dos cuentas ficticias, API, OIDC y base reales de prueba. Cero contenedores, redes y volúmenes con el label del proyecto tras el cleanup. |
+| `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | Exit 0 en checkout aislado. `policy=FULL`, `profile=APPLICATION`, solo clasificación. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
+
+Pendiente al registrar este checkpoint: verificar el commit de transición publicado, publicar el veredicto y confirmar el squash en GitHub antes de iniciar T-109.
 
 ## Correcciones significativas
 
-| Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
+| SHA | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
-| — | — | — | — |
+| `245c4fa` | Al pasar las pruebas de la API a notas actuales, los intentos ficticios usaban UUIDv4 y el doble del escritor apuntaba al índice de salida de v4 | Usar intentos UUIDv7 y apuntar al parámetro de salida de v5 | IT de portabilidad exit 0 |
+| `5a31e07` | La alerta de un respaldo v4 incluye título y detalle en el mismo nodo. El selector de texto exacto no encontraba el detalle aislado | Seleccionar la alerta por rol y afirmar el texto del servidor | E2E desktop exit 0 |
+| `245c4fa` | La eliminación de DailyContent rompía dos enlaces históricos | Enlazar al archivo en el SHA base | docs-check del checkout de Git exit 0 |
 
 ## Prompts de salida
 

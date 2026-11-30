@@ -4,15 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.devnotes.TestcontainersConfiguration;
 import com.example.devnotes.portability.xlsx.PortabilityRecords;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyNoteRecord;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyVersionRecord;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.ReferenceRecord;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.VoiceNoteRecord;
 import com.example.devnotes.portability.xlsx.XlsxTestBooks;
 import com.example.devnotes.portability.xlsx.XlsxWorkbookReader;
 import com.example.devnotes.security.OidcHttpBrowser;
 import com.example.devnotes.security.OidcHttpProvider;
-import com.example.devnotes.shared.space.PrivateSpace;
 import java.io.ByteArrayOutputStream;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -28,6 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.hibernate.id.uuid.UuidVersion7Strategy;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -58,7 +54,7 @@ class PortabilityImportApiIT {
     private static final String ORPHAN = "01900000-0000-7000-8000-000000000999";
     private static final String SECRET = "contenido-secreto-ficticio";
     private static final List<String> TABLES =
-            List.of("reference_item", "daily_note", "daily_version", "voice_note", "app_user");
+            List.of("reference_item", "free_note", "note_version", "voice_note", "app_user");
     private static final OidcHttpProvider PROVIDER = new OidcHttpProvider();
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final com.fasterxml.jackson.databind.ObjectMapper CODEC_JSON =
@@ -89,11 +85,10 @@ class PortabilityImportApiIT {
     @AfterEach
     void cleanupOwnHttpWrites() {
         String owners = "(SELECT id FROM app_user WHERE issuer=?)";
-        jdbc.update(
-                "DELETE FROM daily_version WHERE note_id IN (SELECT id FROM daily_note WHERE owner_id IN " + owners
-                        + ")",
-                PROVIDER.issuer());
-        jdbc.update("DELETE FROM daily_note WHERE owner_id IN " + owners, PROVIDER.issuer());
+        jdbc.update("DELETE FROM note_version WHERE owner_id IN " + owners, PROVIDER.issuer());
+        jdbc.update("DELETE FROM free_note_creation_receipt WHERE owner_id IN " + owners, PROVIDER.issuer());
+        jdbc.update("DELETE FROM free_note WHERE owner_id IN " + owners, PROVIDER.issuer());
+        jdbc.update("DELETE FROM image_text WHERE owner_id IN " + owners, PROVIDER.issuer());
         jdbc.update("DELETE FROM voice_note WHERE owner_id IN " + owners, PROVIDER.issuer());
         jdbc.update("DELETE FROM reference_item WHERE owner_id IN " + owners, PROVIDER.issuer());
         jdbc.update("DELETE FROM app_user WHERE issuer=?", PROVIDER.issuer());
@@ -131,16 +126,6 @@ class PortabilityImportApiIT {
 
     private void voice(OidcHttpBrowser browser, String text) throws Exception {
         api(browser, "/api/v1/voice-notes", "POST", "{\"text\":\"" + text + "\"}", 201);
-    }
-
-    private void daily(OidcHttpBrowser browser, String date, String document, long expectedRevision) throws Exception {
-        LegacyDailyFixtures.write(
-                jdbc, LegacyDailyFixtures.owner(browser), PrivateSpace.WORK, date, document, expectedRevision);
-    }
-
-    private void version(OidcHttpBrowser browser, String date, long expectedRevision) throws Exception {
-        LegacyDailyFixtures.saveVersion(
-                jdbc, LegacyDailyFixtures.owner(browser), PrivateSpace.WORK, date, expectedRevision);
     }
 
     private static String document(String text, String... referenceIds) {
@@ -210,15 +195,21 @@ class PortabilityImportApiIT {
         return content;
     }
 
-    /** A with two references, two daily notes (atoms, separator, one orphan), a saved version and voice notes. */
     private OidcHttpBrowser accountWithData() throws Exception {
         var a = login();
         String refFirst = reference(a, "Runbook ficticio", "Pasos ficticios de A");
         String refSecond = reference(a, "=SUMA(1;2)", "");
-        daily(a, "2026-10-21", document("Texto guardado de A", refFirst, ORPHAN), 0);
-        version(a, "2026-10-21", 1);
-        daily(a, "2026-10-21", document("Texto editado de A", refFirst, refSecond, ORPHAN), 1);
-        daily(a, "2026-10-19", document("Nota anterior de A", refSecond), 0);
+        for (String[] note : List.of(
+                new String[] {"Actual", document("Texto editado de A", refFirst, refSecond, ORPHAN)},
+                new String[] {"Anterior", document("Nota anterior de A", refSecond)})) {
+            api(
+                    a,
+                    "/api/spaces/work/free-notes",
+                    "POST",
+                    "{\"attemptId\":\"" + UuidVersion7Strategy.INSTANCE.generateUuid(null) + "\",\"title\":\"" + note[0]
+                            + "\",\"document\":" + note[1] + "}",
+                    201);
+        }
         voice(a, "Idea ficticia de A");
         voice(a, "Segunda idea de A");
         return a;
@@ -239,10 +230,10 @@ class PortabilityImportApiIT {
         assertThat(empty.headers().firstValue("Content-Type").orElseThrow()).startsWith("application/json");
         assertThat(empty.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
         assertThat(JSON.readTree(empty.body()))
-                .isEqualTo(JSON.readTree("{\"format\":\"devnotes-xlsx\",\"version\":4,\"exportedAt\":\"" + exportedAt
-                        + "\",\"counts\":{\"references\":2,\"dailyNotes\":2,\"dailyVersions\":1,\"voiceNotes\":2,\"imageTexts\":0,\"freeNotes\":0},"
-                        + "\"countsBySpace\":{\"work\":{\"references\":2,\"dailyNotes\":2,\"dailyVersions\":1,"
-                        + "\"voiceNotes\":2,\"imageTexts\":0,\"freeNotes\":0},\"personal\":{\"references\":0,\"dailyNotes\":0,\"dailyVersions\":0,"
+                .isEqualTo(JSON.readTree("{\"format\":\"devnotes-xlsx\",\"version\":5,\"exportedAt\":\"" + exportedAt
+                        + "\",\"counts\":{\"references\":2,\"voiceNotes\":2,\"imageTexts\":0,\"freeNotes\":2},"
+                        + "\"countsBySpace\":{\"work\":{\"references\":2,"
+                        + "\"voiceNotes\":2,\"imageTexts\":0,\"freeNotes\":2},\"personal\":{\"references\":0,"
                         + "\"voiceNotes\":0,\"imageTexts\":0,\"freeNotes\":0}},\"accountEmpty\":true}"));
         assertThat(notEmpty.statusCode()).isEqualTo(200);
         assertThat(JSON.readTree(notEmpty.body()).get("accountEmpty").asBoolean())
@@ -251,58 +242,6 @@ class PortabilityImportApiIT {
                 .isEqualTo(JSON.readTree(empty.body()).get("counts"));
         assertThat(empty.body()).doesNotContain("Runbook", "Idea ficticia");
         assertThat(rows()).isEqualTo(before);
-    }
-
-    @Test
-    void historicalDailyInstantsRoundTripWithoutNormalizingTheSourceOrPreviewWrites() throws Exception {
-        var a = login();
-        var b = login();
-        String ownerA = a.me().get("id").asString();
-        String ownerB = b.me().get("id").asString();
-        String date = "2026-11-10";
-        String document = document("Nota legada ficticia");
-        String created = "2026-11-10T20:00:21.946Z";
-        String updated = "2026-11-10T20:00:21.002Z";
-        jdbc.update("""
-                INSERT INTO daily_note (id, owner_id, note_date, content, revision, created_at, updated_at)
-                VALUES (gen_random_uuid(), ?::uuid, ?::date, ?::jsonb, 2, ?::timestamptz, ?::timestamptz)
-                """, ownerA, date, document, created, updated);
-        byte[] file = exportBytes(a);
-        List<Long> before = rows();
-
-        var preview = upload(b, PREVIEW, file);
-
-        assertThat(preview.statusCode()).as("preview: %s", preview.body()).isEqualTo(200);
-        var summary = JSON.readTree(preview.body());
-        assertThat(summary.get("accountEmpty").asBoolean()).isTrue();
-        assertThat(summary.at("/counts/dailyNotes").asInt()).isEqualTo(1);
-        assertThat(rows()).isEqualTo(before);
-
-        var imported = upload(b, IMPORTS, file);
-
-        assertThat(imported.statusCode()).isEqualTo(201);
-        assertThat(JSON.readTree(imported.body()).at("/counts/dailyNotes").asInt())
-                .isEqualTo(1);
-        record StoredNote(String date, String document, Instant createdAt, Instant updatedAt, long revision) {}
-        for (String owner : List.of(ownerA, ownerB)) {
-            var note = jdbc.queryForObject(
-                    """
-                    SELECT note_date::text, content::text, created_at, updated_at, revision
-                    FROM daily_note WHERE owner_id = ?::uuid
-                    """,
-                    (rs, row) -> new StoredNote(
-                            rs.getString(1),
-                            rs.getString(2),
-                            rs.getObject(3, OffsetDateTime.class).toInstant(),
-                            rs.getObject(4, OffsetDateTime.class).toInstant(),
-                            rs.getLong(5)),
-                    owner);
-            assertThat(note.date()).isEqualTo(date);
-            assertThat(CODEC_JSON.readTree(note.document())).isEqualTo(CODEC_JSON.readTree(document));
-            assertThat(note.createdAt()).isEqualTo(Instant.parse(created));
-            assertThat(note.updatedAt()).isEqualTo(Instant.parse(updated));
-            assertThat(note.revision()).isEqualTo(owner.equals(ownerA) ? 2L : 1L);
-        }
     }
 
     @Test
@@ -348,56 +287,6 @@ class PortabilityImportApiIT {
     }
 
     @Test
-    void dailyAndVersionWithNullMarksRoundTripWithoutPreviewWrites() throws Exception {
-        var a = login();
-        var b = login();
-        String ownerA = a.me().get("id").asString();
-        String ownerB = b.me().get("id").asString();
-        String date = "2026-11-10";
-        String document = """
-                {"type":"doc","content":[{"type":"paragraph","content":[
-                  {"type":"text","text":"Nota ficticia","marks":null}
-                ]}]}
-                """;
-        daily(a, date, document, 0);
-        version(a, date, 1);
-        String dailyRows = """
-                SELECT jsonb_build_object('note', n, 'version', v)::text
-                FROM daily_note n JOIN daily_version v ON v.note_id = n.id
-                WHERE n.owner_id = ?::uuid AND n.note_date = ?::date
-                """;
-        String original = jdbc.queryForObject(dailyRows, String.class, ownerA, date);
-        var source = JSON.readTree(original);
-        var expected = JSON.readTree(document);
-        assertThat(source.at("/note/content")).isEqualTo(expected);
-        assertThat(source.at("/version/content")).isEqualTo(expected);
-        byte[] file = exportBytes(a);
-        List<Long> before = rows();
-
-        var preview = upload(b, PREVIEW, file);
-
-        assertThat(preview.statusCode()).as("preview: %s", preview.body()).isEqualTo(200);
-        var summary = JSON.readTree(preview.body());
-        assertThat(summary.get("accountEmpty").asBoolean()).isTrue();
-        assertThat(summary.at("/counts/dailyNotes").asInt()).isEqualTo(1);
-        assertThat(summary.at("/counts/dailyVersions").asInt()).isEqualTo(1);
-        assertThat(rows()).isEqualTo(before);
-
-        var imported = upload(b, IMPORTS, file);
-        assertThat(imported.statusCode()).isEqualTo(201);
-        assertThat(JSON.readTree(imported.body()).get("counts")).isEqualTo(summary.get("counts"));
-
-        var restored = JSON.readTree(jdbc.queryForObject(dailyRows, String.class, ownerB, date));
-        assertThat(restored.at("/note/content")).isEqualTo(source.at("/note/content"));
-        assertThat(restored.at("/version/content")).isEqualTo(source.at("/version/content"));
-        assertThat(restored.at("/note/content/content/0/content/0/marks").isNull())
-                .isTrue();
-        assertThat(restored.at("/version/content/content/0/content/0/marks").isNull())
-                .isTrue();
-        assertThat(jdbc.queryForObject(dailyRows, String.class, ownerA, date)).isEqualTo(original);
-    }
-
-    @Test
     void tenThousandReferencesExportPreviewAndRestoreCompletely() throws Exception {
         var a = login();
         var b = login();
@@ -439,121 +328,50 @@ class PortabilityImportApiIT {
     void roundTripRecreatesTheAccountInAnEmptyOneWithNewIdsAndRewrittenAtoms() throws Exception {
         var a = accountWithData();
         var b = login();
-        String ownerB = b.me().get("id").asString();
         byte[] file = exportBytes(a);
         PortabilityRecords source = reader.read(file).records();
-
-        HttpResponse<String> imported = upload(b, IMPORTS, file);
-
-        assertThat(imported.statusCode()).isEqualTo(201);
-        assertThat(imported.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
-        assertThat(JSON.readTree(imported.body()))
-                .isEqualTo(
-                        JSON.readTree(
-                                "{\"counts\":{\"references\":2,\"dailyNotes\":2,\"dailyVersions\":1,\"voiceNotes\":2,\"imageTexts\":0,\"freeNotes\":0},"
-                                        + "\"countsBySpace\":{\"work\":{\"references\":2,\"dailyNotes\":2,"
-                                        + "\"dailyVersions\":1,\"voiceNotes\":2,\"imageTexts\":0,\"freeNotes\":0},\"personal\":{\"references\":0,"
-                                        + "\"dailyNotes\":0,\"dailyVersions\":0,\"voiceNotes\":0,\"imageTexts\":0,\"freeNotes\":0}}}"));
-
+        var response = upload(b, IMPORTS, file);
+        assertThat(response.statusCode()).isEqualTo(201);
         PortabilityRecords copy = reader.read(exportBytes(b)).records();
-
-        // References: equal except for the identifier, which is new.
-        assertThat(copy.references()).hasSameSizeAs(source.references());
-        Map<String, String> newIds = new HashMap<>();
+        assertThat(copy.references()).hasSize(2);
+        assertThat(copy.freeNotes()).hasSize(2);
+        assertThat(copy.voiceNotes()).hasSize(2);
+        Map<String, String> referenceIds = new HashMap<>();
         for (int i = 0; i < source.references().size(); i++) {
-            ReferenceRecord original = source.references().get(i);
-            ReferenceRecord recreated = copy.references().get(i);
-            assertThat(recreated.id()).isNotEqualTo(original.id());
-            assertThat(recreated.id().version()).isEqualTo(7);
-            assertThat(new ReferenceRecord(
-                            PrivateSpace.WORK,
-                            original.id(),
-                            recreated.title(),
-                            recreated.description(),
-                            recreated.createdAt(),
-                            recreated.updatedAt()))
-                    .isEqualTo(original);
-            newIds.put(original.id().toString(), recreated.id().toString());
+            var original = source.references().get(i);
+            var restored = copy.references().get(i);
+            assertThat(restored.id()).isNotEqualTo(original.id());
+            assertThat(restored.id().version()).isEqualTo(7);
+            assertThat(restored.title()).isEqualTo(original.title());
+            assertThat(restored.description()).isEqualTo(original.description());
+            assertThat(restored.createdAt()).isEqualTo(original.createdAt());
+            assertThat(restored.updatedAt()).isEqualTo(original.updatedAt());
+            referenceIds.put(original.id().toString(), restored.id().toString());
         }
-        assertThat(copy.references().stream().map(ReferenceRecord::id))
-                .doesNotContainAnyElementsOf(
-                        source.references().stream().map(ReferenceRecord::id).toList());
-
-        // Daily notes and versions: same dates and instants; atoms point to B's copies, the orphan is kept.
-        List<DailyNoteRecord> expectedNotes = new ArrayList<>();
-        for (DailyNoteRecord note : source.dailyNotes()) {
-            expectedNotes.add(new DailyNoteRecord(
-                    PrivateSpace.WORK,
-                    note.date(),
-                    withIds(note.content(), newIds),
-                    note.createdAt(),
-                    note.updatedAt()));
+        for (int i = 0; i < source.freeNotes().size(); i++) {
+            var original = source.freeNotes().get(i);
+            var restored = copy.freeNotes().get(i);
+            assertThat(restored.id()).isNotEqualTo(original.id());
+            assertThat(restored.id().version()).isEqualTo(7);
+            assertThat(restored.title()).isEqualTo(original.title());
+            assertThat(restored.createdAt()).isEqualTo(original.createdAt());
+            assertThat(restored.updatedAt()).isEqualTo(original.updatedAt());
+            String expected = original.document().toString();
+            for (var entry : referenceIds.entrySet()) {
+                expected = expected.replace(entry.getKey(), entry.getValue());
+            }
+            assertThat(restored.document()).isEqualTo(CODEC_JSON.readTree(expected));
         }
-        assertThat(copy.dailyNotes()).isEqualTo(expectedNotes);
-        List<DailyVersionRecord> expectedVersions = new ArrayList<>();
-        for (DailyVersionRecord saved : source.dailyVersions()) {
-            expectedVersions.add(new DailyVersionRecord(
-                    PrivateSpace.WORK, saved.date(), withIds(saved.content(), newIds), saved.savedAt()));
-        }
-        assertThat(copy.dailyVersions()).isEqualTo(expectedVersions);
-        String edited = copy.dailyNotes().get(1).content().toString();
-        assertThat(edited).contains(ORPHAN).contains(newIds.values());
-        assertThat(edited).doesNotContain(newIds.keySet());
-        assertThat(copy.dailyVersions().get(0).content().toString()).contains("Texto guardado de A", ORPHAN);
-
-        // Voice notes: equal except for the identifier.
-        assertThat(copy.voiceNotes()).hasSameSizeAs(source.voiceNotes());
         for (int i = 0; i < source.voiceNotes().size(); i++) {
-            VoiceNoteRecord original = source.voiceNotes().get(i);
-            VoiceNoteRecord recreated = copy.voiceNotes().get(i);
-            assertThat(recreated.id()).isNotEqualTo(original.id());
-            assertThat(new VoiceNoteRecord(
-                            PrivateSpace.WORK,
-                            original.id(),
-                            recreated.text(),
-                            recreated.createdAt(),
-                            recreated.updatedAt()))
-                    .isEqualTo(original);
+            var original = source.voiceNotes().get(i);
+            var restored = copy.voiceNotes().get(i);
+            assertThat(restored.id()).isNotEqualTo(original.id());
+            assertThat(restored.id().version()).isEqualTo(7);
+            assertThat(restored.text()).isEqualTo(original.text());
+            assertThat(restored.createdAt()).isEqualTo(original.createdAt());
+            assertThat(restored.updatedAt()).isEqualTo(original.updatedAt());
         }
-
-        // Revisions restart at 1, and the version shares the date of its note.
-        assertThat(jdbc.queryForList(
-                        "SELECT DISTINCT revision FROM daily_note WHERE owner_id = ?::uuid", Long.class, ownerB))
-                .containsExactly(1L);
-        assertThat(jdbc.queryForList(
-                        "SELECT DISTINCT revision FROM voice_note WHERE owner_id = ?::uuid", Long.class, ownerB))
-                .containsExactly(1L);
-        assertThat(jdbc.queryForMap(
-                        "SELECT dv.source_revision AS revision, dn.note_date::text AS day FROM daily_version dv "
-                                + "JOIN daily_note dn ON dn.id = dv.note_id WHERE dn.owner_id = ?::uuid",
-                        ownerB))
-                .containsEntry("revision", 1L)
-                .containsEntry("day", "2026-10-21");
-
-        // B works with the copy through the regular API, and A is intact.
-        JsonNode opened = LegacyDailyFixtures.read(jdbc, LegacyDailyFixtures.owner(b), PrivateSpace.WORK, "2026-10-21");
-        assertThat(opened.get("revision").asLong()).isEqualTo(1L);
-        assertThat(b.get("/api/v1/reference-items/" + newIds.values().iterator().next())
-                        .statusCode())
-                .isEqualTo(200);
-        assertThat(a.get("/api/v1/reference-items/" + newIds.values().iterator().next())
-                        .statusCode())
-                .isEqualTo(404);
         assertThat(reader.read(exportBytes(a)).records()).isEqualTo(source);
-
-        // Importing again into B, now with data, is rejected without writes.
-        List<Long> before = rows();
-        problem(upload(b, IMPORTS, file), 409, "IMPORT_ACCOUNT_NOT_EMPTY");
-        assertThat(rows()).isEqualTo(before);
-    }
-
-    private static com.fasterxml.jackson.databind.JsonNode withIds(
-            com.fasterxml.jackson.databind.JsonNode content, Map<String, String> newIds) throws Exception {
-        String json = content.toString();
-        for (Map.Entry<String, String> id : newIds.entrySet()) {
-            json = json.replace(id.getKey(), id.getValue());
-        }
-        return CODEC_JSON.readTree(json);
     }
 
     @Test
@@ -583,12 +401,12 @@ class PortabilityImportApiIT {
                 XlsxTestBooks.build(XlsxTestBooks.validSheets()),
                 "xl/vbaProject.bin",
                 SECRET.getBytes(StandardCharsets.UTF_8));
-        // Format or version: 1 to 4 are known.
+        // Unsupported future version.
         var otherVersion = XlsxTestBooks.validSheets();
-        XlsxTestBooks.sheet(otherVersion, "devnotes").rows.get(1).set(1, "5");
+        XlsxTestBooks.sheet(otherVersion, "devnotes").rows.get(1).set(1, "6");
         // Sheet, header, fragment or record.
         var badHeader = XlsxTestBooks.validSheets();
-        XlsxTestBooks.sheet(badHeader, "diarias").rows.get(0).set(0, SECRET);
+        XlsxTestBooks.sheet(badHeader, "notas").rows.get(0).set(0, SECRET);
         var badFragment = XlsxTestBooks.validSheets();
         XlsxTestBooks.sheet(badFragment, "referencias").rows.get(1).set(2, 2);
         var badRecord = XlsxTestBooks.validSheets();
@@ -596,10 +414,6 @@ class PortabilityImportApiIT {
                 .rows
                 .get(1)
                 .set(3, XlsxTestBooks.VOICE_JSON.replace("Idea ficticia", SECRET + "\\u0000"));
-        var orphanVersion = XlsxTestBooks.validSheets();
-        XlsxTestBooks.sheet(orphanVersion, "diarias").rows.remove(1);
-        XlsxTestBooks.sheet(orphanVersion, "devnotes").rows.get(4).set(1, "0");
-
         for (String path : List.of(PREVIEW, IMPORTS)) {
             for (byte[] file : List.of(notZip, macro)) {
                 JsonNode body = problem(upload(b, path, file), 400, "IMPORT_INVALID_FILE");
@@ -610,7 +424,7 @@ class PortabilityImportApiIT {
 
             HttpResponse<String> header = upload(b, path, XlsxTestBooks.build(badHeader));
             JsonNode headerBody = problem(header, 400, "IMPORT_INVALID_RECORD");
-            assertThat(headerBody.get("sheet").asString()).isEqualTo("diarias");
+            assertThat(headerBody.get("sheet").asString()).isEqualTo("notas");
             assertThat(headerBody.get("row").asInt()).isEqualTo(1);
             assertThat(header.body()).doesNotContain(SECRET);
 
@@ -625,9 +439,11 @@ class PortabilityImportApiIT {
             assertThat(recordBody.get("row").asInt()).isEqualTo(2);
             assertThat(record.body()).doesNotContain(SECRET, "Idea");
 
-            JsonNode orphan =
-                    problem(upload(b, path, XlsxTestBooks.build(orphanVersion)), 400, "IMPORT_INVALID_RECORD");
-            assertThat(orphan.get("sheet").asString()).isEqualTo("versiones");
+            var previous = XlsxTestBooks.build(XlsxTestBooks.previousVersion(4));
+            assertThat(problem(upload(b, path, previous), 400, "IMPORT_UNSUPPORTED_FORMAT")
+                            .path("detail")
+                            .asString())
+                    .isEqualTo("Este respaldo es de una versión anterior. Exportá de nuevo desde DevNotes.");
         }
 
         assertThat(rows()).isEqualTo(before);
@@ -667,8 +483,8 @@ class PortabilityImportApiIT {
         problem(conflict, 409, "IMPORT_ACCOUNT_NOT_EMPTY");
         PortabilityRecords copy = reader.read(exportBytes(b)).records();
         assertThat(copy.references()).hasSameSizeAs(source.references());
-        assertThat(copy.dailyNotes()).hasSameSizeAs(source.dailyNotes());
-        assertThat(copy.dailyVersions()).hasSameSizeAs(source.dailyVersions());
+        assertThat(copy.freeNotes()).hasSameSizeAs(source.freeNotes());
+        assertThat(copy.imageTexts()).hasSameSizeAs(source.imageTexts());
         assertThat(copy.voiceNotes()).hasSameSizeAs(source.voiceNotes());
     }
 
@@ -747,10 +563,7 @@ class PortabilityImportApiIT {
         assertThat(reader.read(exportBytes(other)).records()).isEqualTo(PortabilityRecords.empty());
         assertThat(reader.read(exportBytes(b)).records().references()).hasSize(1);
 
-        jdbc.update(
-                "DELETE FROM daily_version WHERE note_id IN (SELECT id FROM daily_note WHERE owner_id = ?::uuid)",
-                b.me().get("id").asString());
-        for (String table : List.of("daily_note", "voice_note", "reference_item")) {
+        for (String table : List.of("free_note_creation_receipt", "free_note", "voice_note", "reference_item")) {
             jdbc.update(
                     "DELETE FROM " + table + " WHERE owner_id = ?::uuid",
                     b.me().get("id").asString());

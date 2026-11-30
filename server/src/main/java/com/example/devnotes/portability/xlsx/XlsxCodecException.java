@@ -10,16 +10,30 @@ public class XlsxCodecException extends RuntimeException {
     private final XlsxErrorCode code;
     private final String sheet;
     private final Integer row;
+    private final boolean previousVersion;
 
     public XlsxCodecException(XlsxErrorCode code) {
         this(code, null, null);
     }
 
     public XlsxCodecException(XlsxErrorCode code, String sheet, Integer row) {
+        this(code, sheet, row, false);
+    }
+
+    static XlsxCodecException previousVersion() {
+        return new XlsxCodecException(XlsxErrorCode.IMPORT_UNSUPPORTED_FORMAT, null, null, true);
+    }
+
+    private XlsxCodecException(XlsxErrorCode code, String sheet, Integer row, boolean previousVersion) {
         super(describe(code, sheet, row));
+        this.previousVersion = previousVersion;
         this.code = code;
         this.sheet = sheet;
         this.row = row;
+    }
+
+    public boolean isPreviousVersion() {
+        return previousVersion;
     }
 
     public XlsxErrorCode getCode() {

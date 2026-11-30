@@ -79,6 +79,9 @@ class PortabilityImageTextsApiIT {
         String owners = "(SELECT id FROM app_user WHERE issuer = ?)";
         jdbc.update("DELETE FROM image_text_creation_receipt WHERE owner_id IN " + owners, PROVIDER.issuer());
         jdbc.update("DELETE FROM image_text WHERE owner_id IN " + owners, PROVIDER.issuer());
+        jdbc.update("DELETE FROM free_note WHERE owner_id IN " + owners, PROVIDER.issuer());
+        jdbc.update("DELETE FROM voice_note WHERE owner_id IN " + owners, PROVIDER.issuer());
+        jdbc.update("DELETE FROM reference_item WHERE owner_id IN " + owners, PROVIDER.issuer());
         jdbc.update("DELETE FROM app_user WHERE issuer = ?", PROVIDER.issuer());
     }
 
@@ -102,7 +105,7 @@ class PortabilityImageTextsApiIT {
 
         byte[] file = exported(source);
         var book = reader.read(file);
-        assertThat(book.version()).isEqualTo(4);
+        assertThat(book.version()).isEqualTo(5);
         assertThat(book.records().imageTexts()).containsExactly(work, personal);
         assertThat(XlsxTestBooks.entries(file).keySet())
                 .noneMatch(path -> path.contains("/media/") || path.contains("/drawings/"));
@@ -110,7 +113,7 @@ class PortabilityImageTextsApiIT {
         assertThat(preview.statusCode()).isEqualTo(200);
         var previewBody = JSON.readTree(preview.body());
         assertThat(previewBody.path("accountEmpty").asBoolean()).isTrue();
-        assertThat(previewBody.path("version").asInt()).isEqualTo(4);
+        assertThat(previewBody.path("version").asInt()).isEqualTo(5);
         assertThat(previewBody.at("/counts/imageTexts").asInt()).isEqualTo(2);
         assertThat(previewBody.at("/countsBySpace/work/imageTexts").asInt()).isEqualTo(1);
         assertThat(previewBody.at("/countsBySpace/personal/imageTexts").asInt()).isEqualTo(1);
@@ -134,19 +137,19 @@ class PortabilityImageTextsApiIT {
     }
 
     @Test
-    void aPersonalImageTextAloneBlocksImportEvenFromV2() throws Exception {
+    void aPersonalImageTextAloneBlocksImport() throws Exception {
         var target = login();
         var original = imageTexts.create(owner(target), PERSONAL, freshId(), "Keep this OCR");
-        byte[] file = XlsxTestBooks.build(XlsxTestBooks.validSheetsV2());
+        byte[] file = XlsxTestBooks.build(XlsxTestBooks.validSheets());
 
         var preview = upload(target, "import-preview", file);
         assertThat(preview.statusCode()).isEqualTo(200);
         var summary = JSON.readTree(preview.body());
         assertThat(summary.path("accountEmpty").asBoolean()).isFalse();
-        assertThat(summary.path("version").asInt()).isEqualTo(2);
-        assertThat(summary.at("/counts/imageTexts").asInt(-1)).isZero();
+        assertThat(summary.path("version").asInt()).isEqualTo(5);
+        assertThat(summary.at("/counts/imageTexts").asInt(-1)).isEqualTo(1);
         assertThat(summary.at("/countsBySpace/work/imageTexts").asInt(-1)).isZero();
-        assertThat(summary.at("/countsBySpace/personal/imageTexts").asInt(-1)).isZero();
+        assertThat(summary.at("/countsBySpace/personal/imageTexts").asInt(-1)).isEqualTo(1);
 
         var rejected = upload(target, "imports", file);
         assertThat(rejected.statusCode()).isEqualTo(409);
@@ -155,9 +158,8 @@ class PortabilityImageTextsApiIT {
                 .isEqualTo(new PortabilityRecords(
                         List.of(),
                         List.of(),
-                        List.of(),
-                        List.of(),
-                        List.of(new ImageTextRecord(PERSONAL, original.id(), original.text(), original.createdAt()))));
+                        List.of(new ImageTextRecord(PERSONAL, original.id(), original.text(), original.createdAt())),
+                        List.of()));
     }
 
     @Test
@@ -170,9 +172,7 @@ class PortabilityImageTextsApiIT {
                 new ImageTextRecord(PERSONAL, id, "Duplicate across spaces", CREATED))) {
             var out = new ByteArrayOutputStream();
             writer.write(
-                    new PortabilityRecords(List.of(), List.of(), List.of(), List.of(), List.of(valid, invalid)),
-                    CREATED,
-                    out);
+                    new PortabilityRecords(List.of(), List.of(), List.of(valid, invalid), List.of()), CREATED, out);
             for (String endpoint : List.of("import-preview", "imports")) {
                 var rejected = upload(target, endpoint, out.toByteArray());
                 assertThat(rejected.statusCode()).isEqualTo(400);

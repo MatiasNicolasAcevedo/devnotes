@@ -40,7 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"APP_PUBLIC_URL=http://127.0.0.1:5173", "server.forward-headers-strategy=framework"})
-class PortabilityFreeNotesApiIT {
+class PortabilityNotesV5ApiIT {
     private static final String PATH = "/api/v1/portability/";
     private static final OidcHttpProvider PROVIDER = new OidcHttpProvider();
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -76,11 +76,6 @@ class PortabilityFreeNotesApiIT {
         jdbc.update("DELETE FROM free_note WHERE owner_id IN " + owners, PROVIDER.issuer());
         jdbc.update("DELETE FROM image_text WHERE owner_id IN " + owners, PROVIDER.issuer());
         jdbc.update("DELETE FROM voice_note WHERE owner_id IN " + owners, PROVIDER.issuer());
-        jdbc.update(
-                "DELETE FROM daily_version WHERE note_id IN (SELECT id FROM daily_note WHERE owner_id IN " + owners
-                        + ")",
-                PROVIDER.issuer());
-        jdbc.update("DELETE FROM daily_note WHERE owner_id IN " + owners, PROVIDER.issuer());
         jdbc.update("DELETE FROM reference_item WHERE owner_id IN " + owners, PROVIDER.issuer());
         jdbc.update("DELETE FROM app_user WHERE issuer = ?", PROVIDER.issuer());
     }
@@ -108,15 +103,25 @@ class PortabilityFreeNotesApiIT {
                 "OCR ficticio",
                 java.time.OffsetDateTime.parse("2026-11-21T12:00:00Z"));
 
+        jdbc.update(
+                """
+                INSERT INTO note_version (id, note_id, owner_id, space, document, preview, source_revision, saved_at)
+                VALUES (?, ?, ?, 'work', CAST(? AS jsonb), 'Solo en historial', ?, now())
+                """,
+                freshId(),
+                work.id(),
+                sourceOwner,
+                "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Solo en historial\"}]}]}",
+                work.revision());
         byte[] file = exported(source);
         var book = reader.read(file);
-        assertThat(book.version()).isEqualTo(4);
+        assertThat(book.version()).isEqualTo(5);
         assertThat(book.records().freeNotes()).extracting(FreeNoteRecord::id).containsExactly(personal.id(), work.id());
         var preview = upload(target, "import-preview", file);
         assertThat(preview.statusCode()).isEqualTo(200);
         var summary = JSON.readTree(preview.body());
         assertThat(summary.path("accountEmpty").asBoolean()).isTrue();
-        assertThat(summary.path("version").asInt()).isEqualTo(4);
+        assertThat(summary.path("version").asInt()).isEqualTo(5);
         assertThat(summary.at("/counts/freeNotes").asInt(-1)).isEqualTo(2);
         assertThat(summary.at("/countsBySpace/work/freeNotes").asInt(-1)).isEqualTo(1);
         assertThat(summary.at("/countsBySpace/personal/freeNotes").asInt(-1)).isEqualTo(1);
@@ -147,6 +152,10 @@ class PortabilityFreeNotesApiIT {
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM free_note_creation_receipt WHERE owner_id = ?", Long.class, targetOwner))
                 .isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM note_version WHERE owner_id = ?", Long.class, targetOwner))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM note_version WHERE owner_id = ?", Long.class, sourceOwner))
+                .isEqualTo(1L);
         assertThat(restored.imageTexts()).singleElement().satisfies(record -> {
             assertThat(record.space()).isEqualTo(PERSONAL);
             assertThat(record.text()).isEqualTo("OCR ficticio");
@@ -155,19 +164,17 @@ class PortabilityFreeNotesApiIT {
     }
 
     @Test
-    void accountWithOnlyFreeNotesRejectsV3AndReportsZeroIncomingFreeNotes() throws Exception {
+    void accountWithOnlyNotesRejectsImport() throws Exception {
         var target = login();
         var note = freeNotes.create(owner(target), PERSONAL, freshId(), "Única", DOCUMENTS.readTree(XlsxTestBooks.DOC));
-        byte[] file = XlsxTestBooks.build(XlsxTestBooks.withNewCollections(false, XlsxTestBooks.DOC));
+        byte[] file = XlsxTestBooks.build(XlsxTestBooks.validSheets());
         var preview = upload(target, "import-preview", file);
         assertThat(preview.statusCode()).isEqualTo(200);
         var summary = JSON.readTree(preview.body());
-        assertThat(summary.path("version").asInt()).isEqualTo(3);
+        assertThat(summary.path("version").asInt()).isEqualTo(5);
         assertThat(summary.path("accountEmpty").asBoolean()).isFalse();
-        for (String path :
-                List.of("/counts/freeNotes", "/countsBySpace/work/freeNotes", "/countsBySpace/personal/freeNotes")) {
-            assertThat(summary.at(path).asInt(-1)).isZero();
-        }
+        assertThat(summary.at("/counts/freeNotes").asInt(-1)).isEqualTo(1);
+
         var rejected = upload(target, "imports", file);
         assertThat(rejected.statusCode()).isEqualTo(409);
         assertThat(JSON.readTree(rejected.body()).path("code").asString()).isEqualTo("IMPORT_ACCOUNT_NOT_EMPTY");
@@ -177,23 +184,23 @@ class PortabilityFreeNotesApiIT {
     }
 
     @Test
-    void invalidDocumentRejectsTheWholeFileAndValidV3CanStillBeRestored() throws Exception {
+    void invalidDocumentRejectsTheWholeFileAndValidV5CanStillBeRestored() throws Exception {
         var target = login();
         var invalid = XlsxTestBooks.DOC.replace("paragraph", "heading");
-        byte[] file = XlsxTestBooks.build(XlsxTestBooks.withNewCollections(true, invalid));
+        byte[] file = XlsxTestBooks.build(XlsxTestBooks.withNoteDocument(invalid));
         for (String endpoint : List.of("import-preview", "imports")) {
             var rejected = upload(target, endpoint, file);
             assertThat(rejected.statusCode()).isEqualTo(400);
             var problem = JSON.readTree(rejected.body());
             assertThat(problem.path("code").asString()).isEqualTo("IMPORT_INVALID_RECORD");
-            assertThat(problem.path("sheet").asString()).isEqualTo("notas_libres");
+            assertThat(problem.path("sheet").asString()).isEqualTo("notas");
             assertThat(problem.path("row").asInt()).isEqualTo(2);
             assertThat(reader.read(exported(target)).records()).isEqualTo(PortabilityRecords.empty());
         }
-        byte[] v3 = XlsxTestBooks.build(XlsxTestBooks.withNewCollections(false, XlsxTestBooks.DOC));
-        assertThat(upload(target, "imports", v3).statusCode()).isEqualTo(201);
+        byte[] v5 = XlsxTestBooks.build(XlsxTestBooks.validSheets());
+        assertThat(upload(target, "imports", v5).statusCode()).isEqualTo(201);
         var restored = reader.read(exported(target)).records();
-        assertThat(restored.freeNotes()).isEmpty();
+        assertThat(restored.freeNotes()).hasSize(1);
         assertThat(restored.imageTexts()).hasSize(1);
         assertThat(restored.references()).hasSize(1);
     }

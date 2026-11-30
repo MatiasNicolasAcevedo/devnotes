@@ -1,9 +1,7 @@
 package com.example.devnotes.portability.xlsx;
 
 import static com.example.devnotes.portability.xlsx.XlsxTestBooks.build;
-import static com.example.devnotes.portability.xlsx.XlsxTestBooks.header;
 import static com.example.devnotes.portability.xlsx.XlsxTestBooks.sheet;
-import static com.example.devnotes.portability.xlsx.XlsxTestBooks.validSheetsV2;
 import static com.example.devnotes.shared.space.PrivateSpace.PERSONAL;
 import static com.example.devnotes.shared.space.PrivateSpace.WORK;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,7 +13,6 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -42,22 +39,22 @@ class XlsxImageTextsRoundTripTest {
         String edited = "  =SUM(1,2)\r\n" + "\uD83E\uDDEA".repeat(59_980) + "\u00e1\n\t ";
         var work = new ImageTextRecord(WORK, ID, edited, CREATED);
         var personal = new ImageTextRecord(PERSONAL, UUID.randomUUID(), "Personal", CREATED.plusSeconds(1));
-        var records = new PortabilityRecords(List.of(), List.of(), List.of(), List.of(), List.of(work, personal));
+        var records = new PortabilityRecords(List.of(), List.of(), List.of(work, personal), List.of());
         var out = new ByteArrayOutputStream();
         new XlsxWorkbookWriter().write(records, CREATED, out);
         byte[] bytes = out.toByteArray();
 
-        assertThat(reader.read(bytes)).isEqualTo(new XlsxWorkbookContent(4, CREATED, records));
+        assertThat(reader.read(bytes)).isEqualTo(new XlsxWorkbookContent(5, CREATED, records));
         try (var book = new ReadableWorkbook(new ByteArrayInputStream(bytes));
                 var sheets = book.getSheets()) {
             var all = sheets.toList();
             assertThat(all)
                     .extracting(s -> s.getName())
-                    .containsExactly("devnotes", "referencias", "diarias", "versiones", "voz", SHEET, "notas_libres");
+                    .containsExactly("devnotes", "referencias", "voz", SHEET, "notas");
             var manifest = all.getFirst().read();
-            assertThat(manifest.get(7).getCell(0).asString()).isEqualTo(SHEET);
-            assertThat(manifest.get(7).getCell(1).asString()).isEqualTo("2");
-            var rows = all.get(5).read();
+            assertThat(manifest.get(5).getCell(0).asString()).isEqualTo(SHEET);
+            assertThat(manifest.get(5).getCell(1).asString()).isEqualTo("2");
+            var rows = all.get(3).read();
             var header = rows.getFirst();
             assertThat(IntStream.range(0, header.getCellCount())
                             .mapToObj(i -> header.getCell(i).asString())
@@ -70,8 +67,7 @@ class XlsxImageTextsRoundTripTest {
     }
 
     @Test
-    void v2ReadsWithNoImageTextsAndReadableCellsCannotChooseTheSpace() {
-        assertThat(reader.read(build(validSheetsV2())).records().imageTexts()).isEmpty();
+    void readableCellsCannotChooseTheSpace() {
         var sheets = imageBook();
         var row = sheet(sheets, SHEET).rows.get(1);
         row.addAll(List.of("altered", "invalid date", "Personal"));
@@ -92,7 +88,7 @@ class XlsxImageTextsRoundTripTest {
         return Stream.of(
                 change("duplicate key", sheets -> {
                     sheet(sheets, SHEET).row(ID.toString(), 1, 1, JSON.replace("work", "personal"));
-                    sheet(sheets, "devnotes").rows.get(7).set(1, "2");
+                    sheet(sheets, "devnotes").rows.get(5).set(1, "2");
                 }),
                 change("spoofed owner", sheets -> replaceJson(sheets, JSON.replace("{", "{\"ownerId\":\"x\","))),
                 change("unexpected ID in JSON", sheets -> replaceJson(sheets, JSON.replace("{", "{\"id\":\"x\","))),
@@ -104,15 +100,11 @@ class XlsxImageTextsRoundTripTest {
                         sheets -> sheet(sheets, SHEET).rows.get(1).set(0, "invalid")),
                 change(
                         "incorrect count",
-                        sheets -> sheet(sheets, "devnotes").rows.get(7).set(1, "0")),
-                change("missing image sheet", sheets -> sheets.removeLast()),
+                        sheets -> sheet(sheets, "devnotes").rows.get(5).set(1, "0")),
+                change("missing image sheet", sheets -> sheets.remove(3)),
                 change(
                         "unknown header",
-                        sheets -> sheet(sheets, SHEET).rows.getFirst().set(6, "owner")),
-                change("image sheet in v2", sheets -> {
-                    sheet(sheets, "devnotes").rows.get(1).set(1, "2");
-                    sheet(sheets, "devnotes").rows.remove(7);
-                }));
+                        sheets -> sheet(sheets, SHEET).rows.getFirst().set(6, "owner")));
     }
 
     private static void replaceJson(List<RawSheet> sheets, String json) {
@@ -124,11 +116,8 @@ class XlsxImageTextsRoundTripTest {
     }
 
     private static List<RawSheet> imageBook() {
-        var sheets = validSheetsV2();
-        var meta = sheet(sheets, "devnotes");
-        meta.rows.get(1).set(1, "3");
-        meta.rows.add(7, new ArrayList<>(List.of(SHEET, "1")));
-        sheets.add(header(SHEET, XlsxFormat.HEADER_IMAGE_TEXTS).row(ID.toString(), 1, 1, JSON));
+        var sheets = XlsxTestBooks.validSheets();
+        replaceJson(sheets, JSON);
         return sheets;
     }
 }
