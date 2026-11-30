@@ -99,7 +99,9 @@ export function NoteReading({ id, onChange, header, fallbackTitle }: ReadingProp
         retry={() => void query.refetch()}
         onChange={onChange}
       >
-        {note && <ReadingDocument document={note.document} label="Nota en consulta" />}
+        {note && (
+          <ReadingDocument key={note.revision} document={note.document} label="Nota en consulta" />
+        )}
       </ReadingResult>
     </>
   )
