@@ -1,6 +1,6 @@
 ---
 id: T-106
-status: changes_requested
+status: in_review
 priority: P1
 size: M
 milestone: M10
@@ -55,24 +55,20 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Reviewer frontera independiente, ronda 1, Codex (GPT-6, variante no expuesta). [PR #109](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109), HEAD revisado `5038f986365576eedbecf9c7c8cb5abe07a14768` y base publicada `da5ad92c60b8762b5cb48fc29fa65cde40588edc`. Veredicto **CAMBIOS REQUERIDOS**. Sigue el mismo PR. Impacto revisado: lectura lateral y navegación, contrato y autorización de IA, retiro de rutas del Diario y portabilidad XLSX.
+Frontera implementer de corrección, ronda 1, Codex (GPT-6, variante y esfuerzo no expuestos). [PR #109](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109), rama `codex/t-106-retire-daily`, base `da5ad92c60b8762b5cb48fc29fa65cde40588edc`. El PR estaba abierto y listo en `b8aeee4bf0744815c699ba17ddf6fca0bccd0959`, con el checkpoint y el comentario [CAMBIOS REQUERIDOS](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109#issuecomment-7266542491) ligados al HEAD revisado `5038f986365576eedbecf9c7c8cb5abe07a14768`.
 
-| Hallazgo | Causa y evidencia | Condición de cierre |
-|---|---|---|
-| P2 · La nota en consulta conserva el texto anterior al refrescar | `ReadingContent.tsx:79` pasa el documento mediante `initialContent` al editor que sigue montado. Una prueba de revisión con MSW actualizó el título del panel a «Consulta revisión 2», pero el cuerpo siguió en «Texto de revisión 1». Copiar toma el documento nuevo | Un refetch de la misma nota actualiza juntos título, cuerpo de solo lectura y texto copiado. El borrador principal conserva su contenido |
-| P2 · El selector muestra versiones indistinguibles el mismo día | `sideReadingContext.ts:8` solo incluye fecha y título. Dos guardados a las 16:10 y 19:35 UTC devolvieron «Consulta ficticia · 29/11/2026» para ambas opciones | Dos versiones de una nota, incluso del mismo minuto, se distinguen en el selector y «Ver consulta» abre el ID y cuerpo elegidos |
-
-El servidor exige cuenta piloto, permiso global de fragmentos apagado por defecto, y destino habilitado antes de inferir. Resuelve la nota por propietario y espacio y valida revisión, rango y digest. Los IT confirman los 404 con sesión, la omisión en OpenAPI y la portabilidad XLSX con filas de Diario. Las migraciones y las consultas de portabilidad quedan fuera del diff.
+Hecho en `a48103d9621150b4cea58aa45236b3054db9e831`. El lector lateral se monta con la revisión devuelta por el refetch y el selector muestra fecha, hora local, desplazamiento horario y la precisión de guardado. Impacto en comportamiento y UI de lectura lateral. El cambio usa los contratos, permisos y datos existentes. Git usó la identidad configurada en el repositorio. Pendiente: segunda revisión independiente del commit de cierre, hijo directo del commit de corrección.
 
 | Comando | Resultado |
 |---|---|
-| `git fetch origin main codex/t-106-retire-daily` y `gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup` | Exit 0. OPEN, listo, HEAD y base coinciden con los refs de origen. El último `verify-required` del HEAD revisado terminó en SUCCESS |
-| `npm exec -- vitest run src/features/side-reading src/features/ai src/features/notes --maxWorkers=2`, repetido con `--maxWorkers=1` | Primer intento en paralelo con el arranque del stack, exit 1, 166/173. Repetición exit 0, 173/173 en 13 archivos con los plazos originales |
-| `STARTER_E2E_PROJECT=starter-e2e-t106-review-5038f98 bash scripts/e2e.sh --grep "side reading:\|ai workspace:" --project desktop` | Exit 0, 7/7, incluye la navegación al ID elegido y aislamiento entre cuentas y espacios. Cleanup de contenedores, red y volumen del namespace |
-| `npm exec -- tsc -b`; `rg -n "features/daily" client/src` | Typecheck exit 0. Búsqueda exit 1, sin resultados |
-| `./mvnw -q verify -Dit.test=PortabilityExportApiIT,PortabilityImportApiIT,PortabilitySpacesApiIT,OpenApiContractIT,FreeNoteApiIT,AiMessageApiIT -Djacoco.skip=true` | Exit 0, 36 IT en PostgreSQL 18.6. El primer intento terminó con exit 1 en el parseo de PowerShell. Se repitió con ambos argumentos `-D` entre comillas |
-| `node scripts/docs-check.mjs`; `git diff origin/main HEAD --check`; `bash scripts/verify.sh --policy origin/main` | Exit 0 en el worktree limpio. Perfil informativo `policy=FULL`, `profile=STARTER` |
-| Sondas temporales del refetch y de `readingVersionTitle` en el HEAD revisado | Exit 1 en ambas aserciones de regresión |
+| `git fetch origin main codex/t-106-retire-daily`; `gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,comments` | Exit 0. HEAD y base coinciden con los refs de origen. La consulta y el fetch se ejecutaron con acceso de terminal autorizado por el entorno |
+| `npm exec -- vitest run src/features/side-reading/ReadingWorkspace.test.tsx --maxWorkers=1`, en client/ | Rojo sobre `b8aeee4` con las nuevas pruebas: exit 1, 3 fallos esperados y 2 casos previos verdes. Verde con la corrección: exit 0, 5/5 |
+| `npm exec -- vitest run src/features/side-reading src/features/ai src/features/notes --maxWorkers=1`, en client/ | Exit 0, 176/176 en 13 archivos |
+| `npm exec -- tsc -b`, en client/; `rg -n "features/daily" client/src` | Typecheck final exit 0. Búsqueda exit 1, sin resultados |
+| `./mvnw.cmd -q verify '-Dit.test=PortabilityExportApiIT,PortabilityImportApiIT,PortabilitySpacesApiIT,OpenApiContractIT,FreeNoteApiIT,AiMessageApiIT' '-Djacoco.skip=true'`, en server/ | Exit 0, 36 IT en PostgreSQL 18.6 |
+| `STARTER_E2E_PROJECT=starter-e2e-t106-fix-r1b bash scripts/e2e.sh --grep "side reading:\|ai workspace:" --project desktop` | Exit 0, 7/7. Reporte saneado sin fallos y cleanup de contenedores, red y volumen del namespace |
+| `node scripts/docs-check.mjs`; `git diff origin/main HEAD --check`; `bash scripts/verify.sh --policy origin/main` | Docs-check del árbol de trabajo original exit 1 por `trailer/CLAUDE.md`, un archivo ajeno sin seguimiento. Docs-check del commit de cierre en worktree aislado y diff-check exit 0. Perfil informativo exit 0: `policy=FULL`, `profile=STARTER` |
+| `gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup` | Criterio de entrega: OPEN, listo, base indicada arriba, HEAD igual al commit de cierre publicado y `verify-required` en SUCCESS para ese HEAD. Verificación en GitHub después del push |
 
 FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
@@ -84,6 +80,8 @@ Restos fuera del filtro tras buscar `notes/20|Diario|Libres|daily` en `e2e/tests
 |---|---|---|---|
 | `bc9e1b3` | La navegación angosta necesitaba cargar la versión por ID y comenzar en lectura. Los escenarios iniciales usaban controles legados y fixtures sin una nota activa | Entrada directa en Historial y fixtures de Notas. Se trasladaron además los seis casos de referencias al lector de versiones | E2E r2, 6/7. Caso pendiente: readiness tras un segundo reinicio del proveedor |
 | `a41e93c` | El caso de dos cuentas reconfiguraba OIDC tras el reset automático del fixture | Usar el modo interactivo existente desde la preparación del caso | E2E r3, 7/7. Los tres stacks de T-106 limpiaron por namespace |
+| `a48103d` | Tras refetch, Tiptap seguía mostrando el documento con el que se montó | Montar la consulta de solo lectura con la clave de la revisión recibida | Rojo: título de revisión 2 con cuerpo de revisión 1. Verde: título, cuerpo de solo lectura y portapapeles de revisión 2 con el mismo borrador en el editor principal |
+| `a48103d` | Dos versiones de una misma nota tenían la misma etiqueta. La primera iteración usó `sourceRevision`, disponible en el detalle pero ausente del listado. Componentes, typecheck y build E2E iniciales salieron con exit 1 | Formatear `savedAt` del listado con segundos y conservar su fracción original sin perder precisión de microsegundos al convertir a `Date` | Rojo: dos etiquetas iguales. Verde: dos etiquetas distintas para guardados a un microsegundo de distancia y dos navegaciones con comprobación de ID y texto |
 
 ## Prompts de salida
 

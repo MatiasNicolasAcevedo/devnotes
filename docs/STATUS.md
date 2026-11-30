@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-106](tasks/T-106-retire-daily.md) · sexta de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `changes_requested` |
-| Siguiente acción | Frontera implementer corrige los dos hallazgos de lectura lateral en el PR #109 |
+| Estado | `in_review` |
+| Siguiente acción | Segunda revisión independiente de las correcciones de lectura lateral en el PR #109 |
 | Rama / PR | `codex/t-106-retire-daily` desde `main` · [PR #109](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -35,10 +35,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de corrección de T-106 en MatiasNicolasAcevedo/devnotes, en una sesión nueva. Primera ronda de correcciones. Conservá la rama codex/t-106-retire-daily y el PR #109.
-LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Retiro del Diario), docs/specs/S-115-side-reading.md y el checkpoint de docs/tasks/T-106-retire-daily.md.
-PRECONDICIÓN: después de git fetch origin main codex/t-106-retire-daily, gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json state,headRefOid,baseRefOid debe confirmar OPEN, headRefOid igual a git rev-parse origin/codex/t-106-retire-daily y baseRefOid igual a git rev-parse origin/main. El checkpoint y el comentario CAMBIOS REQUERIDOS deben corresponder a la revisión de 5038f986365576eedbecf9c7c8cb5abe07a14768.
-ACCIÓN: corregí los dos hallazgos de lectura lateral. (1) Con una nota abierta al lado, un refetch que devuelve una revisión nueva debe actualizar juntos título, texto de solo lectura y texto copiado, sin cambiar el borrador que se está escribiendo. (2) El selector debe distinguir versiones de una misma nota guardadas el mismo día, incluidas dos del mismo minuto, y cada opción debe abrir su propio versionId y contenido en «Ver consulta». Agregá evidencia de regresión roja y verde para ambos casos.
-GATE: repetí componentes, typecheck, IT dirigido y E2E «side reading:|ai workspace:» desktop con namespace propio, docs-check, diff-check y verify-required sobre el HEAD publicado. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: correcciones publicadas en el mismo PR y prompt para una segunda revisión independiente con HEAD, base y gate comprobables.
+Actuá como frontera reviewer independiente de T-106 en MatiasNicolasAcevedo/devnotes, en una sesión nueva y distinta de la implementer. Segunda y última ronda en el PR #109.
+LEER: AGENTS.md, client/AGENTS.md, server/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Retiro del Diario), docs/specs/S-115-side-reading.md y el checkpoint de docs/tasks/T-106-retire-daily.md.
+PRECONDICIÓN: después de git fetch origin main codex/t-106-retire-daily, gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup debe confirmar OPEN, listo y verify-required SUCCESS sobre el HEAD. El headRefOid debe coincidir con git rev-parse origin/codex/t-106-retire-daily y con git log -1 --format=%H origin/codex/t-106-retire-daily -- docs/STATUS.md. Su padre (git rev-parse origin/codex/t-106-retire-daily^) debe ser a48103d9621150b4cea58aa45236b3054db9e831. El baseRefOid y git rev-parse origin/main deben ser da5ad92c60b8762b5cb48fc29fa65cde40588edc.
+ACCIÓN: revisá el diff publicado y comprobá los dos cierres: título, cuerpo y copia reflejan la misma revisión tras un refetch y el borrador se conserva. Para dos versiones de la misma nota guardadas en el mismo minuto, cada etiqueta se distingue y «Ver consulta» abre el versionId y el contenido elegidos. Confirmá que el resto de la aceptación de T-106 sigue cubierto.
+GATE: componentes de lectura lateral, IA y Notas, typecheck, IT dirigido, E2E «side reading:|ai workspace:» desktop con namespace propio, docs-check, diff-check y verify-required. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: veredicto ligado al HEAD y base publicados. Si aprobás, hacé el squash según el protocolo y confirmá MERGED, mergedAt y mergeCommit.oid con gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Si quedan hallazgos, devolvé a frontera o dueño con evidencia y decisión pendiente. Cerrá con el prompt vigente.
 ```
