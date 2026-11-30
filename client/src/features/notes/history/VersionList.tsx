@@ -7,6 +7,7 @@ import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { useIsNarrow } from '../../../shared/ui/useIsNarrow'
 import { alpha } from '@mui/material/styles'
 import type { FreeNoteItem, NoteVersionItem } from '../notesApi'
 import { dayLabel, timeLabel } from './versionDates'
@@ -40,6 +41,8 @@ export function VersionList({
   notes,
   noteId,
   filter,
+  filtersId,
+  showFilters,
   search,
   setSearch,
   selected,
@@ -52,6 +55,8 @@ export function VersionList({
   notes: Pick<FreeNoteItem, 'id' | 'title'>[]
   noteId: string | null
   filter: (next: string) => void
+  filtersId: string
+  showFilters: boolean
   search: string
   setSearch: (next: string) => void
   selected?: string
@@ -60,6 +65,7 @@ export function VersionList({
   moreNotes?: () => void
   busy: boolean
 }) {
+  const narrow = useIsNarrow()
   const now = new Date()
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
@@ -77,11 +83,19 @@ export function VersionList({
   }
 
   return (
-    <Stack spacing={1} sx={{ minWidth: 0, minHeight: 0 }}>
+    <Stack spacing={narrow ? 0 : 1} sx={{ minWidth: 0, minHeight: 0, ...(narrow && { flex: 1 }) }}>
       <Stack
+        id={filtersId}
         direction="row"
         useFlexGap
-        sx={{ p: 1.5, borderBottom: 1, borderColor: 'divider', gap: 1, flexWrap: 'wrap' }}
+        sx={{
+          display: showFilters ? 'flex' : 'none',
+          p: 1.5,
+          borderBottom: 1,
+          borderColor: 'divider',
+          gap: 1,
+          flexWrap: 'wrap',
+        }}
       >
         <TextField
           size="small"
@@ -114,7 +128,7 @@ export function VersionList({
           {moreNotes && <MenuItem value="more">Cargar más notas</MenuItem>}
         </TextField>
       </Stack>
-      <Box sx={{ px: 1, pb: 1, overflowY: 'auto', minHeight: 0 }}>
+      <Box sx={{ px: narrow ? 0 : 1, pb: 1, overflowY: 'auto', minHeight: 0 }}>
         {groups.size === 0 && !busy && (
           <Alert severity="info">
             {search.trim()
@@ -128,7 +142,7 @@ export function VersionList({
               component="h2"
               variant="overline"
               color="text.secondary"
-              sx={{ px: 1, fontWeight: 700 }}
+              sx={{ px: narrow ? 2 : 1, fontWeight: 700 }}
             >
               {group.label}
             </Typography>
@@ -150,7 +164,8 @@ export function VersionList({
                   px: 1,
                   py: 1,
                   minHeight: 48,
-                  borderRadius: 1,
+                  borderRadius: narrow ? 0 : 1,
+                  ...(narrow && { px: 2, borderBottom: 1, borderColor: 'divider' }),
                   '&.Mui-selected': {
                     boxShadow: `inset 3px 0 ${theme.palette.primary.main}`,
                     bgcolor: alpha(theme.palette.primary.main, 0.14),

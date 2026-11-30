@@ -1,4 +1,14 @@
 import './noteTabs.css'
+import IconButton from '@mui/material/IconButton'
+import Menu from '@mui/material/Menu'
+import { createPortal } from 'react-dom'
+import { MoreIcon } from '../../shared/ui/icons'
+import { useCopyToClipboard } from '../../shared/ui/useCopyToClipboard'
+import { useIsNarrow } from '../../shared/ui/useIsNarrow'
+import { referenceKeys } from '../reference/useReferenceItems'
+import type { ReferenceItem } from '../reference/api'
+import { noteEditorText } from './editor/noteEditorText'
+import { NotePhoneContext } from './notePhoneContext'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -6,7 +16,7 @@ import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { ApiError } from '../../services/http'
@@ -70,6 +80,8 @@ export function NotesWorkspace() {
 
 function PrivateNotesWorkspace() {
   const scope = useFreeNotesScope()
+  const narrow = useIsNarrow()
+  const { keyboardInset } = useContext(NotePhoneContext)
   const notes = useNotesContext()
   const queryClient = useQueryClient()
   const tabs = useNoteTabs()
@@ -332,8 +344,22 @@ function PrivateNotesWorkspace() {
     }
   }
 
+  const startRename = (target: string) => {
+    if (versionIdFromTab(target)) return
+    setRenameId(target)
+    select(target)
+  }
+
+  const requestDeletion = (note: DeleteSelection['note']) => {
+    setDeleteError(null)
+    setDeleteConflict(false)
+    setSelected(
+      activeNote.current?.id === note.id ? activeNote.current.captureDeletion() : { note },
+    )
+  }
+
   return (
-    <Stack sx={{ minWidth: 0 }}>
+    <Stack sx={{ minWidth: 0, ...(narrow && { flex: 1, minHeight: 0 }) }}>
       <Typography component="h1" sx={visuallyHidden}>
         Notas
       </Typography>
@@ -359,15 +385,13 @@ function PrivateNotesWorkspace() {
           }
         })}
         active={id}
+        keyboardOpen={keyboardInset !== null}
+        canSaveVersion={scope.canWrite && loaded?.id === id && !versionId}
         editing={readyId === renameId && id === renameId ? renameId : null}
         select={select}
         close={close}
         move={tabs.move}
-        startRename={(target) => {
-          if (versionIdFromTab(target)) return
-          setRenameId(target)
-          select(target)
-        }}
+        startRename={startRename}
         stopRename={() => setRenameId(null)}
         rename={(target, title) => {
           if (activeNote.current?.id === target) activeNote.current.rename(title)
@@ -395,15 +419,27 @@ function PrivateNotesWorkspace() {
           role="tabpanel"
           id="note-tab-panel"
           aria-labelledby={`note-tab-${id}`}
-          sx={{ display: 'flex', height: 'var(--notes-writing-height)', minHeight: 300 }}
+          sx={{
+            display: 'flex',
+            ...(narrow
+              ? { flex: 1, minHeight: 0 }
+              : { height: 'var(--notes-writing-height)', minHeight: 300 }),
+          }}
         >
           <VersionDetail key={versionId} id={versionId} scope={scope} />
         </Box>
       ) : loaded && loaded.id === id && missing !== id ? (
-        <Box role="tabpanel" id="note-tab-panel" aria-labelledby={`note-tab-${id}`}>
+        <Box
+          role="tabpanel"
+          id="note-tab-panel"
+          aria-labelledby={`note-tab-${id}`}
+          sx={narrow ? { display: 'flex', flex: 1, minHeight: 0 } : undefined}
+        >
           <ActiveNote
             key={`${id}/${loaded.note.revision}`}
             initial={loaded.note}
+            onRename={() => startRename(loaded.id)}
+            onDelete={() => requestDeletion(loaded.note)}
             scope={scope}
             reload={async () => (await current?.refetch({ throwOnError: true }))?.data}
             onTitle={(title) => rememberTitle(loaded.id, title)}
@@ -447,15 +483,19 @@ function PrivateNotesWorkspace() {
           onClose={() => setPanel(null)}
           open={select}
           create={(title) => void create(title)}
-          remove={(note) => {
-            setDeleteError(null)
-            setDeleteConflict(false)
-            setSelected(
-              activeNote.current?.id === note.id ? activeNote.current.captureDeletion() : { note },
-            )
+          createUntitled={() => void create('Sin título', true)}
+          rename={startRename}
+          viewVersions={(noteId) => {
+            setPanel(null)
+            const url = new URL(href('/history'), window.location.origin)
+            url.searchParams.set('noteId', noteId)
+            void navigate(url.pathname + url.search)
           }}
+          move={tabs.move}
+          remove={requestDeletion}
           more={list.hasNextPage ? () => void list.fetchNextPage() : undefined}
           busy={creating || list.isFetchingNextPage}
+          canWrite={scope.canWrite}
           error={createError ?? list.error}
           retry={() => {
             if (attempt.current) void create(attempt.current.input.title)
@@ -482,6 +522,8 @@ function PrivateNotesWorkspace() {
 
 function ActiveNote({
   initial,
+  onRename,
+  onDelete,
   scope,
   reload,
   onTitle,
@@ -490,6 +532,8 @@ function ActiveNote({
   onMissing,
 }: {
   initial: FreeNote
+  onRename: () => void
+  onDelete: () => void
   scope: ReturnType<typeof useFreeNotesScope>
   reload: () => Promise<FreeNote | undefined>
   onTitle: (title: string) => void
@@ -499,6 +543,11 @@ function ActiveNote({
 }) {
   const notes = useNotesContext()
   const queryClient = useQueryClient()
+  const narrow = useIsNarrow()
+  const { header, keyboardInset } = useContext(NotePhoneContext)
+  const [menu, setMenu] = useState<HTMLButtonElement | null>(null)
+  const renameAfterMenu = useRef(false)
+  const clipboard = useCopyToClipboard()
   const [versionBusy, setVersionBusy] = useState(false)
   const autosave = useNoteAutosave(initial, scope, versionBusy)
   const [editor, setEditor] = useState<Editor | null>(null)
@@ -618,10 +667,141 @@ function ActiveNote({
   const conflict =
     autosave.conflict || (versionError instanceof ApiError && versionError.status === 409)
   const savedAt = version?.savedAt ?? lastVersion.data?.savedAt
+  const versionTool = (
+    <SaveVersionButton save={saveVersion} busy={versionBusy} emphasized={!!header} />
+  )
+  const status = (
+    <Typography
+      className="note-save-status"
+      variant="caption"
+      role="status"
+      aria-label="Estado de guardado"
+      data-saved={autosave.status === 'Guardado'}
+    >
+      <Box component="span" className="note-save-status-text">
+        {autosave.status}
+      </Box>
+      <Box component="span" className="note-save-dot" role="img" aria-label={autosave.status} />
+    </Typography>
+  )
+
   return (
     <ReadingWorkspace excludeNoteId={initial.id}>
       {(tools) => (
-        <Stack spacing={0.75} sx={{ height: 'var(--notes-writing-height)', minHeight: 300 }}>
+        <Stack
+          spacing={0.75}
+          sx={
+            narrow
+              ? { flex: 1, minHeight: 0 }
+              : { height: 'var(--notes-writing-height)', minHeight: 300 }
+          }
+        >
+          {header &&
+            createPortal(
+              <>
+                <Box
+                  sx={{
+                    '& .note-save-status': {
+                      width: 12,
+                      minHeight: 'var(--shell-control-size, 44px)',
+                    },
+                  }}
+                >
+                  {status}
+                </Box>
+                {scope.canWrite && versionTool}
+                <IconButton
+                  aria-label="Acciones de la nota"
+                  aria-haspopup="menu"
+                  aria-expanded={!!menu}
+                  onClick={(event) => setMenu(event.currentTarget)}
+                  sx={{
+                    width: 'var(--shell-control-size, 44px)',
+                    height: 'var(--shell-control-size, 44px)',
+                  }}
+                >
+                  <MoreIcon />
+                </IconButton>
+                <Menu
+                  anchorEl={menu}
+                  open={!!menu}
+                  onClose={() => setMenu(null)}
+                  slotProps={{
+                    transition: {
+                      onExited: () => {
+                        if (renameAfterMenu.current) {
+                          renameAfterMenu.current = false
+                          onRename()
+                        }
+                      },
+                    },
+                  }}
+                >
+                  {scope.canWrite && (
+                    <MenuItem
+                      onClick={() => {
+                        // Open the title field after the menu has restored focus to its trigger.
+                        renameAfterMenu.current = true
+                        setMenu(null)
+                      }}
+                    >
+                      Renombrar
+                    </MenuItem>
+                  )}
+                  <MenuItem
+                    onClick={() => {
+                      setMenu(null)
+                      if (!editor) return
+                      clipboard.clear()
+                      const [, owner, space] = scope.key
+                      void clipboard.copy(
+                        noteEditorText(editor, (id) => {
+                          const item = queryClient.getQueryState<ReferenceItem>(
+                            referenceKeys.item(owner, space, id),
+                          )
+                          return item?.status === 'success' && item.data?.title
+                            ? `@${item.data.title}`
+                            : '[Referencia no disponible]'
+                        }),
+                      )
+                    }}
+                  >
+                    Copiar nota
+                  </MenuItem>
+                  {scope.canWrite && (
+                    <MenuItem
+                      sx={{ color: 'error.light' }}
+                      onClick={() => {
+                        setMenu(null)
+                        onDelete()
+                      }}
+                    >
+                      Eliminar…
+                    </MenuItem>
+                  )}
+                </Menu>
+              </>,
+              header,
+            )}
+          {header && version && (
+            <Alert
+              severity="success"
+              onClose={() => setVersion(null)}
+              sx={{ py: 0, fontSize: '0.8125rem' }}
+            >
+              {version.created
+                ? `Versión guardada ${timeFormat.format(new Date(version.savedAt))}`
+                : 'Sin cambios desde la última versión'}
+            </Alert>
+          )}
+          {clipboard.result && (
+            <Alert
+              severity={clipboard.result.success ? 'success' : 'error'}
+              onClose={clipboard.clear}
+            >
+              {clipboard.result.success ? 'Nota copiada' : clipboard.result.error}
+            </Alert>
+          )}
           {conflict ? (
             <Alert severity="warning">
               La nota cambió en otro dispositivo
@@ -652,26 +832,10 @@ function ActiveNote({
             onEditorReady={setEditor}
             readOnly={!scope.canWrite}
             saveVersion={saveVersion}
-            versionTool={<SaveVersionButton save={saveVersion} busy={versionBusy} />}
-            status={
-              <Typography
-                className="note-save-status"
-                variant="caption"
-                role="status"
-                aria-label="Estado de guardado"
-                data-saved={autosave.status === 'Guardado'}
-              >
-                <Box component="span" className="note-save-status-text">
-                  {autosave.status}
-                </Box>
-                <Box
-                  component="span"
-                  className="note-save-dot"
-                  role="img"
-                  aria-label={autosave.status}
-                />
-              </Typography>
-            }
+            phoneToolbar={narrow}
+            keyboardInset={keyboardInset}
+            versionTool={header ? undefined : versionTool}
+            status={header ? undefined : status}
             toolsTriggerRef={tools?.triggerRef}
             extraTools={
               tools
@@ -701,16 +865,18 @@ function ActiveNote({
               }
             }}
           />
-          <Typography
-            variant="caption"
-            role="status"
-            sx={{ display: version ? undefined : 'none' }}
-          >
-            {version &&
-              (version.created
-                ? `Versión guardada ${timeFormat.format(new Date(version.savedAt))}`
-                : 'Sin cambios desde la última versión')}
-          </Typography>
+          {!header && (
+            <Typography
+              variant="caption"
+              role="status"
+              sx={{ display: version ? undefined : 'none' }}
+            >
+              {version &&
+                (version.created
+                  ? `Versión guardada ${timeFormat.format(new Date(version.savedAt))}`
+                  : 'Sin cambios desde la última versión')}
+            </Typography>
+          )}
           <Typography
             variant="caption"
             color="text.secondary"

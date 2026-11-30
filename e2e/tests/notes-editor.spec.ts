@@ -1,7 +1,7 @@
 import { createTab } from './notes-tabs-helpers';
 import { csrfHeaders, expect, login, savedIndicator, test } from './fixtures';
 
-test('notes editor: formats, numbers and reloads a unified free note', async ({ page, identity }, testInfo) => {
+test('notes editor: formats, numbers and reloads a unified free note', async ({ page, identity, hasTouch }, testInfo) => {
   await login(page, identity);
   const headers = await csrfHeaders(page);
   const reference = await page.request.post('/api/v1/reference-items?space=work', {
@@ -75,7 +75,8 @@ test('notes editor: formats, numbers and reloads a unified free note', async ({ 
     const before = getComputedStyle(block, '::before');
     return [before.content, getComputedStyle(block).counterIncrement];
   }))).toEqual(Array.from({ length: 8 }, () => ['counter(daily-line)', 'daily-line 1']));
-  await expect(button('Párrafo')).toHaveCSS('width', '32px');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(button('Párrafo')).toHaveCSS('width', hasTouch ? '44px' : '32px');
   await page.getByRole('main').screenshot({ path: testInfo.outputPath('t103-1280.png'), animations: 'disabled' });
 
   await page.setViewportSize({ width: 375, height: 812 });

@@ -1,4 +1,6 @@
 import Alert from '@mui/material/Alert'
+import IconButton from '@mui/material/IconButton'
+import SvgIcon from '@mui/material/SvgIcon'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Paper from '@mui/material/Paper'
@@ -6,10 +8,11 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { ErrorAlert } from '../../../shared/ui/ErrorAlert'
+import { useIsNarrow } from '../../../shared/ui/useIsNarrow'
 import { visuallyHidden } from '../../../shared/ui/visuallyHidden'
 import { useSession } from '../../auth/sessionContext'
 import { useFreeNoteList } from '../useFreeNoteQueries'
@@ -23,8 +26,9 @@ import { VersionList } from './VersionList'
 export function NoteHistoryPage() {
   const { user } = useSession()
   const space = useOptionalActiveSpace()
+  const narrow = useIsNarrow()
   return (
-    <Stack spacing={1.5}>
+    <Stack spacing={narrow ? 0 : 1.5} sx={narrow ? { flex: 1, minHeight: 0 } : undefined}>
       <Typography component="h1" variant="h5" sx={user ? visuallyHidden : undefined}>
         Historial de versiones
       </Typography>
@@ -42,12 +46,15 @@ function PrivateHistory() {
   const navigate = useNavigate()
   const href = useSpaceHref()
   const tabs = useNoteTabs()
+  const narrow = useIsNarrow()
   const desktop = useMediaQuery('(min-width: 768px)', { noSsr: true })
   const [params, setParams] = useSearchParams()
   const parsed = z.uuidv7().safeParse(params.get('noteId'))
   const noteId = parsed.success ? parsed.data : null
   const directVersion = z.uuidv7().safeParse(params.get('versionId'))
   const [search, setSearch] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filtersId = useId()
   const [selection, setSelection] = useState<{ id: string; noteId: string | null } | null>(null)
   const back = useRef<HTMLButtonElement>(null)
   const listPanel = useRef<HTMLDivElement>(null)
@@ -123,23 +130,53 @@ function PrivateHistory() {
 
   return (
     <>
-      {(desktop || !selectedId) && (
-        <Alert severity="info">
-          <strong>Las versiones se guardan 15 días y después se borran solas.</strong>
-          <Typography variant="body2">
-            La última versión de cada nota se conserva siempre. Exportar e importar llevan solo el
-            contenido actual de cada nota.
+      {narrow && !selectedId && (
+        <Stack
+          direction="row"
+          sx={{ alignItems: 'center', justifyContent: 'space-between', pl: 2, pr: 0.5 }}
+        >
+          <Typography aria-hidden="true" variant="h6">
+            Historial
           </Typography>
-        </Alert>
+          <IconButton
+            aria-label="Filtros del historial"
+            aria-expanded={filtersOpen}
+            aria-controls={filtersId}
+            onClick={() => setFiltersOpen(!filtersOpen)}
+            sx={{ width: 44, height: 44 }}
+          >
+            <SvgIcon>
+              <path d="M3 4h18v2l-7 8v6l-4 1v-7L3 6zm3 2 6 7v5.4l.1-.1V13l6-7z" />
+            </SvgIcon>
+          </IconButton>
+        </Stack>
       )}
+      {(desktop || !selectedId) &&
+        (narrow ? (
+          <Alert severity="info" sx={{ borderRadius: 0, fontSize: '0.8125rem', py: 0.5 }}>
+            Las versiones duran 15 días. La última de cada nota se conserva siempre.
+          </Alert>
+        ) : (
+          <Alert severity="info">
+            <strong>Las versiones se guardan 15 días y después se borran solas.</strong>
+            <Typography variant="body2">
+              La última versión de cada nota se conserva siempre. Exportar e importar llevan solo el
+              contenido actual de cada nota.
+            </Typography>
+          </Alert>
+        ))}
       <Paper
-        variant="outlined"
+        className={narrow && selectedId ? 'note-history-phone-detail' : undefined}
+        square={narrow}
+        elevation={0}
+        variant={narrow ? 'elevation' : 'outlined'}
         sx={{
           minWidth: 0,
           display: 'grid',
           gridTemplateColumns: desktop ? 'minmax(310px, 34%) minmax(0, 1fr)' : 'minmax(0, 1fr)',
           ...(desktop && { height: 'max(470px, calc(100dvh - 172px))' }),
-          ...(!desktop && selectedId && { minHeight: 'calc(100dvh - 128px)' }),
+          ...(!desktop && !narrow && selectedId && { minHeight: 'calc(100dvh - 128px)' }),
+          ...(narrow && { flex: 1, minHeight: 0 }),
         }}
       >
         {(desktop || !selectedId) && (
@@ -177,6 +214,8 @@ function PrivateHistory() {
               notes={[...options.values()].sort((a, b) => a.title.localeCompare(b.title, 'es-AR'))}
               noteId={noteId}
               filter={filter}
+              filtersId={filtersId}
+              showFilters={!narrow || filtersOpen}
               search={search}
               setSearch={setSearch}
               selected={selectedId}
@@ -226,6 +265,7 @@ function PrivateHistory() {
                 id={selectedId}
                 scope={scope}
                 initialMode={directVersion.success ? 'version' : 'changes'}
+                phoneHistory={narrow}
                 openTab={() => {
                   const id = versionTabId(selectedId)
                   const evicted = tabs.open(id)

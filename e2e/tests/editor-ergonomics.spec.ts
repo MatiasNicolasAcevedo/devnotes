@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import type { Locator } from '@playwright/test';
-import { createTab } from './notes-tabs-helpers';
+import { createTab, isPhoneNotes, notesLayout } from './notes-tabs-helpers';
 import { control, interactiveLogin, test, expect, login, layout, readiness, savedIndicator } from './fixtures';
 
 test.describe.configure({ timeout: 90_000 });
@@ -122,8 +122,15 @@ test('multiline clipboard, persistence, scroll focus and compact layout', async 
   await expect(editor).toHaveAttribute('contenteditable', 'true');
   await expect(paragraphs).toHaveCount(4);
   expect(await paragraphs.allTextContents()).toEqual(['  ñandú áé <> &', '', '  tareas: --- / #1', '']);
-  await page.getByRole('button', { name: 'Copiar nota', exact: true }).click();
-  await expect(page.getByText('Copiado', { exact: true })).toBeVisible();
+  const phone = await isPhoneNotes(page);
+  const noteActions = page.getByRole('button', { name: 'Acciones de la nota', exact: true });
+  if (phone) {
+    await noteActions.click();
+    await page.getByRole('menuitem', { name: 'Copiar nota', exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: 'Copiar nota', exact: true }).click();
+  }
+  await expect(page.getByText(phone ? 'Nota copiada' : 'Copiado', { exact: true })).toBeVisible();
   expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe(text);
   await editor.click();
   await page.keyboard.press('Control+End');
@@ -137,10 +144,12 @@ test('multiline clipboard, persistence, scroll focus and compact layout', async 
   const toolbar = page.getByRole('toolbar', { name: 'Herramientas del editor' });
   const controls = [
     toolbar.getByRole('button', { name: /^(Enlace|Editar enlace)$/ }),
-    toolbar.getByRole('button', { name: 'Copiar nota', exact: true }),
-    toolbar.getByRole('button', { name: 'Guardar versión', exact: true }),
     toolbar.getByRole('button', { name: 'Más herramientas', exact: true }),
   ];
+  if (!phone) controls.push(
+    toolbar.getByRole('button', { name: 'Copiar nota', exact: true }),
+    toolbar.getByRole('button', { name: 'Guardar versión', exact: true }),
+  );
   const toolbarBox = (await toolbar.boundingBox())!;
   for (const control of controls) {
     const box = (await control.boundingBox())!;
@@ -148,8 +157,18 @@ test('multiline clipboard, persistence, scroll focus and compact layout', async 
     expect(box.y).toBeGreaterThanOrEqual(toolbarBox.y);
     expect(box.y + box.height).toBeLessThanOrEqual(toolbarBox.y + toolbarBox.height);
   }
-  expect((await page.getByRole('banner').boundingBox())!.height).toBe(48);
-  await layout(page);
+  const banner = page.getByRole('banner');
+  if (phone) {
+    const bannerBox = (await banner.boundingBox())!;
+    for (const control of [noteActions, banner.getByRole('button', { name: 'Guardar versión', exact: true })]) {
+      const box = (await control.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.y).toBeGreaterThanOrEqual(bannerBox.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(bannerBox.y + bannerBox.height);
+    }
+  }
+  expect((await banner.boundingBox())!.height).toBe(48);
+  await notesLayout(page);
 });
 
 test('multiline clipboard, persistence, scroll focus and compact layout: first line and reflow', async ({ page, identity, isMobile }) => {
@@ -171,18 +190,21 @@ test('multiline clipboard, persistence, scroll focus and compact layout: first l
     }
     const toolbar = page.getByRole('toolbar', { name: 'Herramientas del editor' });
     const controls = toolbar.getByRole('button').or(toolbar.getByRole('link'));
+    const phone = await isPhoneNotes(page);
     let previousRight = 0;
     let previousBottom = 0;
     for (const control of await controls.all()) {
       const box = (await control.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(size.width);
       // El orden de teclado coincide con el orden dentro de cada fila.
       if (box.y < previousBottom) expect(box.x).toBeGreaterThanOrEqual(previousRight);
+      if (!phone) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+      }
       previousRight = box.x + box.width;
       previousBottom = box.y + box.height;
     }
-    await layout(page);
+    await notesLayout(page);
   }
   await editor.focus();
   await expect(editor).toBeFocused();

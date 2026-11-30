@@ -9,7 +9,7 @@ import { useSpaceHref } from '../spaces/spaceContext'
  * Destino Demo de la barra superior, fuera de «Navegación principal». Por debajo de 360 px queda solo el ícono; el
  * nombre accesible es «Demo» en todos los anchos.
  */
-export function DemoLink() {
+export function DemoLink({ compact = false }: { compact?: boolean }) {
   const href = useSpaceHref()
   const active = useMatch('/demo') != null
   return (
@@ -27,7 +27,7 @@ export function DemoLink() {
         flexShrink: 0,
         minHeight: 'var(--shell-control-size, 44px)',
         minWidth: 44,
-        px: 1,
+        px: compact ? 0.25 : 1,
         border: 1,
         borderColor: alpha(DEMO_RED, 0.48),
         borderRadius: 1.25,

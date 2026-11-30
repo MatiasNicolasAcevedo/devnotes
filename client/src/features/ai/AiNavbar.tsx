@@ -3,7 +3,7 @@ import { Link as RouterLink, useMatch } from 'react-router'
 import { useSpaceHref } from '../spaces/spaceContext'
 import { AI_ACCENT, useAi } from './aiContext'
 
-export function AiNavbar() {
+export function AiNavbar({ compact = false }: { compact?: boolean }) {
   const ai = useAi()
   const href = useSpaceHref()
   const active = useMatch('/ai')
@@ -38,13 +38,13 @@ export function AiNavbar() {
         color="inherit"
         sx={{
           minHeight: 'var(--shell-control-size, 44px)',
-          minWidth: 49,
+          minWidth: compact ? 'var(--shell-control-size, 44px)' : 49,
           display: 'inline-flex',
           gap: 0.5,
           alignItems: 'center',
           justifyContent: 'center',
           px: 0.5,
-          borderRadius: '5px 0 0 5px',
+          borderRadius: compact ? '5px' : '5px 0 0 5px',
           fontSize: 'var(--shell-label-size, .875rem)',
           bgcolor: active ? 'rgba(206,179,255,.15)' : undefined,
           ...focus,
@@ -56,6 +56,7 @@ export function AiNavbar() {
         IA
       </Link>
       <IconButton
+        data-ai-model-trigger=""
         aria-label="Elegir proveedor y modelo"
         aria-expanded={Boolean(ai.anchor)}
         aria-haspopup="dialog"

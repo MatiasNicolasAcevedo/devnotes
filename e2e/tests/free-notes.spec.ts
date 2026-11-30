@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Browser, Page } from '@playwright/test';
-import { createTab, notesResource, openAllNotes } from './notes-tabs-helpers';
+import { createTab, notesResource, openAllNotes, requestNoteDeletion } from './notes-tabs-helpers';
 import { csrfHeaders, expect, login, readiness, savedIndicator, test } from './fixtures';
 
 // Dos identidades con las mismas claves OIDC, sin reiniciar el stack durante la restauración.
@@ -527,11 +527,11 @@ test('free-notes: lifecycle keeps autosaved work private to the space and delete
   await page.getByRole('menuitemradio', { name: 'Trabajo' }).click();
   await expect(editor).toHaveText('Texto privado de Trabajo');
   const panel = await openAllNotes(page);
-  await panel.getByRole('button', { name: 'Eliminar Nota de Trabajo' }).click();
+  await requestNoteDeletion(page, panel, 'Nota de Trabajo');
   const dialog = page.getByRole('alertdialog', { name: '¿Eliminar «Nota de Trabajo»?' });
   await dialog.getByRole('button', { name: 'Cancelar' }).click();
   expect((await page.request.get(work)).status()).toBe(200);
-  await panel.getByRole('button', { name: 'Eliminar Nota de Trabajo' }).click();
+  await requestNoteDeletion(page, panel, 'Nota de Trabajo');
   await dialog.getByRole('button', { name: 'Eliminar', exact: true }).click();
   await expect(panel.getByRole('button', { name: /^Nota de Trabajo/ })).toHaveCount(0);
   expect((await page.request.get(work)).status()).toBe(404);

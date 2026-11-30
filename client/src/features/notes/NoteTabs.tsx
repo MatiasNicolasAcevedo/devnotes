@@ -1,8 +1,10 @@
+import SvgIcon from '@mui/material/SvgIcon'
+import { useIsNarrow } from '../../shared/ui/useIsNarrow'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 
 type Tab = { id: string; title: string }
 
@@ -21,6 +23,8 @@ export function NoteTabs({
   panelTrigger,
   count,
   busy,
+  keyboardOpen,
+  canSaveVersion,
 }: {
   tabs: Tab[]
   active: string | null
@@ -33,10 +37,14 @@ export function NoteTabs({
   stopRename: () => void
   create: () => void
   openPanel: () => void
-  panelTrigger: Ref<HTMLButtonElement>
+  panelTrigger: RefObject<HTMLButtonElement | null>
   count?: number
   busy: boolean
+  keyboardOpen: boolean
+  canSaveVersion: boolean
 }) {
+  const narrow = useIsNarrow()
+  const compact = narrow && keyboardOpen && !editing
   const controls = useRef(new Map<string, HTMLButtonElement>())
   const dragging = useRef<string | null>(null)
   const createControl = useRef<HTMLButtonElement>(null)
@@ -50,6 +58,12 @@ export function NoteTabs({
     }
   }, [editing])
   const tabStop = tabs.some(({ id }) => id === focused) ? focused : (active ?? tabs[0]?.id)
+
+  useLayoutEffect(() => {
+    if (narrow && !compact && active) {
+      controls.current.get(active)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    }
+  }, [active, compact, narrow])
 
   function keyboard(event: KeyboardEvent<HTMLButtonElement>, id: string, index: number) {
     const last = tabs.length - 1
@@ -65,12 +79,52 @@ export function NoteTabs({
       controls.current.get(tabs[to].id)?.focus()
     } else if (event.key === 'Delete') {
       const neighbor = tabs[index + 1] ?? tabs[index - 1]
-      const next = neighbor ? controls.current.get(neighbor.id) : createControl.current
+      const next = narrow
+        ? panelTrigger.current
+        : neighbor
+          ? controls.current.get(neighbor.id)
+          : createControl.current
       next?.focus()
       close(id)
     } else if (event.key === 'F2') startRename(id)
     else return
     event.preventDefault()
+  }
+
+  const index = tabs.findIndex(({ id }) => id === active)
+  if (compact && index >= 0) {
+    return (
+      <Box
+        className="note-tabs-summary"
+        data-save={canSaveVersion}
+        role="group"
+        aria-label="Notas abiertas"
+      >
+        <IconButton
+          aria-label="Nota anterior"
+          disabled={index === 0}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => select(tabs[index - 1].id)}
+        >
+          <SvgIcon>
+            <path d="m15.4 7.4-1.4-1.4-6 6 6 6 1.4-1.4-4.6-4.6z" />
+          </SvgIcon>
+        </IconButton>
+        <span id={`note-tab-${active}`}>
+          {tabs[index].title} · {index + 1} de {tabs.length}
+        </span>
+        <IconButton
+          aria-label="Nota siguiente"
+          disabled={index === tabs.length - 1}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => select(tabs[index + 1].id)}
+        >
+          <SvgIcon>
+            <path d="m8.6 7.4 1.4-1.4 6 6-6 6-1.4-1.4 4.6-4.6z" />
+          </SvgIcon>
+        </IconButton>
+      </Box>
+    )
   }
 
   return (
@@ -81,7 +135,7 @@ export function NoteTabs({
             key={id}
             className="note-tab"
             data-active={active === id}
-            draggable={editing !== id}
+            draggable={!narrow && editing !== id}
             onDragStart={(event) => {
               dragging.current = id
               event.dataTransfer.effectAllowed = 'move'
@@ -151,28 +205,42 @@ export function NoteTabs({
                 </button>
               </Tooltip>
             )}
-            <IconButton
-              size="small"
-              aria-label={`Cerrar pestaña ${title}`}
-              onClick={() => close(id)}
-            >
-              ×
-            </IconButton>
+            {(!narrow || active === id) && (
+              <IconButton
+                size="small"
+                aria-label={`Cerrar pestaña ${title}`}
+                onClick={() => close(id)}
+              >
+                ×
+              </IconButton>
+            )}
           </Box>
         ))}
       </Box>
-      <IconButton ref={createControl} aria-label="Nueva nota" disabled={busy} onClick={create}>
-        +
-      </IconButton>
+      {!narrow && (
+        <IconButton ref={createControl} aria-label="Nueva nota" disabled={busy} onClick={create}>
+          +
+        </IconButton>
+      )}
       <Button
         ref={panelTrigger}
         size="small"
         variant="outlined"
         aria-haspopup="dialog"
+        aria-label={
+          narrow ? `Todas las notas${count === undefined ? '' : ` · ${count}`}` : undefined
+        }
         onClick={openPanel}
         sx={{ ml: 'auto', flexShrink: 0 }}
       >
-        Todas las notas{count === undefined ? '' : ` · ${count}`}
+        {narrow ? (
+          <SvgIcon fontSize="small">
+            <path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h13v2H3z" />
+          </SvgIcon>
+        ) : (
+          'Todas las notas'
+        )}
+        {count === undefined ? '' : narrow ? count : ` · ${count}`}
       </Button>
     </Box>
   )

@@ -34,11 +34,13 @@ export function VersionDetail({
   id,
   scope,
   openTab,
+  phoneHistory = false,
   initialMode = openTab ? 'changes' : 'version',
 }: {
   id: string
   scope: Scope
   openTab?: () => void
+  phoneHistory?: boolean
   initialMode?: 'changes' | 'version'
 }) {
   const query = useQuery(versionQuery(scope, id))
@@ -66,6 +68,7 @@ export function VersionDetail({
       scope={scope}
       openTab={openTab}
       initialMode={initialMode}
+      phoneHistory={phoneHistory}
     />
   )
 }
@@ -75,10 +78,12 @@ function LoadedVersion({
   scope,
   openTab,
   initialMode,
+  phoneHistory,
 }: {
   version: NoteVersion
   scope: Scope
   openTab?: () => void
+  phoneHistory: boolean
   initialMode: 'changes' | 'version'
 }) {
   const notes = useNotesContext()
@@ -152,7 +157,7 @@ function LoadedVersion({
   }
   const copy = (
     <CopyButton text={() => noteDocumentText(version.document)} aria-label="Copiar texto">
-      Copiar texto
+      {phoneHistory ? 'Copiar' : 'Copiar texto'}
     </CopyButton>
   )
   const showCurrentError = current.isError && (mode === 'changes' || conflict || !openTab)
@@ -193,6 +198,7 @@ function LoadedVersion({
               border: 1,
               borderColor: 'divider',
               borderRadius: 1,
+              ...(phoneHistory && { '& button': { minHeight: 44 } }),
             }}
           >
             <Button
@@ -277,6 +283,7 @@ function LoadedVersion({
           py: 1.5,
           borderTop: 1,
           borderColor: 'divider',
+          ...(phoneHistory && { gap: 0.5, px: 1, '& button': { minHeight: 44 } }),
         }}
       >
         <Button
@@ -284,7 +291,7 @@ function LoadedVersion({
           disabled={!canRestore}
           onClick={() => setConfirmedNote(current.data)}
         >
-          Restaurar como actual
+          {phoneHistory ? 'Restaurar' : 'Restaurar como actual'}
         </Button>
         {openTab && (
           <Button variant="outlined" onClick={openTab}>

@@ -1,6 +1,6 @@
 ---
 id: T-106
-status: mergeable
+status: done
 priority: P1
 size: M
 milestone: M10
@@ -95,4 +95,4 @@ Frontera implementer de T-107 en MatiasNicolasAcevedo/devnotes, sesión nueva. L
 
 ## Cierre y siguiente tarea
 
-No está done hasta comprobar el MERGED. El implementer de T-107 la concilia.
+Conciliada por T-107. El [PR #109](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109) devolvió `MERGED`, `mergedAt: 2026-11-30T02:20:53Z` y squash `627c388e148beda64baa81fd4584ea8df85f8877`, ancestro de `origin/main`.
