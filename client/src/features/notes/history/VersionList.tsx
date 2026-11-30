@@ -41,6 +41,8 @@ export function VersionList({
   notes,
   noteId,
   filter,
+  filtersId,
+  showFilters,
   search,
   setSearch,
   selected,
@@ -53,6 +55,8 @@ export function VersionList({
   notes: Pick<FreeNoteItem, 'id' | 'title'>[]
   noteId: string | null
   filter: (next: string) => void
+  filtersId: string
+  showFilters: boolean
   search: string
   setSearch: (next: string) => void
   selected?: string
@@ -81,9 +85,17 @@ export function VersionList({
   return (
     <Stack spacing={narrow ? 0 : 1} sx={{ minWidth: 0, minHeight: 0, ...(narrow && { flex: 1 }) }}>
       <Stack
+        id={filtersId}
         direction="row"
         useFlexGap
-        sx={{ p: 1.5, borderBottom: 1, borderColor: 'divider', gap: 1, flexWrap: 'wrap' }}
+        sx={{
+          display: showFilters ? 'flex' : 'none',
+          p: 1.5,
+          borderBottom: 1,
+          borderColor: 'divider',
+          gap: 1,
+          flexWrap: 'wrap',
+        }}
       >
         <TextField
           size="small"

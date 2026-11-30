@@ -79,7 +79,10 @@ test('notes tabs: phone can edit, version, reopen and delete a note', async ({ p
   await save.click();
   await expect(page.getByText(/^Versión guardada/)).toBeVisible();
   await page.getByRole('alert').filter({ hasText: /^Versión guardada/ }).getByRole('button').click();
-  await layout(page);
+  await layout(page, '.note-toolbar, .note-tabs-list');
+  for (const control of await page.getByRole('banner').locator('a:visible, button:visible').all()) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
 
   const toolbar = page.getByRole('toolbar', { name: 'Herramientas del editor' });
   const geometry = await toolbar.evaluate((bar) => {
@@ -94,9 +97,42 @@ test('notes tabs: phone can edit, version, reopen and delete a note', async ({ p
   });
   expect(geometry.rows).toBe(1);
   expect(geometry.target).toBeGreaterThanOrEqual(44);
+  expect(geometry.gap).toBeGreaterThanOrEqual(0);
   expect(geometry.gap).toBeLessThanOrEqual(1);
   expect(geometry.scroll).toBe(true);
+  await toolbar.evaluate((bar) => { bar.scrollLeft = 0; });
+  await first.evaluate((tab) => tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   await page.screenshot({ path: testInfo.outputPath('03-nota-abierta-375.png') });
+
+  // Vista CSS con recorte simulado. La validación del teclado de Android sigue en SP-06.
+  await content.focus();
+  await page.evaluate(() => {
+    if (!window.visualViewport) throw new Error('visualViewport no disponible');
+    Object.defineProperty(window.visualViewport, 'height', {
+      configurable: true,
+      value: window.innerHeight - 260,
+    });
+    window.visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect(page.getByText('Nota móvil ficticia · 1 de 2', { exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toHaveCount(0);
+  const hideKeyboard = page.getByRole('button', { name: 'Ocultar teclado' });
+  await expect(hideKeyboard).toBeVisible();
+  expect(await hideKeyboard.evaluate((button) =>
+    Math.round(window.innerHeight - button.getBoundingClientRect().bottom),
+  )).toBe(260);
+  await page.screenshot({
+    path: testInfo.outputPath('04-escribiendo-375.png'),
+    clip: { x: 0, y: 0, width: 375, height: 552 },
+  });
+  await hideKeyboard.click();
+  await expect(content).not.toBeFocused();
+  await page.evaluate(() => {
+    if (!window.visualViewport) throw new Error('visualViewport no disponible');
+    Reflect.deleteProperty(window.visualViewport, 'height');
+    window.visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Cerrar pestaña Nota móvil ficticia' }).click();
   const panel = await openAllNotes(page, true);

@@ -30,6 +30,7 @@ test('note history: filter, compare, open and restore with a backup of the worki
   const list = page.getByRole('region', { name: 'Versiones guardadas' });
   const detail = page.getByRole('region', { name: 'Detalle de versión' });
   await expect(list.getByRole('button', { name: /Plan ficticio.*Plan original/ })).toBeVisible();
+  if (isMobile) await page.getByRole('button', { name: 'Filtros del historial' }).click();
   await page.getByRole('combobox', { name: 'Filtrar por nota' }).click();
   await page.getByRole('option', { name: 'Comandos ficticios', exact: true }).click();
   await expect(list.getByRole('button', { name: /Plan ficticio/ })).toHaveCount(0);

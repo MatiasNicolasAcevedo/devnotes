@@ -116,6 +116,10 @@
     font-size: 0.875rem;
   }
 
+  .note-tabs-summary[data-save='true'] {
+    padding-inline-end: 48px;
+  }
+
   .note-tabs-summary > button {
     width: 44px;
     height: 44px;

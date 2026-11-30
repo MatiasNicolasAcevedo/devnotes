@@ -107,10 +107,9 @@ export function AllNotesPanel({
             <DialogTitle id={title} sx={{ flex: 1, py: 1, px: 2 }}>
               Todas las notas
             </DialogTitle>
-            <Button disabled={busy || !canWrite} onClick={createUntitled}>
-              Nueva
-            </Button>
-            <Button onClick={onClose}>Cerrar</Button>
+            <IconButton aria-label="Cerrar" onClick={onClose}>
+              <span aria-hidden="true">×</span>
+            </IconButton>
           </Box>
         </Box>
       ) : (
@@ -119,27 +118,42 @@ export function AllNotesPanel({
       <DialogContent
         sx={narrow ? { px: 2, pb: 'max(16px, env(safe-area-inset-bottom))' } : undefined}
       >
-        <TextField
-          autoFocus={!narrow}
-          fullWidth
-          margin="dense"
-          label="Buscar o crear nota…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' || busy) return
-            event.preventDefault()
-            if (results[0]) open(results[0].id)
-            else if (query && canWrite) create(query)
-          }}
-          slotProps={{ htmlInput: { maxLength: 160 } }}
-        />
+        <Box sx={narrow ? { display: 'flex', alignItems: 'center', gap: 1, pt: 0.5 } : undefined}>
+          <TextField
+            autoFocus={!narrow}
+            size={narrow ? 'small' : 'medium'}
+            fullWidth
+            margin="dense"
+            label="Buscar o crear nota…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || busy) return
+              event.preventDefault()
+              if (results[0]) open(results[0].id)
+              else if (query && canWrite) create(query)
+            }}
+            slotProps={{ htmlInput: { maxLength: 160 } }}
+            sx={narrow ? { minWidth: 0, '& .MuiInputBase-root': { minHeight: 44 } } : undefined}
+          />
+          {narrow && (
+            <Button
+              variant="contained"
+              disabled={busy || !canWrite}
+              onClick={createUntitled}
+              sx={{ minWidth: 'max-content' }}
+            >
+              Nueva
+            </Button>
+          )}
+        </Box>
         {error != null && <ErrorAlert error={error} onRetry={retry} />}
         <List>
           {results.map((note) => (
             <ListItem
               key={note.id}
               disablePadding
+              sx={narrow ? { borderBottom: 1, borderColor: 'divider' } : undefined}
               secondaryAction={
                 narrow ? (
                   <IconButton
@@ -163,7 +177,10 @@ export function AllNotesPanel({
                 )
               }
             >
-              <ListItemButton onClick={() => open(note.id)}>
+              <ListItemButton
+                onClick={() => open(note.id)}
+                sx={narrow ? { minHeight: 52, pl: 0.5 } : undefined}
+              >
                 <ListItemText
                   primary={note.title}
                   secondary={
@@ -275,7 +292,10 @@ export function AllNotesPanel({
           sx: {
             m: 0,
             width: '100%',
-            maxHeight: 'min(80dvh, 100%)',
+            height: '85dvh',
+            maxHeight: '100%',
+            borderTop: 1,
+            borderColor: 'divider',
             borderRadius: '16px 16px 0 0',
             '& .MuiButton-root, & .MuiIconButton-root': { minWidth: 44, minHeight: 44 },
           },

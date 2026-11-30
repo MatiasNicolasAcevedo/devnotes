@@ -179,6 +179,11 @@
   }
 }
 
+[data-phone-toolbar='true'] {
+  --editor-bg: #181a1b;
+  border-radius: 0;
+}
+
 .note-toolbar-slot {
   flex: 0 0 49px;
 }

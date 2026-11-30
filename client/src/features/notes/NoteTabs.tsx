@@ -4,7 +4,7 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 
 type Tab = { id: string; title: string }
 
@@ -24,6 +24,7 @@ export function NoteTabs({
   count,
   busy,
   keyboardOpen,
+  canSaveVersion,
 }: {
   tabs: Tab[]
   active: string | null
@@ -36,10 +37,11 @@ export function NoteTabs({
   stopRename: () => void
   create: () => void
   openPanel: () => void
-  panelTrigger: Ref<HTMLButtonElement>
+  panelTrigger: RefObject<HTMLButtonElement | null>
   count?: number
   busy: boolean
   keyboardOpen: boolean
+  canSaveVersion: boolean
 }) {
   const narrow = useIsNarrow()
   const compact = narrow && keyboardOpen && !editing
@@ -77,7 +79,11 @@ export function NoteTabs({
       controls.current.get(tabs[to].id)?.focus()
     } else if (event.key === 'Delete') {
       const neighbor = tabs[index + 1] ?? tabs[index - 1]
-      const next = !narrow && neighbor ? controls.current.get(neighbor.id) : createControl.current
+      const next = narrow
+        ? panelTrigger.current
+        : neighbor
+          ? controls.current.get(neighbor.id)
+          : createControl.current
       next?.focus()
       close(id)
     } else if (event.key === 'F2') startRename(id)
@@ -88,7 +94,12 @@ export function NoteTabs({
   const index = tabs.findIndex(({ id }) => id === active)
   if (compact && index >= 0) {
     return (
-      <Box className="note-tabs-summary" role="group" aria-label="Notas abiertas">
+      <Box
+        className="note-tabs-summary"
+        data-save={canSaveVersion}
+        role="group"
+        aria-label="Notas abiertas"
+      >
         <IconButton
           aria-label="Nota anterior"
           disabled={index === 0}

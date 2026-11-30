@@ -224,6 +224,7 @@ export function NoteEditor({
         fillHeight ? 'daily-editor-wrapper daily-editor-wrapper--fill' : 'daily-editor-wrapper'
       }
       data-readonly={readOnly}
+      data-phone-toolbar={phoneToolbar || undefined}
       sx={
         fillHeight
           ? { ...freeNoteBlockStyles, '& p': { my: 0, minHeight: '1.45em' } }

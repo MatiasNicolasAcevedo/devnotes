@@ -79,13 +79,16 @@ export async function keyboardActivate(page: Page, role: 'link' | 'button', name
   await page.keyboard.press('Enter');
 }
 
-export async function layout(page: Page) {
+export async function layout(page: Page, horizontalScroll?: string) {
   await expect(page.getByRole('main')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     'No horizontal overflow at the configured viewport').toBe(true);
   const controls = page.getByRole('main').locator('a:visible, button:visible');
   for (const element of await controls.all()) {
+    if (horizontalScroll && await element.evaluate((control, selector) => !!control.closest(selector), horizontalScroll)) {
+      await element.scrollIntoViewIfNeeded();
+    }
     const bounds = await element.boundingBox();
     expect(bounds !== null && bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize()!.width,
       'Visible main controls fit within the viewport').toBe(true);

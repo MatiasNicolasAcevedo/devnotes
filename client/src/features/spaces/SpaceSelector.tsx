@@ -14,7 +14,7 @@ const APPEARANCE = {
   personal: { color: '#c4b5fd', Icon: PersonIcon },
 } as const
 
-export function SpaceSelector() {
+export function SpaceSelector({ compact = false }: { compact?: boolean }) {
   const { owner, space, lockReason } = useSpaceContext()
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -44,15 +44,16 @@ export function SpaceSelector() {
         aria-expanded={open}
         aria-controls={open ? `${id}-menu` : undefined}
         aria-describedby={lockReason ? `${id}-lock` : undefined}
-        startIcon={<Icon />}
+        startIcon={compact ? undefined : <Icon />}
         endIcon={<ChevronDownIcon />}
         onClick={(event) => setMenu({ anchor: event.currentTarget, owner })}
         sx={{
           flexShrink: 0,
           minHeight: 'var(--shell-control-size, 44px)',
           py: 'var(--shell-control-block-padding, 6px)',
-          px: 1.25,
-          fontSize: 'var(--shell-label-size, 1rem)',
+          px: compact ? 0.75 : 1.25,
+          fontSize: compact ? 'var(--shell-label-size, .8125rem)' : 'var(--shell-label-size, 1rem)',
+          ...(compact && { '& .MuiButton-endIcon': { ml: 0.25, mr: 0 } }),
           fontWeight: 600,
           whiteSpace: 'nowrap',
           color,

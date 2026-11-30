@@ -386,6 +386,7 @@ function PrivateNotesWorkspace() {
         })}
         active={id}
         keyboardOpen={keyboardInset !== null}
+        canSaveVersion={scope.canWrite && loaded?.id === id && !versionId}
         editing={readyId === renameId && id === renameId ? renameId : null}
         select={select}
         close={close}
@@ -665,7 +666,9 @@ function ActiveNote({
   const conflict =
     autosave.conflict || (versionError instanceof ApiError && versionError.status === 409)
   const savedAt = version?.savedAt ?? lastVersion.data?.savedAt
-  const versionTool = <SaveVersionButton save={saveVersion} busy={versionBusy} />
+  const versionTool = (
+    <SaveVersionButton save={saveVersion} busy={versionBusy} emphasized={!!header} />
+  )
   const status = (
     <Typography
       className="note-save-status"
@@ -695,7 +698,16 @@ function ActiveNote({
           {header &&
             createPortal(
               <>
-                <Box sx={{ '& .note-save-status': { width: 12 } }}>{status}</Box>
+                <Box
+                  sx={{
+                    '& .note-save-status': {
+                      width: 12,
+                      minHeight: 'var(--shell-control-size, 44px)',
+                    },
+                  }}
+                >
+                  {status}
+                </Box>
                 {scope.canWrite && versionTool}
                 <IconButton
                   aria-label="Acciones de la nota"

@@ -1,4 +1,6 @@
 import Alert from '@mui/material/Alert'
+import IconButton from '@mui/material/IconButton'
+import SvgIcon from '@mui/material/SvgIcon'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Paper from '@mui/material/Paper'
@@ -6,7 +8,7 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { ErrorAlert } from '../../../shared/ui/ErrorAlert'
@@ -51,6 +53,8 @@ function PrivateHistory() {
   const noteId = parsed.success ? parsed.data : null
   const directVersion = z.uuidv7().safeParse(params.get('versionId'))
   const [search, setSearch] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filtersId = useId()
   const [selection, setSelection] = useState<{ id: string; noteId: string | null } | null>(null)
   const back = useRef<HTMLButtonElement>(null)
   const listPanel = useRef<HTMLDivElement>(null)
@@ -127,9 +131,25 @@ function PrivateHistory() {
   return (
     <>
       {narrow && !selectedId && (
-        <Typography aria-hidden="true" variant="h6" sx={{ px: 2, py: 1 }}>
-          Historial
-        </Typography>
+        <Stack
+          direction="row"
+          sx={{ alignItems: 'center', justifyContent: 'space-between', pl: 2, pr: 0.5 }}
+        >
+          <Typography aria-hidden="true" variant="h6">
+            Historial
+          </Typography>
+          <IconButton
+            aria-label="Filtros del historial"
+            aria-expanded={filtersOpen}
+            aria-controls={filtersId}
+            onClick={() => setFiltersOpen(!filtersOpen)}
+            sx={{ width: 44, height: 44 }}
+          >
+            <SvgIcon>
+              <path d="M3 4h18v2l-7 8v6l-4 1v-7L3 6zm3 2 6 7v5.4l.1-.1V13l6-7z" />
+            </SvgIcon>
+          </IconButton>
+        </Stack>
       )}
       {(desktop || !selectedId) &&
         (narrow ? (
@@ -194,6 +214,8 @@ function PrivateHistory() {
               notes={[...options.values()].sort((a, b) => a.title.localeCompare(b.title, 'es-AR'))}
               noteId={noteId}
               filter={filter}
+              filtersId={filtersId}
+              showFilters={!narrow || filtersOpen}
               search={search}
               setSearch={setSearch}
               selected={selectedId}

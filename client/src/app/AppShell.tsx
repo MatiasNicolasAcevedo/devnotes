@@ -190,6 +190,25 @@ function AppShellContent({
             : window.innerHeight - keyboardInset,
         display: 'flex',
         flexDirection: 'column',
+        ...(phoneNotes && {
+          '@media (max-width: 439.95px)': {
+            '&:has(.note-phone-header > button) [data-ai-model-trigger]': { display: 'none' },
+          },
+        }),
+        ...(keyboardInset !== null && {
+          '&:has(.note-tabs-summary) > header': {
+            position: 'absolute',
+            width: 'auto',
+            right: 'env(safe-area-inset-right)',
+            bgcolor: 'transparent',
+            '& .MuiToolbar-root': { minHeight: 44, p: 0, pr: 0.5 },
+            '& .MuiToolbar-root > :not(.note-phone-shell-controls), & .note-phone-shell-controls > :not(.note-phone-header), & .note-phone-header > :not([aria-label="Guardar versión"])':
+              {
+                display: 'none',
+              },
+          },
+          '&:has(.note-tabs-summary) > main': { pt: 'env(safe-area-inset-top)' },
+        }),
         ...(phoneHistory && {
           '&:has(.note-history-phone-detail) > header, &:has(.note-history-phone-detail) > nav': {
             display: 'none',
@@ -210,7 +229,7 @@ function AppShellContent({
           variant="dense"
           disableGutters
           sx={{
-            gap: desktop ? 1.5 : 0.5,
+            gap: desktop ? 1.5 : phoneNotes ? 0.25 : 0.5,
             minHeight: headerHeight,
             ...(compactWriting && {
               '--shell-control-size': '28px',
@@ -218,24 +237,33 @@ function AppShellContent({
               '--shell-focus-offset': '-2px',
               '--shell-control-block-padding': '0px',
             }),
-            pl: 'max(8px, env(safe-area-inset-left))',
-            pr: 'max(8px, env(safe-area-inset-right))',
+            pl: phoneNotes
+              ? 'max(4px, env(safe-area-inset-left))'
+              : 'max(8px, env(safe-area-inset-left))',
+            pr: phoneNotes
+              ? 'max(4px, env(safe-area-inset-right))'
+              : 'max(8px, env(safe-area-inset-right))',
           }}
         >
-          <SpaceSelector />
+          <SpaceSelector compact={phoneNotes} />
           {desktop && <PrimaryNavigation mobile={false} />}
           {desktop && <DemoLink />}
           <Stack
+            className={phoneNotes ? 'note-phone-shell-controls' : undefined}
             direction="row"
-            spacing={desktop ? 1 : 0.5}
+            spacing={desktop ? 1 : phoneNotes ? 0.25 : 0.5}
             sx={{ ml: 'auto', flexShrink: 0, alignItems: 'center' }}
           >
             <ServerStatus compact={!desktop} />
             {!desktop && <DemoLink />}
             {phoneNotes && (
-              <Box ref={setNoteHeader} sx={{ display: 'flex', alignItems: 'center' }} />
+              <Box
+                ref={setNoteHeader}
+                className="note-phone-header"
+                sx={{ display: 'flex', alignItems: 'center' }}
+              />
             )}
-            <AiNavbar />
+            <AiNavbar compact={phoneNotes} />
             <SessionControls menuContainer={menuContainer} />
           </Stack>
         </Toolbar>
