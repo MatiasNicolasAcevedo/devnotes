@@ -1,6 +1,6 @@
 ---
 id: T-108
-status: in_progress
+status: in_review
 priority: P1
 size: M
 milestone: M10
@@ -9,7 +9,7 @@ depends_on: [T-107]
 branch: codex/t-108-xlsx-v5
 role: implementer
 executor: frontier
-pr: null
+pr: 111
 ---
 # T-108 · XLSX v5 sin historial y tablas del Diario eliminadas
 
@@ -65,13 +65,31 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO hasta la sesión siguiente, que lo corre po
 
 ## Checkpoint vigente
 
-Frontera implementer · Codex (GPT-6, sin variante expuesta). Base `06eb02eed2b5eeb5e12e9aab63408e378d1ad1e7`. Fetch, consulta de PR #110 y comprobación de ancestro: exit 0. Impacto previsto: XLSX y JSON de portabilidad, texto y conteos de Datos, eliminación de las tablas del Diario. Se conserva la autorización por propietario. Implementación y gate pendientes.
+Frontera implementer en Codex desktop (GPT-6, sin variante ni esfuerzo expuestos). PowerShell, Git y GitHub CLI, Git Bash, Java 21, Docker 28.5.1 y Node 24.21.0. Base `06eb02eed2b5eeb5e12e9aab63408e378d1ad1e7`. `git fetch origin main`, `gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` y `git merge-base --is-ancestor 06eb02eed2b5eeb5e12e9aab63408e378d1ad1e7 origin/main` salieron 0. PR #110 MERGED el 2026-11-30T16:40:13Z con ese SHA. Conciliación e inicio en `e59cb88`.
+
+[PR #111](https://github.com/MatiasNicolasAcevedo/devnotes/pull/111). Implementación en `245c4fac507aa589056ba971ee3432c4b742ccfd` y ajuste E2E en `5a31e07782cadf28405a27049889a74762814c07`. El SHA de entrega se obtiene con `git log -1 --format=%H origin/codex/t-108-xlsx-v5 -- docs/STATUS.md`. Pendiente la revisión independiente.
+
+Impacto en formato XLSX, respuesta de portabilidad, UI de Datos y persistencia. v5 exporta las notas actuales de ambos espacios junto con referencias, voz y textos de Imagen. Solo importa v5 en una cuenta vacía, sin crear versiones. Los átomos de referencia se remapean en el mismo espacio. V12 elimina las dos tablas autorizadas y se retiran las clases del Diario. Las menciones restantes a esas tablas y rutas cubren migraciones históricas y sus pruebas, la prueba de V12 y el 404 de rutas retiradas. El término inglés `daily` también aparece en actividad de servicio y OCR.
+
+| Comando del gate | Exit y evidencia |
+|---|---|
+| `./mvnw -q test -Dtest='XlsxNotesV5RoundTripTest,XlsxWorkbookReaderTest,XlsxZipInspectionTest,FreeNoteDocumentTest'` | 0, 257 pruebas. Prueba inicial del XLSX v5 sobre el codec anterior, exit 1 |
+| `./mvnw -q verify -Dit.test='PortabilityNotesV5ApiIT,PortabilityImportApiIT,PortabilityExportApiIT' -Djacoco.skip=true` | 0, 20 IT con PostgreSQL 18.6 |
+| `./mvnw -q verify -Dit.test='DailyTablesDropMigrationIT,FreeNoteMigrationIT,NoteVersionApiIT' -Djacoco.skip=true` | 0, 7 IT. Base vacía V1–V12 y actualización de V11 con datos ficticios |
+| `./mvnw -q verify -Dtest=XlsxSpacesRoundTripTest,XlsxImageTextsRoundTripTest,XlsxWorkbookRoundTripTest,PortabilityExportServiceTest -Dit.test=PortabilityImportServiceIT,PortabilityImageTextsApiIT -Djacoco.skip=true` | 0, regresiones de codec y 26 IT adicionales de espacios, concurrencia e Imagen |
+| `npx vitest run src/features/portability` y `npx tsc -b` | 0 y 0, 93 pruebas de cliente |
+| `STARTER_E2E_PROJECT=starter-e2e-t108 bash scripts/e2e.sh --grep "portability:" --project desktop` | 0, 1 recorrido. A y B con sesión OIDC, API y base reales de prueba. Rechazo v4, importación v5, historial vacío en B, 409 al reimportar y cleanup del namespace propio |
+| `node scripts/docs-check.mjs` y `git diff --check origin/main...HEAD` | 0 en checkout de Git y 0 para el diff. El checkout original da 1 por `trailer/CLAUDE.md`, de un directorio local preexistente sin seguimiento |
+| `bash scripts/verify.sh --policy origin/main` | 0, `policy=FULL`, `profile=APPLICATION`, solo clasificación. FULL/STARTER: DIFERIDO POR EL DUEÑO |
+| `gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup` | `verify-required` COMPLETED/SUCCESS para el commit de implementación `245c4fa`. El check del SHA de entrega se consulta en el mismo PR |
 
 ## Correcciones significativas
 
-| Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
+| SHA | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
-| — | — | — | — |
+| `245c4fa` | Al pasar las pruebas de la API a notas actuales, los intentos ficticios usaban UUIDv4 y el doble del escritor apuntaba al índice de salida de v4 | Usar intentos UUIDv7 y apuntar al parámetro de salida de v5 | IT de portabilidad exit 0 |
+| `5a31e07` | La alerta de un respaldo v4 incluye título y detalle en el mismo nodo. El selector de texto exacto no encontraba el detalle aislado | Seleccionar la alerta por rol y afirmar el texto del servidor | E2E desktop exit 0 |
+| `245c4fa` | La eliminación de DailyContent rompía dos enlaces históricos | Enlazar al archivo en el SHA base | docs-check del checkout de Git exit 0 |
 
 ## Prompts de salida
 

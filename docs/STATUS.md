@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-108](tasks/T-108-xlsx-v5.md) · octava de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_progress` |
-| Siguiente acción | Implementar XLSX v5 y V12, ejecutar el gate diario y publicar para revisión |
-| Rama / PR | `codex/t-108-xlsx-v5` desde `main` |
+| Estado | `in_review` |
+| Siguiente acción | Frontera reviewer verifica el gate diario y revisa el PR en otra sesión |
+| Rama / PR | `codex/t-108-xlsx-v5` desde `main` · [PR #111](https://github.com/MatiasNicolasAcevedo/devnotes/pull/111) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -35,5 +35,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera implementer de T-108 en MatiasNicolasAcevedo/devnotes. Leé AGENTS.md, server/AGENTS.md, client/AGENTS.md, docs/agents/implementer.md y docs/tasks/T-108-xlsx-v5.md. PRECONDICIÓN: git branch --show-current devuelve codex/t-108-xlsx-v5. ACCIÓN: implementá XLSX v5 y V12 y corré el gate diario dirigido. FULL/STARTER: DIFERIDO POR EL DUEÑO. SALIDA: publicá el PR y entregá el prompt del reviewer.
+Frontera reviewer independiente de T-108 en MatiasNicolasAcevedo/devnotes, sesión nueva y distinta de la implementer.
+LEER: AGENTS.md, server/AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Retiro del Diario y XLSX v5) y docs/tasks/T-108-xlsx-v5.md.
+PRECONDICIÓN: ejecutá git fetch origin main codex/t-108-xlsx-v5 y gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup. Confirmá OPEN, listo, HEAD igual a origin/codex/t-108-xlsx-v5 y a git log -1 --format=%H origin/codex/t-108-xlsx-v5 -- docs/STATUS.md, base 06eb02eed2b5eeb5e12e9aab63408e378d1ad1e7 igual a origin/main y verify-required COMPLETED/SUCCESS para ese HEAD.
+ACCIÓN: revisá las cinco hojas de v5, el rechazo de v1–v4 con IMPORT_UNSUPPORTED_FORMAT, la validación con FreeNoteDocument, el rechazo de la cuenta no vacía y el aislamiento entre cuentas y espacios. Comprobá que V12 elimina solo daily_version y daily_note, que no queda persistencia activa del Diario y que exportar e importar excluyen el historial. Repetí el codec, los IT y el E2E «portability:» desktop con un namespace propio. Si aprobás, hacé squash ligado al HEAD revisado y confirmá MERGED con gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Máximo dos rondas.
+GATE: gate diario. FULL/STARTER: DIFERIDO POR EL DUEÑO en esta sesión.
+SALIDA: veredicto ligado a HEAD/base y prompt vigente. Tras confirmar MERGED, entregá el prompt de cierre de S-118 para T-109 de la tarea.
 ```
