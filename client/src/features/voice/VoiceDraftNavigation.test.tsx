@@ -13,7 +13,8 @@ import { voiceQueryKeys } from './api'
 
 // Direcciones ya canónicas: la URL sin espacio se completa con el confirmado (cubierto en SpaceNavigation.test).
 const VOICE = '/voice?origen=prueba&space=work#editor'
-const DAILY = '/notes/2026-10-19?space=work'
+const NOTES_ROUTE = '/notes?space=work'
+const NOTES_API = '/api/spaces/work/free-notes'
 const LIST = '/api/v1/voice-notes'
 const TRANSCRIPTION = '/api/v1/voice/transcriptions'
 const id = '01900000-0000-7000-8000-000000000001'
@@ -26,7 +27,7 @@ function TestNavigation() {
     <>
       <output data-testid="location">{location.pathname + location.search + location.hash}</output>
       <button onClick={() => void navigate(VOICE)}>Ir a voz</button>
-      <button onClick={() => void navigate(DAILY)}>Ir a destino diario</button>
+      <button onClick={() => void navigate(NOTES_ROUTE)}>Ir a Notas</button>
       <button onClick={() => void navigate(-1)}>Atrás</button>
       <button onClick={() => void navigate(1)}>Adelante</button>
     </>
@@ -35,8 +36,8 @@ function TestNavigation() {
 
 function renderApp(route = VOICE, voiceNotes: object[] = []) {
   const auth = installAuthBackend({ user: buildAuthUser({ displayName: 'Persona A' }) })
-  const dailyRead = vi.fn()
-  const dailyWrite = vi.fn()
+  const notesRead = vi.fn()
+  const notesWrite = vi.fn()
   server.use(
     mock.get('/api/v1/voice/capabilities', () =>
       HttpResponse.json({
@@ -58,15 +59,12 @@ function renderApp(route = VOICE, voiceNotes: object[] = []) {
         totalPages: voiceNotes.length > 0 ? 1 : 0,
       }),
     ),
-    mock.get('/api/v1/daily-notes', () =>
-      HttpResponse.json({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),
-    ),
-    mock.get('/api/v1/daily-notes/:date', () => {
-      dailyRead()
-      return problemResponse(404)
+    mock.get(NOTES_API, () => {
+      notesRead()
+      return HttpResponse.json({ items: [], next: null })
     }),
-    mock.put('/api/v1/daily-notes/:date', () => {
-      dailyWrite()
+    mock.post(NOTES_API, () => {
+      notesWrite()
       return problemResponse(503)
     }),
   )
@@ -77,7 +75,7 @@ function renderApp(route = VOICE, voiceNotes: object[] = []) {
     </>,
     { route },
   )
-  return { ...app, auth, dailyRead, dailyWrite }
+  return { ...app, auth, notesRead, notesWrite }
 }
 
 function heldResponse() {
@@ -149,7 +147,7 @@ afterEach(() => {
 })
 
 describe('workspace de voz y navegación', () => {
-  it('protege el destino diario de enlaces y navegación programática hasta guardar con ACK', async () => {
+  it('protege la navegación a Notas desde enlaces y navegación programática hasta guardar con ACK', async () => {
     const ack = heldResponse()
     const post = vi.fn()
     server.use(
@@ -159,35 +157,35 @@ describe('workspace de voz y navegación', () => {
         return note('Borrador conservado')
       }),
     )
-    const { user, dailyRead, dailyWrite } = renderApp()
+    const { user, notesRead, notesWrite } = renderApp()
     await user.type(await voiceText(), 'Borrador conservado')
     await user.click(screen.getByRole('link', { name: 'Notas' }))
     await guard()
-    expect(dailyRead).not.toHaveBeenCalled()
+    expect(notesRead).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Volver a voz' }))
     expect(await voiceText()).toHaveValue('Borrador conservado')
     expect(screen.getByTestId('location')).toHaveTextContent(VOICE)
-    await user.click(screen.getByRole('button', { name: 'Ir a destino diario' }))
+    await user.click(screen.getByRole('button', { name: 'Ir a Notas' }))
     await guard()
     await user.click(screen.getByRole('button', { name: 'Guardar y continuar' }))
     await waitFor(() =>
       expect(post).toHaveBeenCalledExactlyOnceWith({ text: 'Borrador conservado' }),
     )
-    expect(dailyRead).not.toHaveBeenCalled()
-    expect(dailyWrite).not.toHaveBeenCalled()
+    expect(notesRead).not.toHaveBeenCalled()
+    expect(notesWrite).not.toHaveBeenCalled()
     ack.release()
-    await waitFor(() => expect(dailyRead).toHaveBeenCalled())
+    await waitFor(() => expect(notesRead).toHaveBeenCalled())
     expect(screen.queryByText(/Hay cambios pendientes en la nota de voz/)).not.toBeInTheDocument()
-    expect(dailyWrite).not.toHaveBeenCalled()
+    expect(notesWrite).not.toHaveBeenCalled()
   })
 
   it('atrás y adelante muestran la guardia; un error conserva texto y el descarte libera la ruta', async () => {
     server.use(mock.post(LIST, () => problemResponse(503)))
-    const { user, dailyRead } = renderApp('/data')
+    const { user, notesRead } = renderApp('/data')
     await user.click(screen.getByRole('button', { name: 'Ir a voz' }))
     await voiceText()
-    await user.click(screen.getByRole('button', { name: 'Ir a destino diario' }))
-    await waitFor(() => expect(dailyRead).toHaveBeenCalled())
+    await user.click(screen.getByRole('button', { name: 'Ir a Notas' }))
+    await waitFor(() => expect(notesRead).toHaveBeenCalled())
     await user.click(screen.getByRole('button', { name: 'Atrás' }))
     await user.type(await voiceText(), 'Pendiente')
     await user.click(screen.getByRole('button', { name: 'Atrás' }))

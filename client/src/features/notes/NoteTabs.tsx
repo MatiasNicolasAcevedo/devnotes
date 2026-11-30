@@ -58,12 +58,15 @@ export function NoteTabs({
     }
   }, [editing])
   const tabStop = tabs.some(({ id }) => id === focused) ? focused : (active ?? tabs[0]?.id)
+  const index = tabs.findIndex(({ id }) => id === active)
+  const activeTitle = tabs[index]?.title
 
   useLayoutEffect(() => {
-    if (narrow && !compact && active) {
-      controls.current.get(active)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    if (narrow && !compact && active && editing !== active) {
+      const tab = controls.current.get(active)?.parentElement
+      tab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     }
-  }, [active, compact, narrow])
+  }, [active, activeTitle, compact, editing, narrow])
 
   function keyboard(event: KeyboardEvent<HTMLButtonElement>, id: string, index: number) {
     const last = tabs.length - 1
@@ -91,7 +94,6 @@ export function NoteTabs({
     event.preventDefault()
   }
 
-  const index = tabs.findIndex(({ id }) => id === active)
   if (compact && index >= 0) {
     return (
       <Box

@@ -68,7 +68,14 @@ export function lineDiff(before: string[], after: string[]): DiffLine[] {
     visit(middle, aEnd, bStart + split, bEnd)
   }
 
-  visit(0, before.length, 0, after.length)
+  // No LCS table is needed when the inputs have at most one unambiguous match.
+  const afterIds = new Set(newLines)
+  const shared = oldLines.filter((id) => afterIds.has(id))
+  if (shared.length === 1) {
+    const newMatch = newLines.indexOf(shared[0])
+    if (newMatch === newLines.lastIndexOf(shared[0])) match(oldLines.indexOf(shared[0]), newMatch)
+    else visit(0, before.length, 0, after.length)
+  } else if (shared.length > 1) visit(0, before.length, 0, after.length)
   emitUntil(before.length, after.length)
   return result
 }
