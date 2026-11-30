@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-107](tasks/T-107-mobile-notes.md) · séptima de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_progress` |
-| Siguiente acción | Implementar Notas e Historial para teléfono y ejecutar el gate diario |
-| Rama / PR | `codex/t-107-mobile-notes` desde `main` |
+| Estado | `in_review` |
+| Siguiente acción | Revisión independiente del PR #110 |
+| Rama / PR | `codex/t-107-mobile-notes` desde `main` · [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -35,10 +35,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de T-107 en MatiasNicolasAcevedo/devnotes, en una sesión nueva.
-LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/specs/S-118-notes-tabs.md (Teléfono), media/design/notes-tabs/README.md y docs/tasks/T-107-mobile-notes.md.
-PRECONDICIÓN: ejecutá git fetch origin main y gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Debe confirmar MERGED con mergedAt y mergeCommit.oid válidos. Guardá el SHA del squash con $mergeOid = gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json mergeCommit --jq .mergeCommit.oid y comprobá que git merge-base --is-ancestor $mergeOid origin/main salga 0.
-ACCIÓN: en codex/t-107-mobile-notes desde main, conciliá T-106 como done y pasá T-107 a in_progress en el primer commit. Llevá Notas e Historial en teléfono a las maquetas 03 a 07.
-GATE: diario con E2E «notes tabs: phone|note history: phone» mobile. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: PR publicado y prompt de la sesión reviewer.
+Frontera reviewer independiente de T-107 en MatiasNicolasAcevedo/devnotes. Abrí una sesión nueva, distinta de la implementer.
+LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Teléfono), media/design/notes-tabs/README.md y docs/tasks/T-107-mobile-notes.md.
+PRECONDICIÓN: ejecutá git fetch origin main codex/t-107-mobile-notes y gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup. Exigí OPEN, isDraft=false, verify-required en SUCCESS y baseRefOid igual a git rev-parse origin/main. headRefOid debe coincidir con git rev-parse origin/codex/t-107-mobile-notes y con git log -1 --format=%H origin/codex/t-107-mobile-notes -- docs/STATUS.md.
+ACCIÓN: cotejá las maquetas 03 a 07 a 375 px. Revisá los objetivos de 44 px, el foco y el cierre accesible del panel, el modo teclado con visualViewport, la navegación oculta al escribir, el detalle de Historial y la regresión de escritorio. Revisá el acceso a IA con una nota abierta en la cabecera estrecha.
+GATE: repetí los componentes, el E2E «notes tabs: phone|note history: phone» mobile y «notes tabs:» desktop con namespaces propios. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+SALIDA: veredicto y prompt vigente. Si aprobás, hacé squash ligado al HEAD revisado y confirmá el MERGED con gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Máximo dos rondas.
 ```
