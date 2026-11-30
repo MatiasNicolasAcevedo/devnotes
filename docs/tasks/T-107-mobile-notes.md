@@ -1,6 +1,6 @@
 ---
 id: T-107
-status: changes_requested
+status: in_review
 priority: P1
 size: M
 milestone: M10
@@ -64,7 +64,7 @@ Archivos previstos: `features/notes/NoteTabs.tsx`, `AllNotesPanel.tsx`, `NotesWo
 
 El teclado virtual real no se emula en Playwright: el E2E comprueba el diseño a 375 px y la prueba de componente comprueba el modo teclado. La prueba física queda en SP-06, pendiente del dueño. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
-## Checkpoint vigente
+## Hallazgos de la ronda 1
 
 Frontera reviewer independiente, ronda 1 de 2. Codex desktop (GPT-6, variante y esfuerzo no expuestos), PowerShell, Git/GitHub CLI, Git Bash, Node 24.21.0 y Docker 28.5.1. Impacto revisado en UI e interacción de Notas e Historial y en cobertura E2E de los recorridos móviles. HEAD revisado `d1873889c5a5c84298c3131d03e5321b0f9af193`, base `627c388e148beda64baa81fd4584ea8df85f8877`. [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110).
 
@@ -78,17 +78,48 @@ B2 (P2) — La cabecera con IA desborda a 375 px y recorta «Cuenta». Con el pi
 
 Corrección suficiente: ajustar la cabecera móvil para que entren todos sus controles con IA habilitada, preservando los objetivos de 44 px y el acceso a IA, a Cuenta y a las acciones de nota. Cierre observable: prueba móvil de 375 px con IA habilitada y una nota abierta en Personal que compruebe que ningún control queda fuera del ancho configurado, que no hay desborde horizontal y que IA abre el selector de proveedor y modelo.
 
+La revisión inicial dejó la evidencia de las maquetas 03 a 07, los resultados de los filtros dirigidos y la reproducción de ambos hallazgos en `7956ec41edcdbcb747cd7b23ba1edfd280e444f5`.
+
+## Checkpoint vigente
+
+Frontera implementer de corrección, Codex desktop (GPT-6), PowerShell, Git/GitHub CLI, Git Bash, Node 24.21.0 y Docker 28.5.1. [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110), rama `codex/t-107-mobile-notes`. La base comprobada fue `627c388e148beda64baa81fd4584ea8df85f8877`. La corrección de UI y E2E quedó en `a6d345e3e2263c9e2bc1d13ea67ac2e03e585260` y `b14b4dc17c1727c5f51a0beb095d6919ba8a6d1b`.
+
+- **B1.** La creación de notas y la apertura de «Todas las notas» consultan el breakpoint real de la página. Los consumidores de renombrado, reordenación, borrado y copiado ejercitan el control disponible en su viewport. En teléfono, Renombrar abre el título después de que termina la restauración de foco del menú. Las comprobaciones de geometría recorren los controles desplazables conservando los proyectos y deadlines de los casos existentes.
+- **B2.** Menos separación horizontal y menos padding en Demo compactan la cabecera de Notas. La prueba con el piloto ficticio en Personal comprueba a 375 px los objetivos de 44 px, el ancho real, la apertura de Cuenta y las acciones de nota, y el acceso a IA y a «Proveedor y modelo».
+
 | Comando | Resultado |
 |---|---|
-| `git fetch origin main codex/t-107-mobile-notes`, `gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup` y `gh run view 46342987206 --repo MatiasNicolasAcevedo/devnotes --json headSha,status,conclusion` | Exit 0. PR abierto y listo, HEAD alineado con la rama remota y el último cambio de STATUS, base igual a `origin/main`, `verify-required` en SUCCESS para el HEAD revisado |
-| `npx.cmd vitest run src/features/notes src/app/AppShell.test.tsx --maxWorkers=1` y `npx.cmd tsc -b` | Exit 0 ambos. 174/174 tests en 12 archivos |
-| `STARTER_E2E_PROJECT=starter-e2e-t107-review-m1 bash scripts/e2e.sh --grep "notes tabs: phone\|note history: phone" --project mobile` | Exit 0. Dos casos verdes a 375 px |
-| `STARTER_E2E_PROJECT=starter-e2e-t107-review-d1 bash scripts/e2e.sh --grep "notes tabs:" --project desktop` | Exit 0. Un caso verde y el de teléfono omitido por proyecto |
-| `STARTER_E2E_PROJECT=starter-e2e-t107-review-extra1 bash scripts/e2e.sh --grep "T107 reviewer:\|notes editor:\|compact notes: tools" --project mobile` | Exit 1. Los dos recorridos heredados y la primera sonda de IA agotaron el plazo |
-| `STARTER_E2E_PROJECT=starter-e2e-t107-review-ia2 bash scripts/e2e.sh --grep "T107 reviewer IA independent probe" --project mobile` | Exit 1 por el desborde B2. Pasaron la entrada a IA, la apertura del selector y el ciclo de foco del panel |
-| `node scripts/docs-check.mjs`, `git diff origin/main HEAD --check` y `bash scripts/verify.sh --policy origin/main` | Exit 0. Clasificación informativa `policy=FULL`, `profile=APPLICATION` |
+| `git fetch origin main codex/t-107-mobile-notes` y `gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid` | Exit 0. Abierto y listo. HEAD de entrada `7956ec41edcdbcb747cd7b23ba1edfd280e444f5` igual a la rama remota y al último cambio de STATUS, con `changes_requested`. Base igual a `origin/main` |
+| En `client/`, `npx.cmd vitest run src/features/notes src/app/AppShell.test.tsx --maxWorkers=1` y `npx.cmd tsc -b` | Exit 0 ambos, 174/174 en 12 archivos |
+| En `client/`, `npx.cmd eslint src/app/AppShell.tsx src/features/demo/DemoLink.tsx` y `npx.cmd prettier --check src/app/AppShell.tsx src/features/demo/DemoLink.tsx` | Exit 0 ambos |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-fix-red bash scripts/e2e.sh --grep "notes tabs: phone with AI\|notes editor:\|compact notes: tools" --project mobile` | Exit 1. Rojo B1 en `notes editor:` y `compact notes: tools`, ambos por timeout en el recorrido heredado |
+| Sobre la UI de `7956ec4`, `STARTER_E2E_PROJECT=starter-e2e-t107-fix-ai-baseline bash scripts/e2e.sh --grep "notes tabs: phone with AI" --project mobile` con el test y helper de la corrección | Exit 1. Rojo B2: borde derecho de Cuenta en 385,125 px, frente a 375 px esperados |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-fix-mobile-r2 bash scripts/e2e.sh --grep "notes tabs: phone\|note history: phone\|CA-01:" --project mobile` | Exit 0. Cuatro recorridos verdes, incluida la cabecera con IA a 375 px y la numeración con barra inferior |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-fix-tabs-d bash scripts/e2e.sh --grep "notes tabs:" --project desktop` | Exit 0. Ciclo de pestañas verde, dos casos de teléfono omitidos por proyecto |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-fix-editor-m2 bash scripts/e2e.sh --grep "notes editor:\|compact notes: tools" --project mobile` | Exit 0. Editor unificado y retorno de foco, dos casos verdes |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-fix-tabs-m bash scripts/e2e.sh --grep "notes tabs: phone\|note history: phone" --project mobile` | Exit 0. Tres casos verdes en teléfono |
 
-Cotejo propio de las maquetas 03 a 07 a 375 px. Verificados la fila deslizable y el contador fijo, herramientas de 44 px, navegación oculta y barra sobre el recorte simulado con `visualViewport`, panel inferior con Escape y Cerrar, foco inicial en Cancelar y detalle de Historial a pantalla completa con devolución de foco. El gesto del tirador se revisó en código. La sonda de IA comprobó siete avances de Tab dentro del panel y el retorno de foco al disparador tras Escape. La misma sonda reprodujo B2. SP-06 (Android físico y zoom nativo) sigue pendiente del dueño. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Consumidores auditados: `notes-tabs`, `note-history`, `notes-editor`, `editor-ergonomics`, `daily-notes`, `free-notes` y `spaces`. Los «Nueva nota» de `voice.spec.ts` abren borradores de Voz. El tour de Demo fija un viewport de 1280 px.
+
+Recorridos heredados de ambos proyectos. Los filtros incluyeron numeración, enlaces, separadores, aislamiento entre cuentas, portapapeles y reflujo, listas, código, restauración XLSX v4, ciclo y conflicto de notas, Historial y Espacios SP-01, SP-03 y SP-05.
+
+```bash
+STARTER_E2E_PROJECT=starter-e2e-t107-fix-legacy bash scripts/e2e.sh --grep "notes tabs: desktop lifecycle|note history: filter|multiline clipboard|remove a link only|free-notes: (lists|code blocks|headings|lifecycle|a legacy date)|spaces: SP-01|spaces: SP-03|spaces: SP-05 autosave|CA-0[12356]:|T-020: visible|flexible link:" --project mobile
+STARTER_E2E_PROJECT=starter-e2e-t107-fix-desktop bash scripts/e2e.sh --grep "notes tabs:|notes editor:|note history: filter|compact writing header:|multiline clipboard|remove a link only|free-notes: (lists|code blocks|headings|lifecycle|a legacy date)|spaces: SP-01|spaces: SP-03|spaces: SP-05 autosave|CA-0[12356]:|T-020: visible|flexible link:" --project desktop
+```
+
+Mobile exit 1, con 18 verdes y cuatro fallos de pruebas dirigidas. Desktop exit 1, con 22 verdes, dos omitidos por proyecto y dos fallos. CA-01 se repitió con éxito en `starter-e2e-t107-fix-mobile-r2`. El cierre del primer grupo detectó que Renombrar devolvía el foco al disparador sobre el campo recién abierto y que SP-01 y SP-03 todavía comprobaban rutas de Diario retiradas en T-106. Los consumos vigentes de Notas, versiones, Voz y Referencias se verifican con sus rutas actuales. Las rutas de Diario se comprueban con 404 según T-106.
+
+| Revalidación después de `b14b4dc` | Resultado |
+|---|---|
+| `STARTER_E2E_PROJECT=starter-e2e-t107-fix-final-m bash scripts/e2e.sh --grep "notes tabs: phone\|note history: phone\|notes editor:\|compact notes: tools" --project mobile` | Exit 0. Cinco casos verdes, incluida la cabecera con IA y el acceso a la selección de modelo |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-fix-legacy-m2 bash scripts/e2e.sh --grep "notes tabs: desktop lifecycle\|spaces: SP-01\|spaces: SP-03\|spaces: SP-05 autosave" --project mobile` | Exit 0. Cuatro verdes. Renombrado, reordenación, reapertura y borrado en teléfono. Espacios SP-01, SP-03 y SP-05 |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-fix-legacy-d2 bash scripts/e2e.sh --grep "notes tabs:\|spaces: SP-01\|spaces: SP-03\|spaces: SP-05 autosave" --project desktop` | Exit 0. Cuatro verdes, incluidos los tres de Espacios, y dos casos de teléfono omitidos por proyecto |
+| Componentes, `npx.cmd tsc -b`, ESLint y Prettier sobre `AppShell.tsx`, `DemoLink.tsx` y `NotesWorkspace.tsx` | Exit 0, 174/174 componentes y las restantes validaciones en verde |
+| `node scripts/docs-check.mjs` | Exit 0 en copia aislada del árbol versionado con los documentos candidatos. En el checkout, exit 1 por `trailer/CLAUDE.md`, que ya estaba sin seguimiento al abrir la sesión |
+| `git diff --check`, `git diff origin/main HEAD --check` y `bash scripts/verify.sh --policy origin/main` | Exit 0. Clasificación informativa `policy=FULL`, `profile=APPLICATION` |
+
+Los filtros finales limpiaron sus recursos Docker por label exacto. La revisión independiente de ronda 2 y SP-06 (Android físico, teclado real y zoom nativo) quedan pendientes. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
@@ -96,6 +127,10 @@ Cotejo propio de las maquetas 03 a 07 a 375 px. Verificados la fila deslizable y
 |---|---|---|---|
 | `9e8cc6f` | La navegación quedaba visible con el teclado simulado y el panel carecía de cierre explícito | Detectar el recorte de `visualViewport`, resumir la navegación y añadir un panel con cierre accesible | Pruebas nuevas rojas en ambos casos antes del cambio y verdes en el gate final |
 | `7a0c098` | El helper E2E exigía que las herramientas desplazables entraran simultáneamente. La captura también mostró Cuenta parcialmente recortada | Comprobar cada objetivo tras desplazar su contenedor y compactar la cabecera | Móvil inicial exit 1 en el helper. Móvil final exit 0 con todos los controles de cabecera dentro del viewport |
+| `a6d345e` | B1. Los consumidores móviles buscaban el botón de creación de escritorio y algunas acciones del editor anterior | Seleccionar los controles según `matchMedia`, y medir en teléfono cada acción en su cabecera, panel o barra desplazable | Rojo en los dos recorridos heredados, verde en el filtro exacto de editor y herramientas. CA-01 móvil verde con la barra en su ubicación actual |
+| `a6d345e` | B2. La cabecera con IA y una nota abierta en Personal llevaba Cuenta a 385,125 px | Compactar la separación entre controles y el padding de Demo en Notas de teléfono | Rojo con la UI de entrada y verde con la corrección, con los objetivos de al menos 44 × 44 px y el selector accesible desde IA |
+| `b14b4dc` | B1. El menú móvil devolvía el foco al disparador y cerraba la edición al intentar renombrar | Iniciar la edición del título al terminar la transición del menú | Ciclo heredado rojo al buscar el título y verde con renombrado, reordenación y reapertura de la nota |
+| `b14b4dc` | B1. SP-01 y SP-03 consultaban recursos de Diario ya retirados en T-106 | Comprobar el 404 de las rutas retiradas y mantener las comprobaciones de aislamiento con Notas, sus versiones y las colecciones vigentes | Rojo por 404 en la consulta vieja. Revalidación dirigida de SP-01 y SP-03 |
 
 ## Prompts de salida
 
