@@ -1,6 +1,6 @@
 ---
 id: T-107
-status: in_review
+status: changes_requested
 priority: P1
 size: M
 milestone: M10
@@ -66,32 +66,29 @@ El teclado virtual real no se emula en Playwright: el E2E comprueba el diseño a
 
 ## Checkpoint vigente
 
-Frontera implementer, Codex desktop (GPT-6, variante y esfuerzo no expuestos), PowerShell, Git/GitHub CLI, Git Bash, Node 24.21.0 y Docker 28.5.1. Impacto de UI e interacción en Notas e Historial para teléfono. Base `627c388e148beda64baa81fd4584ea8df85f8877`, transición `fdf98d1`, código y pruebas hasta `7a0c098a18c81bca67cd470f9eb3ad5fef2200f7`. [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110).
+Frontera reviewer independiente, ronda 1 de 2. Codex desktop (GPT-6, variante y esfuerzo no expuestos), PowerShell, Git/GitHub CLI, Git Bash, Node 24.21.0 y Docker 28.5.1. Impacto revisado en UI e interacción de Notas e Historial y en cobertura E2E de los recorridos móviles. HEAD revisado `d1873889c5a5c84298c3131d03e5321b0f9af193`, base `627c388e148beda64baa81fd4584ea8df85f8877`. [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110).
 
-AC-13 implementado. La cabecera móvil reúne el estado de guardado, el botón de versión y las acciones de la nota. En una nota abierta por debajo de 440 px, el acceso de IA sigue en la cabecera y el selector de proveedor y modelo se usa en la pantalla de IA. Las pestañas se desplazan y se resumen al escribir. El panel inferior admite Escape, botón Cerrar y gesto en el tirador. El detalle de Historial ocupa la pantalla, conserva las acciones abajo y devuelve el foco a la versión al volver.
+**CAMBIOS REQUERIDOS.**
+
+B1 (P1) — Las rutas móviles heredadas de E2E se interrumpen al crear la nota. `NoteTabs.tsx` deja de renderizar «Nueva nota» por debajo de 600 px, pero `notes-tabs-helpers.ts:4-9` conserva el camino de escritorio como predeterminado. `editor-ergonomics.spec.ts:205` y `notes-editor.spec.ts:12` llaman a ese helper sin el modo móvil. Hay otras llamadas heredadas al helper y al botón directo en la matriz móvil.
+
+Corrección suficiente: migrar los helpers y consumidores afectados al flujo vigente en su viewport, auditar también las aperturas directas de «Todas las notas» y los selectores de acciones desplazadas. Conservar cada proyecto, las aserciones y los deadlines. Cierre observable: `notes editor:|compact notes: tools` verde en mobile y los recorridos heredados modificados verdes con filtros dirigidos en los proyectos donde aplican.
+
+B2 (P2) — La cabecera con IA desborda a 375 px y recorta «Cuenta». Con el piloto ficticio habilitado, una nota abierta en Personal y Playwright configurado a 375 × 812, «Cuenta» ocupa x=341,125 a x=385,125 y `innerWidth` se expande a 385. El enlace IA sigue visible y permite abrir el selector de proveedor y modelo desde `/ai?space=personal`. El layout `flexShrink: 0` del bloque de controles de `AppShell.tsx:254` deja que la suma de la cabecera exceda el ancho.
+
+Corrección suficiente: ajustar la cabecera móvil para que entren todos sus controles con IA habilitada, preservando los objetivos de 44 px y el acceso a IA, a Cuenta y a las acciones de nota. Cierre observable: prueba móvil de 375 px con IA habilitada y una nota abierta en Personal que compruebe que ningún control queda fuera del ancho configurado, que no hay desborde horizontal y que IA abre el selector de proveedor y modelo.
 
 | Comando | Resultado |
 |---|---|
-| `git fetch origin main`, las dos consultas `gh pr view 109 --repo MatiasNicolasAcevedo/devnotes` y `git merge-base --is-ancestor 627c388e148beda64baa81fd4584ea8df85f8877 origin/main` | Exit 0 con acceso autorizado. GitHub devolvió MERGED, fecha y SHA válidos. T-106 quedó conciliada en el primer commit |
-| `npx.cmd vitest run src/features/notes src/app/AppShell.test.tsx --maxWorkers=1` en client/ | Exit 0, 174/174 en 12 archivos. La espera de «Hoy» falló en las dos corridas concurrentes con builds Docker y pasó aislada y en la corrida final. Se conservaron los deadlines |
-| `npx.cmd tsc -b` y `npx.cmd eslint <TS/TSX modificados> --max-warnings 0` en client/ | Ambos exit 0. La sonda adicional sobre todo Notas señaló un parámetro sin uso en `history/noteDocumentText.ts`, presente en `origin/main` |
-| `STARTER_E2E_PROJECT=starter-e2e-t107-r3 bash scripts/e2e.sh --grep "notes tabs: phone\|note history: phone" --project mobile` | Exit 0, 2/2 a 375 px |
-| `STARTER_E2E_PROJECT=starter-e2e-t107d-r3 bash scripts/e2e.sh --grep "notes tabs:" --project desktop` | Exit 0, 1 caso de escritorio pasó y el caso móvil se omitió por proyecto |
-| `node scripts/docs-check.mjs`, `git diff origin/main HEAD --check` y `bash scripts/verify.sh --policy origin/main` | Exit 0. Docs-check en una copia de los archivos versionados, ya que en el checkout el `trailer/CLAUDE.md` local sin seguimiento genera un error. Política informativa `policy=FULL`, `profile=APPLICATION` |
+| `git fetch origin main codex/t-107-mobile-notes`, `gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup` y `gh run view 46342987206 --repo MatiasNicolasAcevedo/devnotes --json headSha,status,conclusion` | Exit 0. PR abierto y listo, HEAD alineado con la rama remota y el último cambio de STATUS, base igual a `origin/main`, `verify-required` en SUCCESS para el HEAD revisado |
+| `npx.cmd vitest run src/features/notes src/app/AppShell.test.tsx --maxWorkers=1` y `npx.cmd tsc -b` | Exit 0 ambos. 174/174 tests en 12 archivos |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-review-m1 bash scripts/e2e.sh --grep "notes tabs: phone\|note history: phone" --project mobile` | Exit 0. Dos casos verdes a 375 px |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-review-d1 bash scripts/e2e.sh --grep "notes tabs:" --project desktop` | Exit 0. Un caso verde y el de teléfono omitido por proyecto |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-review-extra1 bash scripts/e2e.sh --grep "T107 reviewer:\|notes editor:\|compact notes: tools" --project mobile` | Exit 1. Los dos recorridos heredados y la primera sonda de IA agotaron el plazo |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-review-ia2 bash scripts/e2e.sh --grep "T107 reviewer IA independent probe" --project mobile` | Exit 1 por el desborde B2. Pasaron la entrada a IA, la apertura del selector y el ciclo de foco del panel |
+| `node scripts/docs-check.mjs`, `git diff origin/main HEAD --check` y `bash scripts/verify.sh --policy origin/main` | Exit 0. Clasificación informativa `policy=FULL`, `profile=APPLICATION` |
 
-Los E2E usaron API, PostgreSQL y OIDC ficticio del stack real. Las consultas por label exacto de los namespaces finales devolvieron cero contenedores, redes y volúmenes. La CI `verify-required` pasó en el draft inicial. El prompt exige comprobarla en el HEAD de entrega.
-
-Capturas de `e2e/artifacts/starter-e2e-t107-r3/test-results/`, cotejadas a 375 px con las referencias aprobadas.
-
-| Maqueta | Captura y cotejo |
-|---|---|
-| 03 | `03-nota-abierta-375.png` muestra cabecera de una fila, pestañas con cierre de la activa, contador fijo y herramientas de 44 px sobre cinco destinos |
-| 04 | `04-escribiendo-375.png` muestra fila de título, flechas y guardado, navegación inferior oculta y herramientas sobre el recorte simulado con «Ocultar teclado» |
-| 05 | `05-todas-las-notas-375.png` muestra el panel inferior con tirador, cierre, buscador y Nueva. El menú de acciones se abre en un popover anclado a la nota |
-| 06 | `06-eliminar-375.png` muestra la confirmación destructiva con explicación del cierre de pestaña y el foco inicial en Cancelar |
-| 07 | `07-historial-375.png` y `07-historial-detalle-375.png` muestran aviso breve, lista y detalle a pantalla completa con Volver, los dos modos y acciones al pie |
-
-Pendiente de revisión independiente y SP-06 en Android físico con teclado real y zoom nativo. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Cotejo propio de las maquetas 03 a 07 a 375 px. Verificados la fila deslizable y el contador fijo, herramientas de 44 px, navegación oculta y barra sobre el recorte simulado con `visualViewport`, panel inferior con Escape y Cerrar, foco inicial en Cancelar y detalle de Historial a pantalla completa con devolución de foco. El gesto del tirador se revisó en código. La sonda de IA comprobó siete avances de Tab dentro del panel y el retorno de foco al disparador tras Escape. La misma sonda reprodujo B2. SP-06 (Android físico y zoom nativo) sigue pendiente del dueño. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
