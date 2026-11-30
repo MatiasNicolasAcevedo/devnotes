@@ -97,7 +97,7 @@ final class XlsxText {
     }
 
     /**
-     * Visible plain text of a daily document (S-106 §Copiado) without resolving references: one line per
+     * Visible plain text of a note document without resolving references: one line per
      * block, an empty line per separator and the unavailable placeholder per reference atom.
      */
     static String plainText(JsonNode document) {

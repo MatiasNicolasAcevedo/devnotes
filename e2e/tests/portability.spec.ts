@@ -3,34 +3,30 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Locator, Page, Request, Response } from '@playwright/test';
-import { accountButton, control, csrfHeaders, expect, interactiveLogin, layout, readiness, test, savedIndicator } from './fixtures';
-import { openDailyTools, saveVersion } from './daily-helpers';
+import { accountButton, control, csrfHeaders, expect, interactiveLogin, layout, readiness, test } from './fixtures';
 
-/**
- * T-045 · S-107 / XL-06. Recorrido real de ida y vuelta: A crea datos en las cuatro colecciones y exporta su
- * Excel, incluidos los registros de Libres e Imagen de una fixture v4; B, cuenta vacía y simultánea, lo previsualiza, confirma e importa, y ve lo mismo con IDs propios.
- * Reimportar en B se rechaza y A queda intacta. Chromium usa API/DB/OIDC propios y entrega intacta la respuesta
- * de importación retenida con CDP. El archivo se descarga con el evento download a un directorio temporal del
- * test, fuera de los artefactos exportados, y se borra al terminar.
- */
+// A exports current notes through the browser. Empty B restores them against the real API, database and OIDC.
 test.describe.configure({ timeout: 180_000 });
 
 const origin = 'http://localhost';
 const references = '/api/v1/reference-items';
-const dailyNotes = '/api/v1/daily-notes';
-const dailyVersions = '/api/v1/daily-versions';
+const notes = '/api/spaces/work/free-notes';
+const personalNotes = '/api/spaces/personal/free-notes';
+const versions = '/api/spaces/work/note-versions';
+const personalVersions = '/api/spaces/personal/note-versions';
+const imageTexts = '/api/spaces/personal/image-texts';
 const voiceNotes = '/api/v1/voice-notes';
 const exportPath = '/api/v1/portability/export';
 const previewPath = '/api/v1/portability/import-preview';
 const importsPath = '/api/v1/portability/imports';
 const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const href = 'https://jira.ejemplo.test/browse/ABC-1279';
-const counts = { references: 1, dailyNotes: 1, dailyVersions: 1, voiceNotes: 1, imageTexts: 1, freeNotes: 2 };
+const counts = { references: 1, voiceNotes: 1, imageTexts: 1, freeNotes: 2 };
 const countsBySpace = {
   work: { ...counts, imageTexts: 0, freeNotes: 1 },
-  personal: { references: 0, dailyNotes: 0, dailyVersions: 0, voiceNotes: 0, imageTexts: 1, freeNotes: 1 },
+  personal: { references: 0, voiceNotes: 0, imageTexts: 1, freeNotes: 1 },
 };
-const countLines = ['Notas diarias: 1', 'Versiones guardadas: 1', 'Notas de voz: 1', 'Referencias: 1', 'Textos de Imagen: 1', 'Notas libres: 2'];
+const countLines = ['Notas de voz: 1', 'Referencias: 1', 'Textos de Imagen: 1', 'Notas: 2'];
 
 function on(path: string, method: string) {
   return (message: Request | Response) => {
@@ -46,21 +42,34 @@ async function json(page: Page, path: string) {
 }
 
 /** Estado completo de una cuenta por la API propia real, con la sesión de esa página. */
-async function account(page: Page, date: string) {
+async function account(page: Page) {
   const referenceList = await json(page, references);
   const voiceList = await json(page, voiceNotes);
-  const versionList = await json(page, dailyVersions);
-  const noteList = await json(page, dailyNotes);
+  const work = await json(page, notes);
+  const personal = await json(page, personalNotes);
+  const images = await json(page, imageTexts);
   expect(referenceList.totalElements).toBe(1);
   expect(voiceList.totalElements).toBe(1);
-  expect(versionList.totalElements).toBe(1);
-  expect(noteList.totalElements).toBe(1);
+  expect(work.items).toHaveLength(1);
+  expect(personal.items).toHaveLength(1);
+  expect(images.items).toHaveLength(1);
   return {
     reference: referenceList.content[0],
-    note: await json(page, `${dailyNotes}/${date}`),
-    version: await json(page, `${dailyVersions}/${date}`),
+    note: await json(page, `${notes}/${work.items[0].id}`),
+    personal: await json(page, `${personalNotes}/${personal.items[0].id}`),
+    image: await json(page, `${imageTexts}/${images.items[0].id}`),
+    history: (await json(page, versions)).items,
     voice: await json(page, `${voiceNotes}/${voiceList.content[0].id}`),
   };
+}
+
+async function expectEmptyAccount(page: Page) {
+  for (const path of [references, voiceNotes]) {
+    expect((await json(page, path)).totalElements, path).toBe(0);
+  }
+  for (const path of [notes, personalNotes, versions, personalVersions, imageTexts]) {
+    expect((await json(page, path)).items, path).toEqual([]);
+  }
 }
 
 async function openData(page: Page) {
@@ -94,13 +103,6 @@ test('portability: A exports, empty B previews and imports the same data, reimpo
   await control('reference-login');
   await readiness(page);
   const a = await interactiveLogin(page, identity);
-  // T-080 habilita la creación de Libres. Sembramos ambas notas por la API real de importación v4.
-  const sourceFixture = new URL('../fixtures/devnotes-v4-free-notes.xlsx', import.meta.url);
-  const seed = await page.request.post(importsPath, {
-    headers: await csrfHeaders(page),
-    multipart: { file: { name: 'devnotes-v4-free-notes.xlsx', mimeType: xlsx, buffer: await readFile(sourceFixture) } },
-  });
-  expect(seed.status()).toBe(201);
   const tag = identity.slice(0, 8);
   const title = `Runbook ${tag}`;
   const description = `Pasos ficticios ${tag}`;
@@ -119,49 +121,51 @@ test('portability: A exports, empty B previews and imports the same data, reimpo
   expect(created.status()).toBe(201);
   const reference = await created.json();
 
-  /* 1. A escribe la nota diaria: texto, separador de 50 %, átomo de la referencia y enlace. */
-  await page.getByRole('link', { name: 'Notas', exact: true }).click();
-  await expect(page).toHaveURL(/\/notes/);
-  const editor = page.getByRole('textbox', { name: 'Editor de nota diaria' });
+  const headers = await csrfHeaders(page);
+  const noteTitle = `Nota ${tag}`;
+  const snapshot = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Solo en historial' }] }] };
+  const current = {
+    type: 'doc',
+    content: [
+      { type: 'paragraph', content: [{ type: 'text', text: marker }] },
+      { type: 'separator', attrs: { width: 50 } },
+      { type: 'paragraph', content: [
+        { type: 'text', text: 'Ver ' },
+        { type: 'reference', attrs: { id: reference.id } },
+      ] },
+      { type: 'paragraph', content: [
+        { type: 'text', text: 'Ticket ' },
+        { type: 'text', text: '1279', marks: [{ type: 'link', attrs: { href } }] },
+      ] },
+    ],
+  };
+  const workCreated = await page.request.post(notes, {
+    headers, data: { attemptId: '01918f5e-d001-7000-8000-000000000101', title: noteTitle, document: snapshot },
+  });
+  expect(workCreated.status()).toBe(201);
+  const work = await workCreated.json();
+  const saved = await page.request.post(`${notes}/${work.id}/versions`, {
+    headers, data: { expectedRevision: work.revision },
+  });
+  expect(saved.status()).toBe(201);
+  expect((await saved.json()).document).toEqual(snapshot);
+  const updated = await page.request.put(`${notes}/${work.id}`, {
+    headers, data: { title: noteTitle, document: current, expectedRevision: work.revision },
+  });
+  expect(updated.status()).toBe(200);
+  const personal = await page.request.post(personalNotes, {
+    headers, data: { attemptId: '01918f5e-d001-7000-8000-000000000102', title: 'Nota personal ficticia', document: current },
+  });
+  expect(personal.status()).toBe(201);
+  const image = await page.request.post(imageTexts, {
+    headers, data: { attemptId: '01918f5e-d001-7000-8000-000000000103', text: 'Texto OCR ficticio' },
+  });
+  expect(image.status()).toBe(201);
+
+  await page.goto(`/notes/${work.id}?space=work`);
+  const editor = page.getByRole('textbox', { name: 'Contenido' });
   await expect(editor).toHaveAttribute('contenteditable', 'true');
-  const date = await page.getByLabel('Fecha', { exact: true }).inputValue();
-  expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  await editor.click();
-  await page.keyboard.type(marker);
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('--50');
-  await page.keyboard.press('Enter');
-  await expect(editor.locator('hr[data-type="separator"][data-width="50"]')).toBeVisible();
-  await page.keyboard.type('Ver ');
-  await page.keyboard.type('@');
-  const picker = page.locator('[data-reference-picker]');
-  await expect(picker).toBeVisible();
-  await page.keyboard.type('Runbook', { delay: 100 });
-  await picker.getByRole('button', { name: new RegExp(title) }).click();
-  await expect(picker).toBeHidden();
-  await expect(editor.locator('[data-reference-id]')).toHaveText(`@${title}`);
-  await editor.press('Control+End');
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('Ticket 1279');
-  await page.keyboard.down('Shift');
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
-  await page.keyboard.up('Shift');
-  await openDailyTools(page);
-  await page.getByRole('button', { name: 'Agregar enlace', exact: true }).click();
-  const linkDialog = page.getByRole('dialog');
-  await linkDialog.getByRole('textbox', { name: 'URL', exact: true }).fill(href);
-  await linkDialog.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(linkDialog).toBeHidden();
   await expectNote(editor, marker, title, reference.id);
-  // El autosave real persiste el último cambio (el enlace) junto con el átomo; sin esperas fijas.
-  await expect.poll(async () => {
-    const response = await page.request.get(`${dailyNotes}/${date}`);
-    if (response.status() !== 200) return false;
-    const content = JSON.stringify((await response.json()).content);
-    return content.includes(href) && content.includes(reference.id) && content.includes(marker);
-  }, { timeout: 15_000, message: 'Autosave persisted the complete daily note' }).toBe(true);
-  await expect(savedIndicator(page)).toBeVisible();
-  await saveVersion(page, date);
 
   /* 1. A crea una nota de voz escribiendo texto, sin micrófono. */
   await page.getByRole('link', { name: 'Voz', exact: true }).click();
@@ -172,9 +176,10 @@ test('portability: A exports, empty B previews and imports the same data, reimpo
   expect((await voiceCreation).status()).toBe(201);
   await expect(page.getByText('Nota guardada correctamente.', { exact: true })).toBeVisible();
 
-  const before = await account(page, date);
+  const before = await account(page);
   expect(before.reference).toEqual(reference);
   expect(before.voice.text).toBe(voiceText);
+  expect(before.history).toHaveLength(1);
 
   const directory = await mkdtemp(join(tmpdir(), 'portability-'));
   const second = await browser.newContext({ baseURL: origin, viewport: page.viewportSize()! });
@@ -204,24 +209,31 @@ test('portability: A exports, empty B previews and imports the same data, reimpo
     const bPage = await second.newPage();
     const b = await interactiveLogin(bPage, randomUUID());
     expect(b).not.toBe(a);
-    for (const path of [references, voiceNotes, dailyNotes, dailyVersions]) {
-      expect((await json(bPage, path)).totalElements, `B starts empty: ${path}`).toBe(0);
-    }
+    await expectEmptyAccount(bPage);
+    await bPage.goto('/notes?space=work');
     await openData(bPage);
     const input = bPage.getByLabel('Archivo de respaldo (.xlsx)', { exact: true });
+    const oldPreview = bPage.waitForResponse(on(previewPath, 'POST'));
+    const previous = await readFile(new URL('../fixtures/devnotes-v4-free-notes.xlsx', import.meta.url));
+    await input.setInputFiles({ name: 'devnotes-v4.xlsx', mimeType: xlsx, buffer: previous });
+    const unsupported = await oldPreview;
+    expect(unsupported.status()).toBe(400);
+    const detail = 'Este respaldo es de una versión anterior. Exportá de nuevo desde DevNotes.';
+    expect(await unsupported.json()).toMatchObject({ code: 'IMPORT_UNSUPPORTED_FORMAT', detail });
+    await expect(bPage.getByText(detail, { exact: true })).toBeVisible();
+    await expect(bPage.getByRole('button', { name: 'Importar', exact: true })).toHaveCount(0);
+    await expectEmptyAccount(bPage);
     const previewed = bPage.waitForResponse(on(previewPath, 'POST'));
     await input.setInputFiles(file);
     const previewResponse = await previewed;
     expect(previewResponse.status()).toBe(200);
     expect(previewResponse.request().headers()['content-type']).toMatch(/^multipart\/form-data; boundary=/);
-    expect(await previewResponse.json()).toMatchObject({ format: 'devnotes-xlsx', version: 4, counts, countsBySpace, accountEmpty: true });
+    expect(await previewResponse.json()).toMatchObject({ format: 'devnotes-xlsx', version: 5, counts, countsBySpace, accountEmpty: true });
     const previewRegion = await expectPreview(bPage);
     for (const name of ['Trabajo', 'Personal']) {
-      await expect(previewRegion.getByRole('list', { name }).getByText('Notas libres: 1', { exact: true })).toBeVisible();
+      await expect(previewRegion.getByRole('list', { name }).getByText('Notas: 1', { exact: true })).toBeVisible();
     }
-    for (const path of [references, voiceNotes, dailyNotes, dailyVersions]) {
-      expect((await json(bPage, path)).totalElements, `Preview wrote nothing: ${path}`).toBe(0);
-    }
+    await expectEmptyAccount(bPage);
     await layout(bPage);
     await bPage.getByRole('button', { name: 'Importar', exact: true }).click();
     const confirm = bPage.getByRole('dialog', { name: '¿Importar este archivo?' });
@@ -285,21 +297,27 @@ test('portability: A exports, empty B previews and imports the same data, reimpo
     await expect(bPage.getByText('Importación completa', { exact: true })).toBeVisible();
     expect(importRequests).toHaveLength(1);
     bPage.off('request', recordImport);
-    for (const name of ['Ver en Notas', 'Ver en Historial', 'Ver en Voz', 'Ver en Referencias']) {
+    for (const name of ['Ver en Notas', 'Ver en Voz', 'Ver en Referencias']) {
       await expect(bPage.getByRole('link', { name: name + ' (Trabajo)', exact: true })).toBeVisible();
     }
     await layout(bPage);
 
     /* 3. B tiene los mismos datos con IDs propios, átomo reescrito y marcas de tiempo conservadas. */
-    const copy = await account(bPage, date);
+    const copy = await account(bPage);
     expect(copy.reference.id).not.toBe(reference.id);
     expect(copy.reference).toEqual({ ...reference, id: copy.reference.id });
     const rewritten = (content: unknown) => JSON.parse(JSON.stringify(content).replaceAll(reference.id, copy.reference.id));
-    expect(JSON.stringify(before.note.content)).toContain(reference.id);
+    expect(JSON.stringify(before.note.document)).toContain(reference.id);
     expect(copy.note.id).not.toBe(before.note.id);
-    expect(copy.note).toEqual({ ...before.note, id: copy.note.id, content: rewritten(before.note.content), revision: 1 });
-    expect(copy.version.id).not.toBe(before.version.id);
-    expect(copy.version).toEqual({ ...before.version, id: copy.version.id, content: rewritten(before.version.content), sourceRevision: 1 });
+    expect(copy.note).toEqual({ ...before.note, id: copy.note.id, document: rewritten(before.note.document), revision: 1 });
+    expect(copy.personal.id).not.toBe(before.personal.id);
+    expect(copy.personal).toEqual({ ...before.personal, id: copy.personal.id, revision: 1 });
+    expect((await bPage.request.get(`${references}/${reference.id}?space=work`)).status()).toBe(404);
+    expect((await bPage.request.get(`${references}/${copy.reference.id}?space=personal`)).status()).toBe(404);
+    expect(copy.image.id).not.toBe(before.image.id);
+    expect(copy.image).toEqual({ ...before.image, id: copy.image.id });
+    expect(copy.history).toEqual([]);
+    expect((await json(bPage, personalVersions)).items).toEqual([]);
     expect(copy.voice.id).not.toBe(before.voice.id);
     expect(copy.voice).toEqual({ ...before.voice, id: copy.voice.id, revision: 1 });
 
@@ -308,8 +326,8 @@ test('portability: A exports, empty B previews and imports the same data, reimpo
     await expect(bPage).toHaveURL(`${origin}/reference?space=work`);
     await expect(bPage.getByRole('heading', { name: title, exact: true })).toBeVisible();
     await expect(bPage.getByText(description, { exact: true })).toBeVisible();
-    await bPage.goto(`/notes/${date}`);
-    const bEditor = bPage.getByRole('textbox', { name: 'Editor de nota diaria' });
+    await bPage.goto(`/notes/${copy.note.id}?space=work`);
+    const bEditor = bPage.getByRole('textbox', { name: 'Contenido' });
     await expect(bEditor).toHaveAttribute('contenteditable', 'true');
     await expectNote(bEditor, marker, title, copy.reference.id);
     const bAtom = bEditor.locator('[data-reference-id]');
@@ -320,11 +338,7 @@ test('portability: A exports, empty B previews and imports the same data, reimpo
     await layout(bPage);
     await bPage.getByRole('link', { name: 'Historial', exact: true }).click();
     await expect(bPage).toHaveURL(`${origin}/history?space=work`);
-    await bPage.getByRole('link', { name: new RegExp(date.split('-').reverse().join('/')) }).click();
-    await expect(bPage).toHaveURL(`${origin}/history/${date}?space=work`);
-    const bVersion = bPage.getByRole('textbox', { name: 'Versión de solo lectura' });
-    await expect(bVersion).toHaveAttribute('contenteditable', 'false');
-    await expectNote(bVersion, marker, title, copy.reference.id);
+    await expect(bPage.getByText('Todavía no hay versiones guardadas.', { exact: true })).toBeVisible();
     await bPage.getByRole('link', { name: 'Voz', exact: true }).click();
     await expect(bPage).toHaveURL(`${origin}/voice?space=work`);
     const bVoice = bPage.getByRole('button', { name: new RegExp(`Idea ficticia ${tag}`) });
@@ -352,11 +366,11 @@ test('portability: A exports, empty B previews and imports the same data, reimpo
     expect(rejected.headers()['content-type']).toContain('application/problem+json');
     expect(rejected.headers()['cache-control']).toContain('no-store');
     expect((await rejected.json()).code).toBe('IMPORT_ACCOUNT_NOT_EMPTY');
-    expect(await account(bPage, date), 'Rejected reimport wrote nothing in B').toEqual(copy);
+    expect(await account(bPage), 'Rejected reimport wrote nothing in B').toEqual(copy);
 
     /* 5. A sigue con sus datos intactos, por la API y en pantalla tras recargar. */
-    expect(await account(page, date)).toEqual(before);
-    await page.goto(`/notes/${date}`);
+    expect(await account(page)).toEqual(before);
+    await page.goto(`/notes/${work.id}?space=work`);
     await expect(editor).toHaveAttribute('contenteditable', 'true');
     await expectNote(editor, marker, title, reference.id);
     await layout(page);

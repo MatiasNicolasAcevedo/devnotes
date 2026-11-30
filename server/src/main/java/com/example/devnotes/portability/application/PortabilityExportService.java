@@ -99,8 +99,6 @@ public class PortabilityExportService {
     private void write(UUID ownerId, Instant exportedAt, OutputStream out) throws IOException {
         Counts counts = repository.counts(ownerId);
         if (counts.references() > XlsxFormat.MAX_RECORDS
-                || counts.dailyNotes() > XlsxFormat.MAX_RECORDS
-                || counts.dailyVersions() > XlsxFormat.MAX_RECORDS
                 || counts.voiceNotes() > XlsxFormat.MAX_RECORDS
                 || counts.imageTexts() > XlsxFormat.MAX_RECORDS
                 || counts.freeNotes() > XlsxFormat.MAX_RECORDS) {
@@ -112,8 +110,6 @@ public class PortabilityExportService {
                     exportedAt,
                     counts,
                     lazy(() -> repository.references(ownerId), opened),
-                    lazy(() -> repository.dailyNotes(ownerId), opened),
-                    lazy(() -> repository.dailyVersions(ownerId), opened),
                     lazy(() -> repository.voiceNotes(ownerId), opened),
                     lazy(() -> repository.imageTexts(ownerId), opened),
                     lazy(() -> repository.freeNotes(ownerId), opened),

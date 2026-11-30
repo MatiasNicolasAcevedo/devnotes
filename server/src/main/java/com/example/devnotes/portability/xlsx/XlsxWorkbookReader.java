@@ -1,11 +1,8 @@
 package com.example.devnotes.portability.xlsx;
 
-import com.example.devnotes.daily.domain.DailyContent;
 import com.example.devnotes.freenote.application.FreeNoteService;
 import com.example.devnotes.freenote.domain.FreeNoteDocument;
 import com.example.devnotes.imagetext.domain.ImageText;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyNoteRecord;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyVersionRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.FreeNoteRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.ImageTextRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.ReferenceRecord;
@@ -23,7 +20,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -46,20 +42,14 @@ import org.springframework.stereotype.Component;
 /**
  * Reader and validator of the {@code devnotes-xlsx} workbook (S-107 §Validación, steps 2–4; S-109).
  *
- * It inspects the ZIP container, then the workbook structure, then every record with the domain validators
- * used on save. Each version is read with its own exact schema: version 1 has no space and is read as
- * {@link PrivateSpace#WORK}; version 2 requires the {@code space} of every record, keys daily notes and
- * versions by space and date, and keeps an atom pointing to a reference of another space as it is (owner
- * decision of T-062: the importer leaves it unresolved, as an absent reference). A mix
- * of both schemas is rejected. It never touches the database and never reads the readable columns. Failures
- * are {@link XlsxCodecException} without cell content.
+ * It validates the ZIP, the v5 schema and each record with the domain validators, without reading display columns.
+ * Failures never carry cell content.
  */
 @Component
 public class XlsxWorkbookReader {
 
     private static final Pattern UUID_PATTERN =
             Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
-    private static final Pattern DATE_PATTERN = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
     private static final Pattern INSTANT_PATTERN =
             Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z");
     private static final Pattern POSITIVE_INTEGER = Pattern.compile("[1-9][0-9]{0,8}");
@@ -104,84 +94,32 @@ public class XlsxWorkbookReader {
             throw new XlsxCodecException(XlsxErrorCode.IMPORT_UNSUPPORTED_FORMAT);
         }
         Meta meta = readMeta(sheets.get(0));
-        requireSheets(
-                sheets,
-                switch (meta.version()) {
-                    case 4 -> XlsxFormat.SHEETS;
-                    case 3 -> XlsxFormat.SHEETS_V3;
-                    default -> XlsxFormat.SHEETS_V1_V2;
-                });
-        boolean spaces = meta.version() >= 2;
+        requireSheets(sheets, XlsxFormat.SHEETS);
 
         List<ReferenceRecord> references = new ArrayList<>();
-        Set<SpaceDate> notes = new HashSet<>();
-        List<DailyNoteRecord> dailyNotes = new ArrayList<>();
-        List<DailyVersionRecord> dailyVersions = new ArrayList<>();
         List<VoiceNoteRecord> voiceNotes = new ArrayList<>();
-
-        readSheet(
-                sheets.get(1), spaces ? XlsxFormat.HEADER_REFERENCES : XlsxFormat.HEADER_REFERENCES_V1, (key, json) -> {
-                    references.add(reference(key, json, spaces));
-                });
-        readSheet(sheets.get(2), spaces ? XlsxFormat.HEADER_DAILY : XlsxFormat.HEADER_DAILY_V1, (key, json) -> {
-            DailyNoteRecord note = dailyNote(key, json, spaces);
-            notes.add(new SpaceDate(note.space(), note.date()));
-            dailyNotes.add(note);
-        });
-        readSheet(sheets.get(3), spaces ? XlsxFormat.HEADER_VERSIONS : XlsxFormat.HEADER_VERSIONS_V1, (key, json) -> {
-            DailyVersionRecord version = dailyVersion(key, json, spaces);
-            // A version hangs from the note of its own space and date (S-109).
-            if (!notes.contains(new SpaceDate(version.space(), version.date()))) {
-                throw new RecordRejected();
-            }
-            dailyVersions.add(version);
-        });
-        readSheet(
-                sheets.get(4),
-                spaces ? XlsxFormat.HEADER_VOICE : XlsxFormat.HEADER_VOICE_V1,
-                (key, json) -> voiceNotes.add(voiceNote(key, json, spaces)));
-
         List<ImageTextRecord> imageTexts = new ArrayList<>();
-        if (meta.version() >= 3) {
-            readSheet(
-                    sheets.get(5), XlsxFormat.HEADER_IMAGE_TEXTS, (key, json) -> imageTexts.add(imageText(key, json)));
-            requireCount(meta.imageTexts(), imageTexts.size(), 8);
-        }
-
         List<FreeNoteRecord> freeNotes = new ArrayList<>();
-        if (meta.version() == 4) {
-            readSheet(sheets.get(6), XlsxFormat.HEADER_FREE_NOTES, (key, json) -> freeNotes.add(freeNote(key, json)));
-            requireCount(meta.freeNotes(), freeNotes.size(), 9);
-        }
+        readSheet(sheets.get(1), XlsxFormat.HEADER_REFERENCES, (key, json) -> references.add(reference(key, json)));
+        readSheet(sheets.get(2), XlsxFormat.HEADER_VOICE, (key, json) -> voiceNotes.add(voiceNote(key, json)));
+        readSheet(sheets.get(3), XlsxFormat.HEADER_IMAGE_TEXTS, (key, json) -> imageTexts.add(imageText(key, json)));
+        readSheet(sheets.get(4), XlsxFormat.HEADER_NOTES, (key, json) -> freeNotes.add(freeNote(key, json)));
 
         requireCount(meta.references(), references.size(), 4);
-        requireCount(meta.dailyNotes(), dailyNotes.size(), 5);
-        requireCount(meta.dailyVersions(), dailyVersions.size(), 6);
-        requireCount(meta.voiceNotes(), voiceNotes.size(), 7);
+        requireCount(meta.voiceNotes(), voiceNotes.size(), 5);
+        requireCount(meta.imageTexts(), imageTexts.size(), 6);
+        requireCount(meta.freeNotes(), freeNotes.size(), 7);
         return new XlsxWorkbookContent(
-                meta.version(),
+                Integer.parseInt(XlsxFormat.VERSION),
                 meta.exportedAt(),
-                new PortabilityRecords(references, dailyNotes, dailyVersions, voiceNotes, imageTexts, freeNotes));
+                new PortabilityRecords(references, voiceNotes, imageTexts, freeNotes));
     }
 
-    // ── Workbook structure ──
-
-    private record Meta(
-            int version,
-            Instant exportedAt,
-            int references,
-            int dailyNotes,
-            int dailyVersions,
-            int voiceNotes,
-            int imageTexts,
-            int freeNotes) {}
-
-    /** Identity of a daily note, and of its version, within the account since S-109. */
-    private record SpaceDate(PrivateSpace space, LocalDate date) {}
+    private record Meta(Instant exportedAt, int references, int voiceNotes, int imageTexts, int freeNotes) {}
 
     private static Meta readMeta(Sheet sheet) throws IOException {
         List<String> values = new ArrayList<>();
-        List<String> keys = XlsxFormat.META_KEYS_V1_V2;
+        List<String> keys = XlsxFormat.META_KEYS;
         try (Stream<Row> rows = sheet.openStream()) {
             Iterator<Row> iterator = rows.iterator();
             while (iterator.hasNext()) {
@@ -202,20 +140,14 @@ public class XlsxWorkbookReader {
                             ? new XlsxCodecException(XlsxErrorCode.IMPORT_UNSUPPORTED_FORMAT)
                             : invalidRecord(XlsxFormat.SHEET_META, row.getRowNum());
                 }
-                if ((index == 0 && !XlsxFormat.FORMAT.equals(value))
-                        || (index == 1
-                                && !XlsxFormat.VERSION_1.equals(value)
-                                && !XlsxFormat.VERSION_2.equals(value)
-                                && !XlsxFormat.VERSION_3.equals(value)
-                                && !XlsxFormat.VERSION.equals(value))) {
+                if (index == 0 && !XlsxFormat.FORMAT.equals(value)) {
                     throw new XlsxCodecException(XlsxErrorCode.IMPORT_UNSUPPORTED_FORMAT);
                 }
-                if (index == 1) {
-                    keys = switch (value) {
-                        case XlsxFormat.VERSION -> XlsxFormat.META_KEYS;
-                        case XlsxFormat.VERSION_3 -> XlsxFormat.META_KEYS_V3;
-                        default -> XlsxFormat.META_KEYS_V1_V2;
-                    };
+                if (index == 1 && !XlsxFormat.VERSION.equals(value)) {
+                    if (value.matches("[1-4]")) {
+                        throw XlsxCodecException.previousVersion();
+                    }
+                    throw new XlsxCodecException(XlsxErrorCode.IMPORT_UNSUPPORTED_FORMAT);
                 }
                 if (index == 2 && parseInstant(value) == null) {
                     throw invalidRecord(XlsxFormat.SHEET_META, row.getRowNum());
@@ -234,16 +166,12 @@ public class XlsxWorkbookReader {
         if (values.size() != keys.size()) {
             throw invalidRecord(XlsxFormat.SHEET_META, null);
         }
-        int version = Integer.parseInt(values.get(1));
         return new Meta(
-                version,
                 parseInstant(values.get(2)),
                 Integer.parseInt(values.get(3)),
                 Integer.parseInt(values.get(4)),
                 Integer.parseInt(values.get(5)),
-                Integer.parseInt(values.get(6)),
-                version >= 3 ? Integer.parseInt(values.get(7)) : 0,
-                version == 4 ? Integer.parseInt(values.get(8)) : 0);
+                Integer.parseInt(values.get(6)));
     }
 
     /** The versioned sheets in order and nothing else. Reports the expected name, never a name from the file. */
@@ -377,9 +305,9 @@ public class XlsxWorkbookReader {
 
     // ── Records ──
 
-    private ReferenceRecord reference(String key, JsonNode json, boolean spaces) {
-        requireFields(json, spaces, "id", "title", "description", "createdAt", "updatedAt");
-        PrivateSpace space = space(json, spaces);
+    private ReferenceRecord reference(String key, JsonNode json) {
+        requireFields(json, "id", "title", "description", "createdAt", "updatedAt");
+        PrivateSpace space = space(json);
         UUID id = uuid(json, key);
         String title = string(json, "title");
         String description = string(json, "description");
@@ -396,28 +324,9 @@ public class XlsxWorkbookReader {
         return new ReferenceRecord(space, id, title, description, createdAt, updatedAt);
     }
 
-    private static DailyNoteRecord dailyNote(String key, JsonNode json, boolean spaces) {
-        requireFields(json, spaces, "date", "content", "createdAt", "updatedAt");
-        PrivateSpace space = space(json, spaces);
-        LocalDate date = date(json, key, space, spaces);
-        JsonNode content = DailyContent.validate(json.get("content")).getTree();
-        Instant createdAt = instant(json, "createdAt");
-        Instant updatedAt = instant(json, "updatedAt");
-        // Versions before T-040 could persist an inverted pair. Both instants are authoritative in v1 and v2.
-        return new DailyNoteRecord(space, date, content, createdAt, updatedAt);
-    }
-
-    private static DailyVersionRecord dailyVersion(String key, JsonNode json, boolean spaces) {
-        requireFields(json, spaces, "date", "content", "savedAt");
-        PrivateSpace space = space(json, spaces);
-        LocalDate date = date(json, key, space, spaces);
-        JsonNode content = DailyContent.validate(json.get("content")).getTree();
-        return new DailyVersionRecord(space, date, content, instant(json, "savedAt"));
-    }
-
-    private static VoiceNoteRecord voiceNote(String key, JsonNode json, boolean spaces) {
-        requireFields(json, spaces, "id", "text", "createdAt", "updatedAt");
-        PrivateSpace space = space(json, spaces);
+    private static VoiceNoteRecord voiceNote(String key, JsonNode json) {
+        requireFields(json, "id", "text", "createdAt", "updatedAt");
+        PrivateSpace space = space(json);
         UUID id = uuid(json, key);
         String text = string(json, "text");
         if (!text.equals(VoiceText.validate(text).getValue())) {
@@ -425,24 +334,24 @@ public class XlsxWorkbookReader {
         }
         Instant createdAt = instant(json, "createdAt");
         Instant updatedAt = instant(json, "updatedAt");
-        // Versions before T-037 could persist an inverted pair. Both instants are authoritative in v1 and v2.
+        // Versions before T-037 could persist an inverted pair. Preserve both stored instants.
         return new VoiceNoteRecord(space, id, text, createdAt, updatedAt);
     }
 
     private static ImageTextRecord imageText(String key, JsonNode json) {
-        requireFields(json, true, "text", "createdAt");
+        requireFields(json, "text", "createdAt");
         if (!UUID_PATTERN.matcher(key).matches()) {
             throw new RecordRejected();
         }
         return new ImageTextRecord(
-                space(json, true),
+                space(json),
                 UUID.fromString(key),
                 ImageText.validate(string(json, "text")),
                 instant(json, "createdAt"));
     }
 
     private static FreeNoteRecord freeNote(String key, JsonNode json) {
-        requireFields(json, true, "title", "document", "createdAt", "updatedAt");
+        requireFields(json, "title", "document", "createdAt", "updatedAt");
         String title = string(json, "title");
         if (!UUID_PATTERN.matcher(key).matches() || !title.equals(FreeNoteService.validateTitle(title))) {
             throw new RecordRejected();
@@ -454,21 +363,17 @@ public class XlsxWorkbookReader {
         if (updatedAt.isBefore(createdAt)) {
             throw new RecordRejected();
         }
-        return new FreeNoteRecord(space(json, true), UUID.fromString(key), title, document, createdAt, updatedAt);
+        return new FreeNoteRecord(space(json), UUID.fromString(key), title, document, createdAt, updatedAt);
     }
 
-    /** The exact fields of the record in its version: version 2 adds a mandatory {@code space}. */
-    private static void requireFields(JsonNode json, boolean spaces, String... fields) {
+    private static void requireFields(JsonNode json, String... fields) {
         Set<String> expected = new HashSet<>(List.of(fields));
-        if (spaces) {
-            expected.add("space");
-        }
+        expected.add("space");
         requireFields(json, expected);
     }
 
-    /** {@link PrivateSpace#WORK} for version 1; for version 2 the exact {@code space} value, without default. */
-    private static PrivateSpace space(JsonNode json, boolean spaces) {
-        return spaces ? PrivateSpace.parse(string(json, "space")) : PrivateSpace.WORK;
+    private static PrivateSpace space(JsonNode json) {
+        return PrivateSpace.parse(string(json, "space"));
     }
 
     private static void requireFields(JsonNode json, Set<String> expected) {
@@ -522,20 +427,6 @@ public class XlsxWorkbookReader {
     }
 
     /** Version 1 keys are the date; version 2 keys are {@code <space>:<date>}. */
-    private static LocalDate date(JsonNode json, String key, PrivateSpace space, boolean spaces) {
-        String text = string(json, "date");
-        String expectedKey = spaces ? space.value() + ":" + text : text;
-        if (!expectedKey.equals(key) || !DATE_PATTERN.matcher(text).matches()) {
-            throw new RecordRejected();
-        }
-        // ISO_LOCAL_DATE resolves strictly: no 02-30. S-101 range is 0001-01-01…9999-12-31.
-        LocalDate date = LocalDate.parse(text, DateTimeFormatter.ISO_LOCAL_DATE);
-        if (date.getYear() < 1) {
-            throw new RecordRejected();
-        }
-        return date;
-    }
-
     private static Instant instant(JsonNode json, String field) {
         Instant instant = parseInstant(string(json, field));
         if (instant == null) {

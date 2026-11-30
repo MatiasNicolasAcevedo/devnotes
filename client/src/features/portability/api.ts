@@ -13,8 +13,6 @@ const count = z.number().int().nonnegative()
 
 export const importCountsSchema = z.object({
   references: count,
-  dailyNotes: count,
-  dailyVersions: count,
   voiceNotes: count,
   imageTexts: count,
   freeNotes: count,
@@ -34,33 +32,17 @@ function countsMatch({ counts, countsBySpace: { work, personal } }: ImportResult
   return countKeys.every((key) => work[key] + personal[key] === counts[key])
 }
 
-/** Contrato de `POST /api/v1/portability/import-preview` (S-109, S-112). */
+/** Contrato de `POST /api/v1/portability/import-preview` (S-118). */
 export const importPreviewSchema = accountCountsSchema
   .extend({
     format: z.literal('devnotes-xlsx'),
-    version: z.literal([1, 2, 3, 4]),
+    version: z.literal(5),
     exportedAt: z.string().datetime(),
     accountEmpty: z.boolean(),
   })
   .refine(countsMatch, {
     path: ['countsBySpace'],
     message: 'Los conteos no coinciden con el total',
-  })
-  .refine(
-    ({ version, countsBySpace }) =>
-      version !== 1 || countKeys.every((key) => countsBySpace.personal[key] === 0),
-    {
-      path: ['countsBySpace', 'personal'],
-      message: 'Un respaldo v1 solo contiene datos de Trabajo',
-    },
-  )
-  .refine(({ version, counts }) => version >= 3 || counts.imageTexts === 0, {
-    path: ['counts', 'imageTexts'],
-    message: 'Los textos de Imagen requieren un respaldo v3 o posterior',
-  })
-  .refine(({ version, counts }) => version === 4 || counts.freeNotes === 0, {
-    path: ['counts', 'freeNotes'],
-    message: 'Las notas libres requieren un respaldo v4',
   })
 export type ImportPreview = z.infer<typeof importPreviewSchema>
 

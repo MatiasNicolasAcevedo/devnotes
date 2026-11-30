@@ -6,8 +6,7 @@ import static org.mockito.Mockito.doAnswer;
 
 import com.example.devnotes.TestcontainersConfiguration;
 import com.example.devnotes.portability.xlsx.PortabilityRecords;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyNoteRecord;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyVersionRecord;
+import com.example.devnotes.portability.xlsx.PortabilityRecords.FreeNoteRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.ReferenceRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.VoiceNoteRecord;
 import com.example.devnotes.portability.xlsx.XlsxTestBooks;
@@ -23,7 +22,6 @@ import java.io.OutputStream;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -33,6 +31,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.apache.commons.compress.archivers.zip.ZipFile;
 import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
+import org.hibernate.id.uuid.UuidVersion7Strategy;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -96,11 +95,10 @@ class PortabilityExportApiIT {
     @AfterEach
     void cleanupOwnHttpWrites() {
         String owners = "(SELECT id FROM app_user WHERE issuer=?)";
-        jdbc.update(
-                "DELETE FROM daily_version WHERE note_id IN (SELECT id FROM daily_note WHERE owner_id IN " + owners
-                        + ")",
-                PROVIDER.issuer());
-        jdbc.update("DELETE FROM daily_note WHERE owner_id IN " + owners, PROVIDER.issuer());
+        jdbc.update("DELETE FROM note_version WHERE owner_id IN " + owners, PROVIDER.issuer());
+        jdbc.update("DELETE FROM free_note_creation_receipt WHERE owner_id IN " + owners, PROVIDER.issuer());
+        jdbc.update("DELETE FROM free_note WHERE owner_id IN " + owners, PROVIDER.issuer());
+        jdbc.update("DELETE FROM image_text WHERE owner_id IN " + owners, PROVIDER.issuer());
         jdbc.update("DELETE FROM voice_note WHERE owner_id IN " + owners, PROVIDER.issuer());
         jdbc.update("DELETE FROM reference_item WHERE owner_id IN " + owners, PROVIDER.issuer());
         jdbc.update("DELETE FROM app_user WHERE issuer=?", PROVIDER.issuer());
@@ -142,14 +140,16 @@ class PortabilityExportApiIT {
                 .asString();
     }
 
-    private void daily(OidcHttpBrowser browser, String date, String document, long expectedRevision) throws Exception {
-        LegacyDailyFixtures.write(
-                jdbc, LegacyDailyFixtures.owner(browser), PrivateSpace.WORK, date, document, expectedRevision);
-    }
-
-    private void version(OidcHttpBrowser browser, String date, long expectedRevision) throws Exception {
-        LegacyDailyFixtures.saveVersion(
-                jdbc, LegacyDailyFixtures.owner(browser), PrivateSpace.WORK, date, expectedRevision);
+    private String note(OidcHttpBrowser browser, String title, String document) throws Exception {
+        return created(
+                        browser,
+                        "/api/spaces/work/free-notes",
+                        "POST",
+                        "{\"attemptId\":\"" + UuidVersion7Strategy.INSTANCE.generateUuid(null) + "\",\"title\":\""
+                                + title + "\",\"document\":" + document + "}",
+                        201)
+                .get("id")
+                .asString();
     }
 
     private static String document(String text, String referenceId) {
@@ -165,10 +165,6 @@ class PortabilityExportApiIT {
 
     private Instant instant(String sql, Object... args) {
         return jdbc.queryForObject(sql, OffsetDateTime.class, args).toInstant();
-    }
-
-    private com.fasterxml.jackson.databind.JsonNode content(String sql, Object... args) throws Exception {
-        return CODEC_JSON.readTree(jdbc.queryForObject(sql, String.class, args));
     }
 
     private long rows(String table) {
@@ -224,19 +220,13 @@ class PortabilityExportApiIT {
                     TIE_INSTANT);
         }
 
-        // A: two daily notes created out of date order; the later one has a saved version that differs from the note.
-        String versionedDocument = document("Texto guardado de A", refFirst);
         String editedDocument = document("Texto editado de A", refFirst);
-        daily(a, "2026-10-21", versionedDocument, 0);
-        version(a, "2026-10-21", 1);
-        daily(a, "2026-10-21", editedDocument, 1);
-        daily(a, "2026-10-19", document("Nota anterior de A", refSecond), 0);
+        String firstNote = note(a, "Primera", editedDocument);
+        String secondNote = note(a, "Segunda", document("Nota anterior de A", refSecond));
 
-        // B: own data of every kind, on the same dates.
         String refB = reference(b, "Referencia privada de B", "Secreto ficticio de B");
         String voiceB = voice(b, "Voz privada de B");
-        daily(b, "2026-10-21", document("Diaria privada de B", refB), 0);
-        version(b, "2026-10-21", 1);
+        String noteB = note(b, "Nota privada de B", document("Nota privada de B", refB));
 
         Instant before = Instant.now().truncatedTo(ChronoUnit.MICROS);
         HttpResponse<byte[]> response = a.download(EXPORT);
@@ -274,32 +264,16 @@ class PortabilityExportApiIT {
         assertThat(records.references().get(3).title()).isEqualTo("=SUMA(1;2)");
         assertThat(records.references().get(3).description()).isEmpty();
 
-        // Daily notes and versions: by date, with the stored documents.
-        assertThat(records.dailyNotes().stream().map(DailyNoteRecord::date))
-                .containsExactly(LocalDate.parse("2026-10-19"), LocalDate.parse("2026-10-21"));
-        DailyNoteRecord edited = records.dailyNotes().get(1);
-        assertThat(edited.content()).isEqualTo(CODEC_JSON.readTree(editedDocument));
-        String noteOfA = "FROM daily_note WHERE owner_id = ?::uuid AND note_date = DATE '2026-10-21'";
-        assertThat(edited.createdAt()).isEqualTo(instant("SELECT created_at " + noteOfA, ownerA));
-        assertThat(edited.updatedAt()).isEqualTo(instant("SELECT updated_at " + noteOfA, ownerA));
-        assertThat(edited.updatedAt()).isAfter(edited.createdAt());
-        assertThat(records.dailyNotes().get(0).content())
-                .isEqualTo(CODEC_JSON.readTree(document("Nota anterior de A", refSecond)));
-
-        assertThat(records.dailyVersions()).hasSize(1);
-        DailyVersionRecord saved = records.dailyVersions().get(0);
-        assertThat(saved.date()).isEqualTo(LocalDate.parse("2026-10-21"));
-        assertThat(saved.content()).isEqualTo(CODEC_JSON.readTree(versionedDocument));
-        assertThat(saved.content())
-                .isEqualTo(content(
-                        "SELECT dv.content::text FROM daily_version dv JOIN daily_note dn ON dn.id = dv.note_id "
-                                + "WHERE dn.owner_id = ?::uuid",
-                        ownerA));
-        assertThat(saved.savedAt())
-                .isEqualTo(instant(
-                        "SELECT dv.saved_at FROM daily_version dv JOIN daily_note dn ON dn.id = dv.note_id "
-                                + "WHERE dn.owner_id = ?::uuid",
-                        ownerA));
+        assertThat(workbook.version()).isEqualTo(5);
+        assertThat(records.freeNotes())
+                .extracting(record -> record.id().toString())
+                .containsExactly(firstNote, secondNote);
+        FreeNoteRecord edited = records.freeNotes().getFirst();
+        assertThat(edited.document()).isEqualTo(CODEC_JSON.readTree(editedDocument));
+        assertThat(edited.createdAt())
+                .isEqualTo(instant("SELECT created_at FROM free_note WHERE id = ?::uuid", firstNote));
+        assertThat(edited.updatedAt())
+                .isEqualTo(instant("SELECT updated_at FROM free_note WHERE id = ?::uuid", firstNote));
 
         // Voice notes: created_at, then id.
         assertThat(records.voiceNotes().stream().map(VoiceNoteRecord::id).map(UUID::toString))
@@ -334,10 +308,7 @@ class PortabilityExportApiIT {
                 .containsExactly(refB);
         assertThat(ofB.voiceNotes().stream().map(VoiceNoteRecord::id).map(UUID::toString))
                 .containsExactly(voiceB);
-        assertThat(ofB.dailyNotes()).hasSize(1);
-        assertThat(ofB.dailyVersions()).hasSize(1);
-        assertThat(ofB.dailyNotes().get(0).content())
-                .isEqualTo(CODEC_JSON.readTree(document("Diaria privada de B", refB)));
+        assertThat(ofB.freeNotes()).extracting(record -> record.id().toString()).containsExactly(noteB);
     }
 
     @Test
@@ -380,11 +351,11 @@ class PortabilityExportApiIT {
         var a = login();
         byte[] file = XlsxTestBooks.atByteSize(compressed, 1);
         doAnswer(call -> {
-                    call.<OutputStream>getArgument(8).write(file);
+                    call.<OutputStream>getArgument(6).write(file);
                     return null;
                 })
                 .when(writer)
-                .write(any(), any(), any(), any(), any(), any(), any(), any(), any());
+                .write(any(), any(), any(), any(), any(), any(), any());
 
         assertExportLimit(a.download(EXPORT));
     }
@@ -416,10 +387,8 @@ class PortabilityExportApiIT {
         var a = login();
         reference(a, "Referencia de A", "");
         voice(a, "Voz de A");
-        daily(a, "2026-10-20", document("Diaria de A", TIE_REFERENCE_FIRST), 0);
-        version(a, "2026-10-20", 1);
         var other = login();
-        List<String> tables = List.of("reference_item", "daily_note", "daily_version", "voice_note", "app_user");
+        List<String> tables = List.of("reference_item", "free_note", "note_version", "voice_note", "app_user");
         List<Long> before = tables.stream().map(this::rows).toList();
         String csrf = a.cookie("XSRF-TOKEN");
 
@@ -467,7 +436,7 @@ class PortabilityExportApiIT {
                 })
                 .doCallRealMethod()
                 .when(writer)
-                .write(any(), any(), any(), any(), any(), any(), any(), any(), any());
+                .write(any(), any(), any(), any(), any(), any(), any());
 
         PortabilityRecords records = export(a).records();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM voice_note WHERE owner_id = ?::uuid", Long.class, owner))

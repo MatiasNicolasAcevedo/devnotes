@@ -22,16 +22,12 @@ import { portabilityErrorMessage } from './messages'
 
 const counts = {
   references: 2,
-  dailyNotes: 3,
-  dailyVersions: 1,
   voiceNotes: 4,
   imageTexts: 0,
   freeNotes: 0,
 }
 const emptyCounts = {
   references: 0,
-  dailyNotes: 0,
-  dailyVersions: 0,
   voiceNotes: 0,
   imageTexts: 0,
   freeNotes: 0,
@@ -39,7 +35,7 @@ const emptyCounts = {
 const legacyCounts = { work: counts, personal: emptyCounts }
 const preview = {
   format: 'devnotes-xlsx',
-  version: 1,
+  version: 5,
   exportedAt: '2026-11-10T12:00:00.123456Z',
   counts,
   countsBySpace: legacyCounts,
@@ -199,14 +195,14 @@ describe.each([
   it('un error conserva code, sheet y row del ProblemDetail', async () => {
     server.use(
       mock.post(path, () =>
-        problemResponse(400, { code: 'IMPORT_INVALID_RECORD', sheet: 'diarias', row: 7 }),
+        problemResponse(400, { code: 'IMPORT_INVALID_RECORD', sheet: 'notas', row: 7 }),
       ),
     )
     const error: unknown = await call(xlsxFile()).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).problem).toMatchObject({
       code: 'IMPORT_INVALID_RECORD',
-      sheet: 'diarias',
+      sheet: 'notas',
       row: 7,
     })
   })
@@ -243,16 +239,12 @@ describe.each([
 const countsBySpace = {
   work: {
     references: 2,
-    dailyNotes: 1,
-    dailyVersions: 0,
     voiceNotes: 3,
     imageTexts: 0,
     freeNotes: 0,
   },
   personal: {
     references: 0,
-    dailyNotes: 2,
-    dailyVersions: 1,
     voiceNotes: 1,
     imageTexts: 0,
     freeNotes: 0,
@@ -260,84 +252,37 @@ const countsBySpace = {
 }
 
 describe('conteos por espacio', () => {
-  it('acepta un respaldo v2 con datos en ambos espacios', () => {
-    expect(importPreviewSchema.parse({ ...preview, version: 2, countsBySpace })).toMatchObject({
-      version: 2,
+  it('acepta el respaldo v5 con datos en ambos espacios', () => {
+    expect(importPreviewSchema.parse({ ...preview, countsBySpace })).toMatchObject({
+      version: 5,
       countsBySpace,
     })
-    expect(importResultSchema.parse({ counts, countsBySpace })).toEqual({ counts, countsBySpace })
   })
 
-  it('valida notas libres por espacio en v4 y exige cero en un libro anterior', () => {
-    const summary = {
-      ...preview,
-      version: 4,
-      counts: { ...counts, freeNotes: 3 },
-      countsBySpace: {
-        work: { ...countsBySpace.work, freeNotes: 1 },
-        personal: { ...countsBySpace.personal, freeNotes: 2 },
-      },
-    }
-    expect(importPreviewSchema.parse(summary)).toEqual(summary)
-    expect(importPreviewSchema.safeParse({ ...summary, version: 3 }).success).toBe(false)
-    expect(
-      importPreviewSchema.safeParse({ ...summary, counts: { ...counts, freeNotes: 2 } }).success,
-    ).toBe(false)
-  })
-
-  it('valida los conteos de Imagen en v3 y rechaza esos datos en v2', () => {
-    const summary = {
-      ...preview,
-      version: 3,
-      counts: { ...counts, imageTexts: 3, freeNotes: 0 },
-      countsBySpace: {
-        work: { ...countsBySpace.work, imageTexts: 1, freeNotes: 0 },
-        personal: { ...countsBySpace.personal, imageTexts: 2, freeNotes: 0 },
-      },
-    }
-    expect(importPreviewSchema.parse(summary)).toEqual(summary)
-    expect(importPreviewSchema.safeParse({ ...summary, version: 2 }).success).toBe(false)
-    expect(
-      importPreviewSchema.safeParse({
-        ...summary,
-        counts: { ...counts, imageTexts: 2, freeNotes: 0 },
-      }).success,
-    ).toBe(false)
-  })
-
-  it('acepta un respaldo v1 del servidor con todos los datos en Trabajo', () => {
-    const summary = { work: counts, personal: emptyCounts }
-    expect(importPreviewSchema.parse({ ...preview, countsBySpace: summary })).toMatchObject({
-      version: 1,
-      countsBySpace: summary,
-    })
-  })
-
-  it('rechaza una vista previa v1 que asigna registros a Personal', () => {
-    expect(importPreviewSchema.safeParse({ ...preview, countsBySpace }).success).toBe(false)
+  it.each([1, 2, 3, 4, 6])('rechaza la versión %i', (version) => {
+    expect(importPreviewSchema.safeParse({ ...preview, version }).success).toBe(false)
   })
 
   it.each([
     { work: counts },
     { work: counts, personal: counts },
-    { work: { ...counts, dailyNotes: -1 }, personal: emptyCounts },
+    { work: { ...counts, freeNotes: -1 }, personal: emptyCounts },
   ])('rechaza conteos incompletos o incompatibles con el total', (breakdown) => {
     expect(
-      importPreviewSchema.safeParse({ ...preview, version: 2, countsBySpace: breakdown }).success,
+      importPreviewSchema.safeParse({ ...preview, version: 5, countsBySpace: breakdown }).success,
     ).toBe(false)
     expect(importResultSchema.safeParse({ counts, countsBySpace: breakdown }).success).toBe(false)
   })
 })
 
 describe('importPreviewSchema', () => {
-  it('acepta una vista previa v1 según S-109', () => {
+  it('acepta una vista previa v5 según S-118', () => {
     expect(importPreviewSchema.safeParse(preview).success).toBe(true)
   })
 
   it.each([
     { ...preview, format: 'otro' },
-    { ...preview, version: 2, countsBySpace: undefined },
-    { ...preview, version: 5 },
+    { ...preview, version: 5, countsBySpace: undefined },
     { ...preview, exportedAt: 'ayer' },
     { ...preview, accountEmpty: 'no' },
     { ...preview, counts: { references: 1 } },
@@ -397,11 +342,7 @@ describe('portabilityErrorMessage', () => {
       'Tu cuenta supera los límites de cantidad o tamaño de un respaldo restaurable. No se generó ningún archivo.',
     ],
     ['IMPORT_INVALID_FILE', 400, 'El archivo no es un Excel exportado desde DevNotes.'],
-    [
-      'IMPORT_UNSUPPORTED_FORMAT',
-      400,
-      'El archivo no tiene el formato devnotes-xlsx con una versión compatible (1, 2, 3 o 4).',
-    ],
+    ['IMPORT_UNSUPPORTED_FORMAT', 400, 'El archivo no es un respaldo de DevNotes compatible.'],
     ['IMPORT_INVALID_RECORD', 400, 'El archivo tiene datos inválidos y no se puede importar.'],
     ['IMPORT_TOO_LARGE', 413, 'El archivo supera el máximo de 10 MB.'],
     ['IMPORT_ACCOUNT_NOT_EMPTY', 409, 'Solo se puede importar en una cuenta sin datos.'],
@@ -411,11 +352,18 @@ describe('portabilityErrorMessage', () => {
     )
   })
 
+  it('muestra el mensaje del servidor para una versión anterior', () => {
+    const detail = 'Este respaldo es de una versión anterior. Exportá de nuevo desde DevNotes.'
+    expect(portabilityErrorMessage(api(400, { code: 'IMPORT_UNSUPPORTED_FORMAT', detail }))).toBe(
+      detail,
+    )
+  })
+
   it('agrega hoja y fila cuando existen', () => {
     const code = 'IMPORT_INVALID_RECORD'
     const base = 'El archivo tiene datos inválidos y no se puede importar.'
-    expect(portabilityErrorMessage(api(400, { code, sheet: 'diarias', row: 7 }))).toBe(
-      `${base} Hoja «diarias», fila 7.`,
+    expect(portabilityErrorMessage(api(400, { code, sheet: 'notas', row: 7 }))).toBe(
+      `${base} Hoja «notas», fila 7.`,
     )
     expect(portabilityErrorMessage(api(400, { code, sheet: 'voz' }))).toBe(`${base} Hoja «voz».`)
     expect(portabilityErrorMessage(api(400, { code, row: 2 }))).toBe(`${base} Fila 2.`)

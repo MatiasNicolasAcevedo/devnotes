@@ -18,8 +18,7 @@ import com.example.devnotes.portability.application.PortabilityImportService.Imp
 import com.example.devnotes.portability.application.PortabilityImportService.SpaceCounts;
 import com.example.devnotes.portability.persistence.PortabilityWriteRepository;
 import com.example.devnotes.portability.xlsx.PortabilityRecords;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyNoteRecord;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyVersionRecord;
+import com.example.devnotes.portability.xlsx.PortabilityRecords.FreeNoteRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.ReferenceRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.VoiceNoteRecord;
 import com.example.devnotes.portability.xlsx.XlsxCodecException;
@@ -33,15 +32,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -73,22 +68,19 @@ class PortabilityImportServiceIT {
     private static final String ISSUER = "https://portability-import.example.invalid";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Instant EXPORTED = Instant.parse("2026-11-10T20:00:00.123456Z");
-    private static final List<String> TABLES = List.of(
-            "reference_item", "daily_note", "daily_version", "voice_note", "app_user", "image_text", "free_note");
+    private static final List<String> TABLES =
+            List.of("reference_item", "free_note", "note_version", "voice_note", "app_user", "image_text");
 
     private static final UUID REF_ONE = UUID.fromString("01900000-0000-7000-8000-000000000101");
     private static final UUID REF_TWO = UUID.fromString("01900000-0000-7000-8000-000000000102");
     private static final String ORPHAN = "01900000-0000-7000-8000-000000000999";
     private static final UUID VOICE_ONE = UUID.fromString("01900000-0000-7000-8000-000000000201");
-    private static final LocalDate DAY_ONE = LocalDate.parse("2026-10-19");
-    private static final LocalDate DAY_TWO = LocalDate.parse("2026-10-21");
     private static final UUID WORK_REF = UUID.fromString("01900000-0000-7000-8000-000000000301");
     private static final UUID PERSONAL_REF = UUID.fromString("01900000-0000-7000-8000-000000000302");
     private static final UUID WORK_VOICE = UUID.fromString("01900000-0000-7000-8000-000000000401");
     private static final UUID PERSONAL_VOICE = UUID.fromString("01900000-0000-7000-8000-000000000402");
     private static final Counts NONE = new Counts(0, 0, 0, 0);
-    private static final Counts ONE_EACH = new Counts(1, 1, 1, 1);
-    private static final String V1_FIXTURE = "/portability/xlsx/devnotes-v1.xlsx";
+    private static final Counts ONE_EACH = new Counts(1, 1, 0, 1);
 
     @Autowired
     private PortabilityImportService service;
@@ -127,11 +119,6 @@ class PortabilityImportServiceIT {
     @AfterEach
     void cleanup() {
         String owners = "(SELECT id FROM app_user WHERE issuer=?)";
-        jdbc.update(
-                "DELETE FROM daily_version WHERE note_id IN (SELECT id FROM daily_note WHERE owner_id IN " + owners
-                        + ")",
-                ISSUER);
-        jdbc.update("DELETE FROM daily_note WHERE owner_id IN " + owners, ISSUER);
         jdbc.update("DELETE FROM voice_note WHERE owner_id IN " + owners, ISSUER);
         jdbc.update("DELETE FROM reference_item WHERE owner_id IN " + owners, ISSUER);
         jdbc.update("DELETE FROM image_text_creation_receipt WHERE owner_id IN " + owners, ISSUER);
@@ -167,54 +154,9 @@ class PortabilityImportServiceIT {
         }
     }
 
-    /** Two references, two daily notes (one with a saved version), one voice note and one orphan atom. */
-    private static PortabilityRecords fullRecords() {
-        return new PortabilityRecords(
-                List.of(
-                        new ReferenceRecord(
-                                PrivateSpace.WORK,
-                                REF_ONE,
-                                "Runbook ficticio",
-                                "Pasos ficticios",
-                                Instant.parse("2026-10-01T08:00:00.000001Z"),
-                                Instant.parse("2026-10-02T08:00:00.000002Z")),
-                        new ReferenceRecord(
-                                PrivateSpace.WORK,
-                                REF_TWO,
-                                "=SUMA(1;2)",
-                                "",
-                                Instant.parse("2026-10-03T08:00:00Z"),
-                                Instant.parse("2026-10-03T08:00:00Z"))),
-                List.of(
-                        new DailyNoteRecord(
-                                PrivateSpace.WORK,
-                                DAY_ONE,
-                                document("Nota anterior", REF_TWO.toString()),
-                                Instant.parse("2026-10-19T12:00:00.123456Z"),
-                                Instant.parse("2026-10-19T12:00:00.123456Z")),
-                        new DailyNoteRecord(
-                                PrivateSpace.WORK,
-                                DAY_TWO,
-                                document("Texto editado", REF_ONE.toString(), ORPHAN, REF_ONE.toString()),
-                                Instant.parse("2026-10-21T09:00:00Z"),
-                                Instant.parse("2026-10-21T10:30:00.5Z"))),
-                List.of(new DailyVersionRecord(
-                        PrivateSpace.WORK,
-                        DAY_TWO,
-                        document("Texto guardado", REF_ONE.toString(), ORPHAN),
-                        Instant.parse("2026-10-21T09:15:00.000009Z"))),
-                List.of(new VoiceNoteRecord(
-                        PrivateSpace.WORK,
-                        VOICE_ONE,
-                        "Idea ficticia\n",
-                        Instant.parse("2026-11-01T09:00:00Z"),
-                        Instant.parse("2026-11-01T09:05:00Z"))));
-    }
+    private static final UUID NOTE_ONE = UUID.fromString("01900000-0000-7000-8000-000000000501");
+    private static final UUID NOTE_TWO = UUID.fromString("01900000-0000-7000-8000-000000000502");
 
-    /**
-     * Both spaces on the same date. Each note and version points to the reference of its own space and, after
-     * it, to the reference of the other space (an atom the API accepts; owner decision c of T-062).
-     */
     private static PortabilityRecords twoSpaces() {
         Instant created = Instant.parse("2026-10-21T09:00:00Z");
         Instant edited = Instant.parse("2026-10-21T10:00:00.000001Z");
@@ -224,32 +166,61 @@ class PortabilityImportServiceIT {
                         new ReferenceRecord(
                                 PrivateSpace.PERSONAL, PERSONAL_REF, "Lista Personal", "Ficticia", created, edited)),
                 List.of(
-                        new DailyNoteRecord(
+                        new VoiceNoteRecord(PrivateSpace.WORK, WORK_VOICE, "Idea de Trabajo", created, edited),
+                        new VoiceNoteRecord(PrivateSpace.PERSONAL, PERSONAL_VOICE, "Idea Personal", edited, created)),
+                List.of(),
+                List.of(
+                        new FreeNoteRecord(
                                 PrivateSpace.WORK,
-                                DAY_TWO,
+                                NOTE_ONE,
+                                "Trabajo",
                                 document("Trabajo", WORK_REF.toString(), PERSONAL_REF.toString()),
                                 created,
                                 edited),
-                        new DailyNoteRecord(
+                        new FreeNoteRecord(
                                 PrivateSpace.PERSONAL,
-                                DAY_TWO,
+                                NOTE_TWO,
+                                "Personal",
                                 document("Personal", PERSONAL_REF.toString(), WORK_REF.toString()),
                                 created,
-                                edited)),
+                                edited)));
+    }
+
+    private static PortabilityRecords fullRecords() {
+        Instant created = Instant.parse("2026-10-21T09:00:00Z");
+        Instant edited = Instant.parse("2026-10-21T10:00:00.000001Z");
+        return new PortabilityRecords(
                 List.of(
-                        new DailyVersionRecord(
+                        new ReferenceRecord(
+                                PrivateSpace.WORK, REF_ONE, "Runbook ficticio", "Pasos ficticios", created, edited),
+                        new ReferenceRecord(PrivateSpace.WORK, REF_TWO, "=SUMA(1;2)", "", edited, edited)),
+                List.of(new VoiceNoteRecord(PrivateSpace.WORK, VOICE_ONE, "Idea ficticia", created, edited)),
+                List.of(),
+                List.of(
+                        new FreeNoteRecord(
                                 PrivateSpace.WORK,
-                                DAY_TWO,
-                                document("Trabajo guardado", WORK_REF.toString(), PERSONAL_REF.toString()),
-                                created),
-                        new DailyVersionRecord(
-                                PrivateSpace.PERSONAL,
-                                DAY_TWO,
-                                document("Personal guardado", PERSONAL_REF.toString(), WORK_REF.toString()),
-                                edited)),
-                List.of(
-                        new VoiceNoteRecord(PrivateSpace.WORK, WORK_VOICE, "Idea de Trabajo", created, edited),
-                        new VoiceNoteRecord(PrivateSpace.PERSONAL, PERSONAL_VOICE, "Idea Personal", edited, created)));
+                                NOTE_ONE,
+                                "Anterior",
+                                document("Nota anterior", REF_TWO.toString()),
+                                created,
+                                edited),
+                        new FreeNoteRecord(
+                                PrivateSpace.WORK,
+                                NOTE_TWO,
+                                "Actual",
+                                document("Texto editado", REF_ONE.toString(), ORPHAN, REF_ONE.toString()),
+                                edited,
+                                edited)));
+    }
+
+    private static void assertRestoredNote(FreeNoteRecord source, FreeNoteRecord actual, JsonNode expectedDocument) {
+        assertThat(actual.id()).isNotEqualTo(source.id());
+        assertThat(actual.id().version()).isEqualTo(7);
+        assertThat(actual.space()).isEqualTo(source.space());
+        assertThat(actual.title()).isEqualTo(source.title());
+        assertThat(actual.document()).isEqualTo(expectedDocument);
+        assertThat(actual.createdAt()).isEqualTo(source.createdAt());
+        assertThat(actual.updatedAt()).isEqualTo(source.updatedAt());
     }
 
     private static PortabilityRecords referencesOnly() {
@@ -310,19 +281,13 @@ class PortabilityImportServiceIT {
                 space.value());
     }
 
-    private void seedDaily(UUID ownerId, LocalDate date) {
-        seedDaily(ownerId, PrivateSpace.WORK, date);
+    private void seedNote(UUID ownerId) {
+        seedNote(ownerId, PrivateSpace.WORK);
     }
 
-    private void seedDaily(UUID ownerId, PrivateSpace space, LocalDate date) {
-        jdbc.update(
-                "INSERT INTO daily_note (id, owner_id, space, note_date, content, revision, created_at, updated_at) "
-                        + "VALUES (?, ?, ?, ?, CAST(? AS jsonb), 1, now(), now())",
-                UUID.randomUUID(),
-                ownerId,
-                space.value(),
-                date,
-                document("Previa").toString());
+    private void seedNote(UUID ownerId, PrivateSpace space) {
+        freeNotes.create(
+                ownerId, space, UuidVersion7Strategy.INSTANCE.generateUuid(null), "Previa", document("Previa"));
     }
 
     private long owned(String table, UUID ownerId, PrivateSpace space) {
@@ -331,21 +296,6 @@ class PortabilityImportServiceIT {
                 Long.class,
                 ownerId,
                 space.value());
-    }
-
-    private static byte[] versionOneFixture() throws IOException {
-        try (InputStream in = PortabilityImportServiceIT.class.getResourceAsStream(V1_FIXTURE)) {
-            assertThat(in).as("v1 fixture").isNotNull();
-            return in.readAllBytes();
-        }
-    }
-
-    private static Counts counts(PortabilityRecords records) {
-        return new Counts(
-                records.references().size(),
-                records.dailyNotes().size(),
-                records.dailyVersions().size(),
-                records.voiceNotes().size());
     }
 
     @Test
@@ -359,9 +309,9 @@ class PortabilityImportServiceIT {
         var notEmpty = service.preview(busy, file);
 
         assertThat(empty.exportedAt()).isEqualTo(EXPORTED);
-        assertThat(empty.counts()).isEqualTo(new Counts(2, 2, 1, 1));
+        assertThat(empty.counts()).isEqualTo(new Counts(2, 1, 0, 2));
         assertThat(empty.accountEmpty()).isTrue();
-        assertThat(notEmpty.counts()).isEqualTo(new Counts(2, 2, 1, 1));
+        assertThat(notEmpty.counts()).isEqualTo(new Counts(2, 1, 0, 2));
         assertThat(notEmpty.accountEmpty()).isFalse();
         assertThat(service.preview(owner, workbook(PortabilityRecords.empty())).counts())
                 .isEqualTo(new Counts(0, 0, 0, 0));
@@ -372,14 +322,14 @@ class PortabilityImportServiceIT {
     void previewSeesEachKindOfExistingData() {
         byte[] file = workbook(PortabilityRecords.empty());
         UUID withReference = newOwner();
-        UUID withDaily = newOwner();
+        UUID withNote = newOwner();
         UUID withVoice = newOwner();
         seedReference(withReference);
-        seedDaily(withDaily, DAY_ONE);
+        seedNote(withNote);
         seedVoice(withVoice);
 
         assertThat(service.preview(withReference, file).accountEmpty()).isFalse();
-        assertThat(service.preview(withDaily, file).accountEmpty()).isFalse();
+        assertThat(service.preview(withNote, file).accountEmpty()).isFalse();
         assertThat(service.preview(withVoice, file).accountEmpty()).isFalse();
         assertThat(service.preview(owner, file).accountEmpty()).isTrue();
     }
@@ -389,12 +339,12 @@ class PortabilityImportServiceIT {
         PortabilityRecords source = fullRecords();
         UUID other = newOwner();
         seedReference(other);
-        seedDaily(other, DAY_TWO);
+        seedNote(other);
 
         ImportResult imported = service.importInto(owner, workbook(source));
 
-        assertThat(imported.counts()).isEqualTo(new Counts(2, 2, 1, 1));
-        assertThat(imported.countsBySpace()).isEqualTo(new SpaceCounts(new Counts(2, 2, 1, 1), NONE));
+        assertThat(imported.counts()).isEqualTo(new Counts(2, 1, 0, 2));
+        assertThat(imported.countsBySpace()).isEqualTo(new SpaceCounts(new Counts(2, 1, 0, 2), NONE));
         PortabilityRecords result = exported(owner);
 
         // References: same values and instants, fresh UUIDv7 identifiers.
@@ -416,27 +366,11 @@ class PortabilityImportServiceIT {
         String newOne = result.references().get(0).id().toString();
         String newTwo = result.references().get(1).id().toString();
 
-        // Daily notes and the version: atoms follow their reference, the orphan keeps its id.
-        assertThat(result.dailyNotes())
-                .containsExactly(
-                        new DailyNoteRecord(
-                                PrivateSpace.WORK,
-                                DAY_ONE,
-                                document("Nota anterior", newTwo),
-                                source.dailyNotes().get(0).createdAt(),
-                                source.dailyNotes().get(0).updatedAt()),
-                        new DailyNoteRecord(
-                                PrivateSpace.WORK,
-                                DAY_TWO,
-                                document("Texto editado", newOne, ORPHAN, newOne),
-                                source.dailyNotes().get(1).createdAt(),
-                                source.dailyNotes().get(1).updatedAt()));
-        assertThat(result.dailyVersions())
-                .containsExactly(new DailyVersionRecord(
-                        PrivateSpace.WORK,
-                        DAY_TWO,
-                        document("Texto guardado", newOne, ORPHAN),
-                        source.dailyVersions().get(0).savedAt()));
+        assertRestoredNote(source.freeNotes().get(0), result.freeNotes().get(0), document("Nota anterior", newTwo));
+        assertRestoredNote(
+                source.freeNotes().get(1),
+                result.freeNotes().get(1),
+                document("Texto editado", newOne, ORPHAN, newOne));
 
         // Voice: same text and instants, new identifier.
         assertThat(result.voiceNotes()).hasSize(1);
@@ -447,28 +381,23 @@ class PortabilityImportServiceIT {
                         PrivateSpace.WORK, VOICE_ONE, voice.text(), voice.createdAt(), voice.updatedAt()))
                 .isEqualTo(source.voiceNotes().get(0));
 
-        // Technical revisions restart, and the version hangs from the note of its own date.
-        assertThat(jdbc.queryForList("SELECT revision FROM daily_note WHERE owner_id = ?", Long.class, owner))
+        // Technical revisions restart without creating history.
+        assertThat(jdbc.queryForList("SELECT revision FROM free_note WHERE owner_id = ?", Long.class, owner))
                 .containsExactly(1L, 1L);
         assertThat(jdbc.queryForList("SELECT revision FROM voice_note WHERE owner_id = ?", Long.class, owner))
                 .containsExactly(1L);
-        Map<String, Object> version = jdbc.queryForMap(
-                "SELECT dv.source_revision, dn.note_date, dn.owner_id FROM daily_version dv "
-                        + "JOIN daily_note dn ON dn.id = dv.note_id WHERE dn.owner_id = ?",
-                owner);
-        assertThat(version.get("source_revision")).isEqualTo(1L);
-        assertThat(version.get("note_date").toString()).isEqualTo(DAY_TWO.toString());
+        assertThat(owned("note_version", owner)).isZero();
         assertThat(jdbc.queryForObject(
-                        "SELECT count(*) FROM daily_note WHERE owner_id = ? AND id IN "
-                                + "(SELECT id FROM daily_note GROUP BY id HAVING count(*) > 1)",
+                        "SELECT count(*) FROM free_note WHERE owner_id = ? AND id IN "
+                                + "(SELECT id FROM free_note GROUP BY id HAVING count(*) > 1)",
                         Long.class,
                         owner))
                 .isZero();
 
-        // Another account on the same instance, with the same date, is untouched.
+        // Another account on the same instance is untouched.
         assertThat(owned("reference_item", other)).isEqualTo(1);
-        assertThat(owned("daily_note", other)).isEqualTo(1);
-        assertThat(exported(other).dailyVersions()).isEmpty();
+        assertThat(owned("free_note", other)).isEqualTo(1);
+        assertThat(owned("note_version", other)).isZero();
     }
 
     @Test
@@ -487,15 +416,15 @@ class PortabilityImportServiceIT {
     void accountWithAnySingleRecordIsRejectedWithoutWrites() {
         byte[] file = workbook(fullRecords());
         UUID withReference = newOwner();
-        UUID withDaily = newOwner();
+        UUID withNote = newOwner();
         UUID withVoice = newOwner();
         seedReference(withReference);
         // A different date than the file's notes: the rejection must come from the rule, not from a collision.
-        seedDaily(withDaily, LocalDate.parse("2020-01-01"));
+        seedNote(withNote);
         seedVoice(withVoice);
         List<Long> before = rows();
 
-        for (UUID target : List.of(withReference, withDaily, withVoice)) {
+        for (UUID target : List.of(withReference, withNote, withVoice)) {
             assertThatThrownBy(() -> service.importInto(target, file))
                     .isInstanceOf(ImportAccountNotEmptyException.class);
         }
@@ -600,20 +529,20 @@ class PortabilityImportServiceIT {
                 .filteredOn(ImportAccountNotEmptyException.class::isInstance)
                 .hasSize(1);
         assertThat(owned("reference_item", owner)).isEqualTo(2);
-        assertThat(owned("daily_note", owner)).isEqualTo(2);
+        assertThat(owned("free_note", owner)).isEqualTo(2);
         assertThat(owned("voice_note", owner)).isEqualTo(1);
-        assertThat(exported(owner).dailyVersions()).hasSize(1);
+        assertThat(owned("note_version", owner)).isZero();
     }
 
     @Test
     void aConstraintCollisionInTheLastInsertRollsEverythingBack() {
         // The owner lock keeps same-user inserts out (their FK needs a key-share lock on the user row), so a
-        // unique collision is simulated on the last batch, after references, notes and versions were inserted.
+        // unique collision is simulated on the last batch, after references and voice were inserted.
         doAnswer(invocation -> {
                     throw new DuplicateKeyException("simulated");
                 })
                 .when(writeRepository)
-                .insertVoiceNotes(eq(owner), any(), any());
+                .insertFreeNotes(eq(owner), any(), any());
         List<Long> before = rows();
 
         for (PortabilityRecords records : List.of(fullRecords(), twoSpaces())) {
@@ -625,10 +554,10 @@ class PortabilityImportServiceIT {
 
     @Test
     void aWriteOfTheSameUserWaitsForTheImportAndNeverInterleaves() throws Exception {
-        // While the import holds the owner lock, another connection tries to create a note on a date of the file.
+        // While the import holds the owner lock, another connection tries to create a note.
         CompletableFuture<Void> concurrent = new CompletableFuture<>();
         doAnswer(invocation -> {
-                    CompletableFuture.runAsync(() -> seedDaily(owner, DAY_TWO)).whenComplete((ok, failure) -> {
+                    CompletableFuture.runAsync(() -> seedNote(owner)).whenComplete((ok, failure) -> {
                         if (failure == null) {
                             concurrent.complete(null);
                         } else {
@@ -643,11 +572,10 @@ class PortabilityImportServiceIT {
                 .when(writeRepository)
                 .insertReferences(eq(owner), any(), any());
 
-        assertThat(service.importInto(owner, workbook(fullRecords())).counts()).isEqualTo(new Counts(2, 2, 1, 1));
+        assertThat(service.importInto(owner, workbook(fullRecords())).counts()).isEqualTo(new Counts(2, 1, 0, 2));
 
-        // The import committed whole; the late write then hits the unique date and fails on its own.
-        assertThatThrownBy(() -> concurrent.get(10, TimeUnit.SECONDS)).hasRootCauseInstanceOf(SQLException.class);
-        assertThat(owned("daily_note", owner)).isEqualTo(2);
+        concurrent.get(10, TimeUnit.SECONDS);
+        assertThat(owned("free_note", owner)).isEqualTo(3);
         assertThat(owned("reference_item", owner)).isEqualTo(2);
     }
 
@@ -676,12 +604,12 @@ class PortabilityImportServiceIT {
         }
         assertThat(owned("image_text", owner)).isEqualTo(1);
         assertThat(owned("reference_item", owner)).isZero();
-        assertThat(owned("daily_note", owner)).isZero();
+        assertThat(owned("free_note", owner)).isZero();
     }
 
     @Test
     void failureAfterTheFreeNotesBatchRollsBackEveryCollection() {
-        byte[] file = XlsxTestBooks.build(XlsxTestBooks.withNewCollections(true, XlsxTestBooks.DOC));
+        byte[] file = XlsxTestBooks.build(XlsxTestBooks.validSheets());
         doAnswer(invocation -> {
                     invocation.callRealMethod();
                     assertThat(owned("free_note", owner)).isEqualTo(1);
@@ -722,39 +650,29 @@ class PortabilityImportServiceIT {
         }
         assertThat(owned("free_note", owner)).isEqualTo(1);
         assertThat(owned("reference_item", owner)).isZero();
-        assertThat(owned("daily_note", owner)).isZero();
     }
 
     // ── Two spaces (S-109, T-062) ──
 
     @Test
     void previewReportsTheBookVersionAndCountsBySpace() throws IOException {
-        byte[] v1File = versionOneFixture();
-        Counts v1Counts = counts(reader.read(v1File).records());
-
-        var v4 = service.preview(owner, workbook(twoSpaces()));
-        var v1 = service.preview(owner, v1File);
-
-        assertThat(v4.version()).isEqualTo(4);
-        assertThat(v4.counts()).isEqualTo(new Counts(2, 2, 2, 2));
-        assertThat(v4.countsBySpace()).isEqualTo(new SpaceCounts(ONE_EACH, ONE_EACH));
-        assertThat(v1.version()).isEqualTo(1);
-        assertThat(v1Counts).isNotEqualTo(NONE);
-        assertThat(v1.counts()).isEqualTo(v1Counts);
-        assertThat(v1.countsBySpace()).isEqualTo(new SpaceCounts(v1Counts, NONE));
+        var v5 = service.preview(owner, workbook(twoSpaces()));
+        assertThat(v5.version()).isEqualTo(5);
+        assertThat(v5.counts()).isEqualTo(new Counts(2, 2, 0, 2));
+        assertThat(v5.countsBySpace()).isEqualTo(new SpaceCounts(ONE_EACH, ONE_EACH));
     }
 
     @Test
-    void bothSpacesOnTheSameDateAreRestoredInTheirOwnSpace() throws Exception {
+    void notesAreRestoredInTheirOwnSpace() throws Exception {
         PortabilityRecords source = twoSpaces();
         UUID other = newOwner();
-        seedDaily(other, PrivateSpace.PERSONAL, DAY_TWO);
+        seedNote(other, PrivateSpace.PERSONAL);
 
         ImportResult imported = service.importInto(owner, workbook(source));
 
-        assertThat(imported.counts()).isEqualTo(new Counts(2, 2, 2, 2));
+        assertThat(imported.counts()).isEqualTo(new Counts(2, 2, 0, 2));
         assertThat(imported.countsBySpace()).isEqualTo(new SpaceCounts(ONE_EACH, ONE_EACH));
-        for (String table : List.of("reference_item", "daily_note", "voice_note")) {
+        for (String table : List.of("reference_item", "free_note", "voice_note")) {
             assertThat(owned(table, owner, PrivateSpace.WORK)).as(table).isEqualTo(1);
             assertThat(owned(table, owner, PrivateSpace.PERSONAL)).as(table).isEqualTo(1);
         }
@@ -768,74 +686,37 @@ class PortabilityImportServiceIT {
         String newPersonal = result.references().get(1).id().toString();
         assertThat(List.of(newWork, newPersonal)).doesNotContain(WORK_REF.toString(), PERSONAL_REF.toString());
 
-        // Atoms follow the reference of their own space; the atom to the other space keeps its original id.
-        assertThat(result.dailyNotes())
-                .containsExactly(
-                        new DailyNoteRecord(
-                                PrivateSpace.WORK,
-                                DAY_TWO,
-                                document("Trabajo", newWork, PERSONAL_REF.toString()),
-                                source.dailyNotes().get(0).createdAt(),
-                                source.dailyNotes().get(0).updatedAt()),
-                        new DailyNoteRecord(
-                                PrivateSpace.PERSONAL,
-                                DAY_TWO,
-                                document("Personal", newPersonal, WORK_REF.toString()),
-                                source.dailyNotes().get(1).createdAt(),
-                                source.dailyNotes().get(1).updatedAt()));
-        // Each version hangs from the note of its own space and date.
-        assertThat(result.dailyVersions())
-                .containsExactly(
-                        new DailyVersionRecord(
-                                PrivateSpace.WORK,
-                                DAY_TWO,
-                                document("Trabajo guardado", newWork, PERSONAL_REF.toString()),
-                                source.dailyVersions().get(0).savedAt()),
-                        new DailyVersionRecord(
-                                PrivateSpace.PERSONAL,
-                                DAY_TWO,
-                                document("Personal guardado", newPersonal, WORK_REF.toString()),
-                                source.dailyVersions().get(1).savedAt()));
+        assertRestoredNote(
+                source.freeNotes().get(0),
+                result.freeNotes().get(0),
+                document("Trabajo", newWork, PERSONAL_REF.toString()));
+        assertRestoredNote(
+                source.freeNotes().get(1),
+                result.freeNotes().get(1),
+                document("Personal", newPersonal, WORK_REF.toString()));
+        assertThat(owned("note_version", owner)).isZero();
         assertThat(result.voiceNotes())
                 .extracting(VoiceNoteRecord::space, VoiceNoteRecord::text)
                 .containsExactly(
                         tuple(PrivateSpace.WORK, "Idea de Trabajo"), tuple(PrivateSpace.PERSONAL, "Idea Personal"));
 
-        // The other account keeps its own Personal note of the same date.
-        assertThat(owned("daily_note", other, PrivateSpace.PERSONAL)).isEqualTo(1);
-        assertThat(owned("daily_note", other, PrivateSpace.WORK)).isZero();
-    }
-
-    @Test
-    void versionOneBookIsImportedIntoWorkOnly() throws Exception {
-        ImportResult imported = service.importInto(owner, versionOneFixture());
-
-        assertThat(imported.counts()).isNotEqualTo(NONE);
-        assertThat(imported.countsBySpace()).isEqualTo(new SpaceCounts(imported.counts(), NONE));
-        for (String table : List.of("reference_item", "daily_note", "voice_note")) {
-            assertThat(owned(table, owner, PrivateSpace.PERSONAL)).as(table).isZero();
-        }
-        PortabilityRecords result = exported(owner);
-        assertThat(counts(result)).isEqualTo(imported.counts());
-        assertThat(result.dailyNotes()).extracting(DailyNoteRecord::space).containsOnly(PrivateSpace.WORK);
-        assertThat(result.dailyVersions()).extracting(DailyVersionRecord::space).containsOnly(PrivateSpace.WORK);
-        assertThat(result.references()).extracting(ReferenceRecord::space).containsOnly(PrivateSpace.WORK);
-        assertThat(result.voiceNotes()).extracting(VoiceNoteRecord::space).containsOnly(PrivateSpace.WORK);
+        // The other account keeps its own Personal note.
+        assertThat(owned("free_note", other, PrivateSpace.PERSONAL)).isEqualTo(1);
+        assertThat(owned("free_note", other, PrivateSpace.WORK)).isZero();
     }
 
     @Test
     void accountWithDataOnlyInPersonalIsNotEmpty() {
         byte[] file = workbook(twoSpaces());
         UUID withReference = newOwner();
-        UUID withDaily = newOwner();
+        UUID withNote = newOwner();
         UUID withVoice = newOwner();
         seedReference(withReference, PrivateSpace.PERSONAL);
-        // A date absent from the file: the rejection must come from the rule, not from a collision.
-        seedDaily(withDaily, PrivateSpace.PERSONAL, LocalDate.parse("2020-01-01"));
+        seedNote(withNote, PrivateSpace.PERSONAL);
         seedVoice(withVoice, PrivateSpace.PERSONAL);
         List<Long> before = rows();
 
-        for (UUID target : List.of(withReference, withDaily, withVoice)) {
+        for (UUID target : List.of(withReference, withNote, withVoice)) {
             assertThat(service.preview(target, file).accountEmpty()).isFalse();
             assertThatThrownBy(() -> service.importInto(target, file))
                     .isInstanceOf(ImportAccountNotEmptyException.class);
@@ -852,27 +733,26 @@ class PortabilityImportServiceIT {
         assertThat(outcomes)
                 .filteredOn(ImportAccountNotEmptyException.class::isInstance)
                 .hasSize(1);
-        for (String table : List.of("reference_item", "daily_note", "voice_note")) {
+        for (String table : List.of("reference_item", "free_note", "voice_note")) {
             assertThat(owned(table, owner, PrivateSpace.WORK)).as(table).isEqualTo(1);
             assertThat(owned(table, owner, PrivateSpace.PERSONAL)).as(table).isEqualTo(1);
         }
-        assertThat(exported(owner).dailyVersions()).hasSize(2);
+        assertThat(owned("note_version", owner)).isZero();
     }
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(PrivateSpace.class)
     void aNoteWrittenInEitherSpaceDuringTheImportWaitsAndNeverInterleaves(PrivateSpace space) throws Exception {
-        // While the import holds the owner lock, another connection creates a note of the file in one space.
+        // While the import holds the owner lock, another connection creates a note in one space.
         CompletableFuture<Void> concurrent = new CompletableFuture<>();
         doAnswer(invocation -> {
-                    CompletableFuture.runAsync(() -> seedDaily(owner, space, DAY_TWO))
-                            .whenComplete((ok, failure) -> {
-                                if (failure == null) {
-                                    concurrent.complete(null);
-                                } else {
-                                    concurrent.completeExceptionally(failure);
-                                }
-                            });
+                    CompletableFuture.runAsync(() -> seedNote(owner, space)).whenComplete((ok, failure) -> {
+                        if (failure == null) {
+                            concurrent.complete(null);
+                        } else {
+                            concurrent.completeExceptionally(failure);
+                        }
+                    });
                     // Give the other connection time to reach the lock before the import goes on.
                     Thread.sleep(300);
                     assertThat(concurrent).isNotDone();
@@ -881,22 +761,22 @@ class PortabilityImportServiceIT {
                 .when(writeRepository)
                 .insertReferences(eq(owner), any(), any());
 
-        assertThat(service.importInto(owner, workbook(twoSpaces())).counts()).isEqualTo(new Counts(2, 2, 2, 2));
+        assertThat(service.importInto(owner, workbook(twoSpaces())).counts()).isEqualTo(new Counts(2, 2, 0, 2));
 
-        // The import committed whole; the late write then hits the unique space and date and fails on its own.
-        assertThatThrownBy(() -> concurrent.get(10, TimeUnit.SECONDS)).hasRootCauseInstanceOf(SQLException.class);
-        assertThat(owned("daily_note", owner, PrivateSpace.WORK)).isEqualTo(1);
-        assertThat(owned("daily_note", owner, PrivateSpace.PERSONAL)).isEqualTo(1);
+        // The waiting write commits after the import.
+        concurrent.get(10, TimeUnit.SECONDS);
+        assertThat(owned("free_note", owner, space)).isEqualTo(2);
+        assertThat(owned("free_note", owner, space == PrivateSpace.WORK ? PrivateSpace.PERSONAL : PrivateSpace.WORK))
+                .isEqualTo(1);
     }
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(PrivateSpace.class)
     void aNoteCommittedInEitherSpaceJustBeforeTheLockRejectsTheImport(PrivateSpace space) {
-        // The other write commits right before the import takes the lock, on a date absent from the file.
+        // The other write commits right before the import takes the lock.
         // It runs on another connection, so it commits outside the import transaction.
         doAnswer(invocation -> {
-                    CompletableFuture.runAsync(() -> seedDaily(owner, space, LocalDate.parse("2020-01-01")))
-                            .get(10, TimeUnit.SECONDS);
+                    CompletableFuture.runAsync(() -> seedNote(owner, space)).get(10, TimeUnit.SECONDS);
                     return invocation.callRealMethod();
                 })
                 .when(writeRepository)
@@ -911,6 +791,6 @@ class PortabilityImportServiceIT {
         assertThat(after.get(1)).isEqualTo(before.get(1) + 1);
         assertThat(List.of(after.get(0), after.get(2), after.get(3), after.get(4)))
                 .isEqualTo(List.of(before.get(0), before.get(2), before.get(3), before.get(4)));
-        assertThat(owned("daily_note", owner, space)).isEqualTo(1);
+        assertThat(owned("free_note", owner, space)).isEqualTo(1);
     }
 }

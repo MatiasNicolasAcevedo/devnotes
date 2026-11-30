@@ -30,10 +30,6 @@ public final class XlsxTestBooks {
     public static final String REF_JSON =
             "{\"id\":\"" + REF_ID + "\",\"title\":\"Runbook\",\"description\":\"Pasos ficticios\","
                     + "\"createdAt\":\"2026-10-19T12:00:00.123456Z\",\"updatedAt\":\"2026-10-19T12:00:00.123456Z\"}";
-    public static final String DAILY_JSON = "{\"date\":\"" + DATE + "\",\"content\":" + DOC
-            + ",\"createdAt\":\"2026-10-19T12:00:00Z\",\"updatedAt\":\"2026-10-19T12:00:00Z\"}";
-    public static final String VERSION_JSON =
-            "{\"date\":\"" + DATE + "\",\"content\":" + DOC + ",\"savedAt\":\"2026-10-19T13:00:00Z\"}";
     public static final String VOICE_JSON = "{\"id\":\"" + VOICE_ID + "\",\"text\":\"Idea ficticia\\n\","
             + "\"createdAt\":\"2026-11-01T09:00:00Z\",\"updatedAt\":\"2026-11-01T09:05:00Z\"}";
 
@@ -65,66 +61,79 @@ public final class XlsxTestBooks {
         return new XlsxWorkbookReader(Validation.buildDefaultValidatorFactory().getValidator());
     }
 
-    /** A valid workbook with one record per collection, as mutable raw sheets. */
+    public static final String FREE_NOTE_ID = "01900000-0000-7000-8000-000000000079";
+
     public static List<RawSheet> validSheets() {
+        return withNoteDocument(DOC);
+    }
+
+    public static List<RawSheet> withNoteDocument(String document) {
+        return collections("5", document);
+    }
+
+    public static List<RawSheet> previousVersion(int version) {
+        List<RawSheet> sheets = collections(Integer.toString(version), DOC);
+        var meta = sheet(sheets, "devnotes").rows;
+        if (version < 4) {
+            sheets.removeLast();
+            meta.remove(6);
+        } else {
+            sheets.getLast().name = "notas_libres";
+            meta.get(6).set(0, "notas_libres");
+        }
+        if (version < 3) {
+            sheets.removeLast();
+            meta.remove(5);
+        }
+        meta.add(4, new ArrayList<>(List.of("diarias", "0")));
+        meta.add(5, new ArrayList<>(List.of("versiones", "0")));
+        var noteHeader = new ArrayList<>(
+                List.of("clave", "parte", "partes", "dato_json", "texto", "creada_utc", "actualizada_utc"));
+        var versionHeader = new ArrayList<>(List.of("clave", "parte", "partes", "dato_json", "texto", "guardada_utc"));
+        if (version == 1) {
+            sheet(sheets, "referencias").rows.getFirst().removeLast();
+            sheet(sheets, "voz").rows.getFirst().removeLast();
+            sheet(sheets, "referencias").rows.get(1).set(3, REF_JSON);
+            sheet(sheets, "voz").rows.get(1).set(3, VOICE_JSON);
+        } else {
+            noteHeader.add("espacio");
+            versionHeader.add("espacio");
+        }
+        sheets.add(2, header("diarias", noteHeader));
+        sheets.add(3, header("versiones", versionHeader));
+        return sheets;
+    }
+
+    private static List<RawSheet> collections(String version, String document) {
         List<RawSheet> sheets = new ArrayList<>();
         sheets.add(new RawSheet("devnotes")
                 .row("formato", "devnotes-xlsx")
-                .row("version", "1")
+                .row("version", version)
                 .row("exportado_utc", "2026-11-10T20:00:00.123456Z")
                 .row("referencias", "1")
-                .row("diarias", "1")
-                .row("versiones", "1")
                 .row("voz", "1")
+                .row("imagen_textos", "1")
+                .row("notas", "1")
                 .row("aviso", XlsxFormat.NOTICE));
-        sheets.add(header("referencias", XlsxFormat.HEADER_REFERENCES_V1).row(REF_ID, 1, 1, REF_JSON));
-        sheets.add(header("diarias", XlsxFormat.HEADER_DAILY_V1).row(DATE, 1, 1, DAILY_JSON));
-        sheets.add(header("versiones", XlsxFormat.HEADER_VERSIONS_V1).row(DATE, 1, 1, VERSION_JSON));
-        sheets.add(header("voz", XlsxFormat.HEADER_VOICE_V1).row(VOICE_ID, 1, 1, VOICE_JSON));
-        return sheets;
-    }
-
-    /** {@code json} with the {@code space} field appended, as version 2 writes it. */
-    public static String inSpace(String json, String space) {
-        return json.substring(0, json.length() - 1) + ",\"space\":\"" + space + "\"}";
-    }
-
-    /** A valid version 2 workbook with one record per collection in Trabajo, as mutable raw sheets. */
-    public static List<RawSheet> validSheetsV2() {
-        List<RawSheet> sheets = validSheets();
-        sheet(sheets, "devnotes").rows.get(1).set(1, "2");
-        sheets.set(1, header("referencias", XlsxFormat.HEADER_REFERENCES).row(REF_ID, 1, 1, inSpace(REF_JSON, "work")));
-        sheets.set(
-                2, header("diarias", XlsxFormat.HEADER_DAILY).row("work:" + DATE, 1, 1, inSpace(DAILY_JSON, "work")));
-        sheets.set(
-                3,
-                header("versiones", XlsxFormat.HEADER_VERSIONS)
-                        .row("work:" + DATE, 1, 1, inSpace(VERSION_JSON, "work")));
-        sheets.set(4, header("voz", XlsxFormat.HEADER_VOICE).row(VOICE_ID, 1, 1, inSpace(VOICE_JSON, "work")));
-        return sheets;
-    }
-
-    public static final String FREE_NOTE_ID = "01900000-0000-7000-8000-000000000079";
-
-    /** A v3 workbook with OCR in Personal, or that same workbook plus one Libres record in v4. */
-    public static List<RawSheet> withNewCollections(boolean v4, String freeNoteDocument) {
-        var sheets = validSheetsV2();
-        var manifest = sheet(sheets, "devnotes").rows;
-        manifest.get(1).set(1, v4 ? "4" : "3");
-        manifest.add(7, new ArrayList<>(List.of("imagen_textos", "1")));
+        sheets.add(header("referencias", XlsxFormat.HEADER_REFERENCES).row(REF_ID, 1, 1, inSpace(REF_JSON, "work")));
+        sheets.add(header("voz", XlsxFormat.HEADER_VOICE).row(VOICE_ID, 1, 1, inSpace(VOICE_JSON, "work")));
         sheets.add(header("imagen_textos", XlsxFormat.HEADER_IMAGE_TEXTS)
                 .row("01900000-0000-7000-8000-000000000076", 1, 1, """
                 {"space":"personal","text":"OCR ficticio","createdAt":"2026-11-21T12:00:00Z"}
                 """));
-        if (v4) {
-            manifest.add(8, new ArrayList<>(List.of("notas_libres", "1")));
-            sheets.add(header("notas_libres", XlsxFormat.HEADER_FREE_NOTES)
-                    .row(FREE_NOTE_ID, 1, 1, """
-                    {"space":"work","title":"Libre ficticia","document":%s,
-                    "createdAt":"2026-11-21T12:00:00Z","updatedAt":"2026-11-21T13:00:00Z"}
-                    """.formatted(freeNoteDocument)));
-        }
+        sheets.add(header("notas", XlsxFormat.HEADER_NOTES).row(FREE_NOTE_ID, 1, 1, noteJson(document)));
         return sheets;
+    }
+
+    public static String noteJson(String document) {
+        return """
+                {"space":"work","title":"Libre ficticia","document":%s,
+                "createdAt":"2026-11-21T12:00:00Z","updatedAt":"2026-11-21T13:00:00Z"}
+                """.formatted(document);
+    }
+
+    public static String inSpace(String json, String space) {
+        return json.substring(0, json.length() - 1) + ",\"space\":\"" + space + "\"}";
     }
 
     static RawSheet header(String name, List<String> header) {

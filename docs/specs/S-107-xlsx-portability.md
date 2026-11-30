@@ -15,6 +15,8 @@ El usuario autenticado descarga un `.xlsx` con todos los datos de su cuenta dent
 
 Criterio de salida: el recorrido de ida y vuelta de [T-045](../tasks/T-045-xlsx-journey.md) pasa con API, DB, OIDC y navegador reales en 1280 y 375 px, con datos ficticios y dos identidades. Además el dueño prueba exportar e importar con sus datos locales en su propio entorno, sin que un agente lea el archivo. Frontera no necesita intervenir entre tareas: vuelve solo ante una decisión fuera de este contrato. Junie continúa con [T-046](../tasks/T-046-render-image.md) cuando el PR único de S-107 esté MERGED y el dueño haya registrado su prueba satisfactoria.
 
+> El formato vigente es [XLSX v5 en S-118](S-118-notes-tabs.md#xlsx-v5-t-108). Esta especificación conserva el contrato histórico de v1.
+
 ## Problema y usuario
 
 El dueño quiere un respaldo legible de sus datos y una forma de llevarlos de una instancia a otra. Render Free borra la base a los 30 días ([DEPLOYMENT](../DEPLOYMENT.md#piloto-de-devnotes-en-render-free)), y la exportación sirve como respaldo y la importación para recrear la cuenta. PROJECT_CONTEXT dejaba la importación y la exportación fuera de I1; esta spec las incorpora como iteración posterior por decisión del dueño.

@@ -38,6 +38,9 @@ public class PortabilityExceptionHandler {
     ResponseEntity<ProblemDetail> invalidWorkbook(XlsxCodecException failure) {
         ProblemDetail problem =
                 problem(HttpStatus.BAD_REQUEST, failure.getCode().name());
+        if (failure.isPreviousVersion()) {
+            problem.setDetail("Este respaldo es de una versión anterior. Exportá de nuevo desde DevNotes.");
+        }
         if (failure.getSheet() != null) {
             problem.setProperty("sheet", failure.getSheet());
         }

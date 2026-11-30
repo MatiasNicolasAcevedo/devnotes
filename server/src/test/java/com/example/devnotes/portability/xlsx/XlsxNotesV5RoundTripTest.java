@@ -2,7 +2,7 @@ package com.example.devnotes.portability.xlsx;
 
 import static com.example.devnotes.portability.xlsx.XlsxTestBooks.build;
 import static com.example.devnotes.portability.xlsx.XlsxTestBooks.sheet;
-import static com.example.devnotes.portability.xlsx.XlsxTestBooks.withNewCollections;
+import static com.example.devnotes.portability.xlsx.XlsxTestBooks.withNoteDocument;
 import static com.example.devnotes.shared.space.PrivateSpace.PERSONAL;
 import static com.example.devnotes.shared.space.PrivateSpace.WORK;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,8 +25,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-class XlsxFreeNotesRoundTripTest {
-    private static final String SHEET = "notas_libres";
+class XlsxNotesV5RoundTripTest {
+    private static final String SHEET = "notas";
     private static final Instant CREATED = Instant.parse("2026-11-21T12:00:00.123456Z");
     private static final String DOC = XlsxTestBooks.DOC;
     private final XlsxWorkbookReader reader = XlsxTestBooks.reader();
@@ -44,20 +44,19 @@ class XlsxFreeNotesRoundTripTest {
         var work = new FreeNoteRecord(WORK, UUID.randomUUID(), "=Trabajo", document, CREATED, CREATED.plusSeconds(1));
         var personal =
                 new FreeNoteRecord(PERSONAL, UUID.randomUUID(), "Personal", mapper.readTree(DOC), CREATED, CREATED);
-        var records =
-                new PortabilityRecords(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(work, personal));
+        var records = new PortabilityRecords(List.of(), List.of(), List.of(), List.of(work, personal));
         var out = new ByteArrayOutputStream();
         new XlsxWorkbookWriter().write(records, CREATED, out);
         byte[] file = out.toByteArray();
 
-        assertThat(reader.read(file)).isEqualTo(new XlsxWorkbookContent(4, CREATED, records));
+        assertThat(reader.read(file)).isEqualTo(new XlsxWorkbookContent(5, CREATED, records));
         try (var book = new ReadableWorkbook(new ByteArrayInputStream(file));
                 var sheets = book.getSheets()) {
             var all = sheets.toList();
             assertThat(all)
                     .extracting(worksheet -> worksheet.getName())
-                    .containsExactly("devnotes", "referencias", "diarias", "versiones", "voz", "imagen_textos", SHEET);
-            var count = all.getFirst().read().get(8);
+                    .containsExactly("devnotes", "referencias", "voz", "imagen_textos", SHEET);
+            var count = all.getFirst().read().get(6);
             assertThat(count.getCell(0).asString()).isEqualTo(SHEET);
             assertThat(count.getCell(1).asString()).isEqualTo("2");
             var rows = all.getLast().read();
@@ -85,18 +84,23 @@ class XlsxFreeNotesRoundTripTest {
         }
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2, 3, 4})
+    void rejectsPreviousVersions(int version) {
+        var error = catchThrowableOfType(
+                XlsxCodecException.class, () -> reader.read(build(XlsxTestBooks.previousVersion(version))));
+        assertThat(error.getCode()).isEqualTo(XlsxErrorCode.IMPORT_UNSUPPORTED_FORMAT);
+        assertThat(error.isPreviousVersion()).isTrue();
+    }
+
     @Test
-    void readsOlderBooksWithoutFreeNotesAndUsesOnlyJsonForData() {
-        for (var book :
-                List.of(XlsxTestBooks.validSheets(), XlsxTestBooks.validSheetsV2(), withNewCollections(false, DOC))) {
-            assertThat(reader.read(build(book)).records().freeNotes()).isEmpty();
-        }
-        var v4 = withNewCollections(true, DOC);
-        sheet(v4, SHEET)
+    void usesOnlyJsonForData() {
+        var v5 = withNoteDocument(DOC);
+        sheet(v5, SHEET)
                 .rows
                 .get(1)
                 .addAll(List.of("modified", "fake text", "bad timestamp", "bad timestamp", "Personal"));
-        assertThat(reader.read(build(v4)).records().freeNotes()).singleElement().satisfies(note -> {
+        assertThat(reader.read(build(v5)).records().freeNotes()).singleElement().satisfies(note -> {
             assertThat(note.space()).isEqualTo(WORK);
             assertThat(note.title()).isEqualTo("Libre ficticia");
             assertThat(note.document().path("content").get(0).path("type").asText())
@@ -105,7 +109,7 @@ class XlsxFreeNotesRoundTripTest {
     }
 
     @Test
-    void preservesCodeBlocksInV4AndShowsTheirText() throws Exception {
+    void preservesCodeBlocksInV5AndShowsTheirText() throws Exception {
         var document = new ObjectMapper().readTree("""
                 {"type":"doc","content":[
                   {"type":"codeBlock","attrs":{"language":"json"},"content":[{"type":"text","text":"{\\n  \\"a\\":\\t"}]},
@@ -114,12 +118,12 @@ class XlsxFreeNotesRoundTripTest {
                 ]}
                 """);
         var note = new FreeNoteRecord(WORK, UUID.randomUUID(), "Código", document, CREATED, CREATED);
-        var records = new PortabilityRecords(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(note));
+        var records = new PortabilityRecords(List.of(), List.of(), List.of(), List.of(note));
         var out = new ByteArrayOutputStream();
         new XlsxWorkbookWriter().write(records, CREATED, out);
         byte[] file = out.toByteArray();
 
-        assertThat(reader.read(file)).isEqualTo(new XlsxWorkbookContent(4, CREATED, records));
+        assertThat(reader.read(file)).isEqualTo(new XlsxWorkbookContent(5, CREATED, records));
         try (var workbook = new ReadableWorkbook(new ByteArrayInputStream(file));
                 var sheets = workbook.getSheets()) {
             var rows = sheets.filter(sheet -> SHEET.equals(sheet.getName()))
@@ -131,7 +135,7 @@ class XlsxFreeNotesRoundTripTest {
     }
 
     @Test
-    void restoresHeadingsAndBoldInV4AndShowsTheirText() throws Exception {
+    void restoresHeadingsAndBoldInV5AndShowsTheirText() throws Exception {
         var document = new ObjectMapper().readTree("""
                 {"type":"doc","content":[
                   {"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"Sección"}]},
@@ -143,12 +147,12 @@ class XlsxFreeNotesRoundTripTest {
                 ]}
                 """);
         var note = new FreeNoteRecord(WORK, UUID.randomUUID(), "Formato", document, CREATED, CREATED);
-        var records = new PortabilityRecords(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(note));
+        var records = new PortabilityRecords(List.of(), List.of(), List.of(), List.of(note));
         var out = new ByteArrayOutputStream();
         new XlsxWorkbookWriter().write(records, CREATED, out);
         byte[] file = out.toByteArray();
 
-        assertThat(reader.read(file)).isEqualTo(new XlsxWorkbookContent(4, CREATED, records));
+        assertThat(reader.read(file)).isEqualTo(new XlsxWorkbookContent(5, CREATED, records));
         try (var workbook = new ReadableWorkbook(new ByteArrayInputStream(file));
                 var sheets = workbook.getSheets()) {
             var rows = sheets.filter(sheet -> SHEET.equals(sheet.getName()))
@@ -176,12 +180,12 @@ class XlsxFreeNotesRoundTripTest {
                 ]}
                 """);
         var note = new FreeNoteRecord(WORK, UUID.randomUUID(), "Listas", document, CREATED, CREATED);
-        var records = new PortabilityRecords(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(note));
+        var records = new PortabilityRecords(List.of(), List.of(), List.of(), List.of(note));
         var out = new ByteArrayOutputStream();
         new XlsxWorkbookWriter().write(records, CREATED, out);
         byte[] file = out.toByteArray();
 
-        assertThat(reader.read(file)).isEqualTo(new XlsxWorkbookContent(4, CREATED, records));
+        assertThat(reader.read(file)).isEqualTo(new XlsxWorkbookContent(5, CREATED, records));
         try (var workbook = new ReadableWorkbook(new ByteArrayInputStream(file));
                 var sheets = workbook.getSheets()) {
             var rows = sheets.filter(sheet -> SHEET.equals(sheet.getName()))
@@ -194,21 +198,20 @@ class XlsxFreeNotesRoundTripTest {
     }
 
     @Test
-    void rejectsNestedListsDuringV4Restore() {
+    void rejectsNestedListsDuringV5Restore() {
         var nested = """
                 {"type":"doc","content":[{"type":"bulletList","content":[{"type":"listItem","content":[
                   {"type":"paragraph"},{"type":"bulletList","content":[{"type":"listItem","content":[
                     {"type":"paragraph"}]}]}]}]}]}
                 """;
-        var error = catchThrowableOfType(
-                XlsxCodecException.class, () -> reader.read(build(withNewCollections(true, nested))));
+        var error = catchThrowableOfType(XlsxCodecException.class, () -> reader.read(build(withNoteDocument(nested))));
         assertThat(error.getCode()).isEqualTo(XlsxErrorCode.IMPORT_INVALID_RECORD);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidBooks")
     void rejectsInvalidBooks(String reason, Consumer<List<RawSheet>> mutate) {
-        var book = withNewCollections(true, DOC);
+        var book = withNoteDocument(DOC);
         mutate.accept(book);
         var error = catchThrowableOfType(XlsxCodecException.class, () -> reader.read(build(book)));
         assertThat(error).as(reason).isNotNull();
@@ -220,10 +223,10 @@ class XlsxFreeNotesRoundTripTest {
                 invalid("missing sheet", book -> book.removeLast()),
                 invalid(
                         "missing manifest count",
-                        book -> sheet(book, "devnotes").rows.remove(8)),
+                        book -> sheet(book, "devnotes").rows.remove(6)),
                 invalid(
                         "wrong count",
-                        book -> sheet(book, "devnotes").rows.get(8).set(1, "0")),
+                        book -> sheet(book, "devnotes").rows.get(6).set(1, "0")),
                 invalid(
                         "unknown header",
                         book -> sheet(book, SHEET).rows.getFirst().set(8, "owner")),
@@ -233,10 +236,6 @@ class XlsxFreeNotesRoundTripTest {
                         book -> sheet(book, SHEET)
                                 .rows
                                 .add(sheet(book, SHEET).rows.get(1))),
-                invalid("v3 with v4 sheet", book -> {
-                    sheet(book, "devnotes").rows.get(1).set(1, "3");
-                    sheet(book, "devnotes").rows.remove(8);
-                }),
                 invalid("unknown field", book -> replace(book, "\"space\"", "\"ownerId\":\"x\",\"space\"")),
                 invalid("unknown space", book -> replace(book, "\"work\"", "\"unknown\"")),
                 invalid("untrimmed title", book -> replace(book, "Libre ficticia", " Libre ficticia ")),

@@ -6,7 +6,7 @@ import java.net.URISyntaxException;
 import java.util.Iterator;
 import java.util.function.Function;
 
-/** The link and reference rules shared by daily and free note documents. */
+/** The link and reference rules of note documents. */
 public final class NoteInlineRules {
     private static final int MAX_HREF_LENGTH = 2048;
 

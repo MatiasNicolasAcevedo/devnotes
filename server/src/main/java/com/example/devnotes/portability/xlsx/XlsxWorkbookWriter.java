@@ -2,8 +2,6 @@ package com.example.devnotes.portability.xlsx;
 
 import com.example.devnotes.freenote.application.FreeNoteService;
 import com.example.devnotes.freenote.domain.FreeNoteDocument;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyNoteRecord;
-import com.example.devnotes.portability.xlsx.PortabilityRecords.DailyVersionRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.FreeNoteRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.ImageTextRecord;
 import com.example.devnotes.portability.xlsx.PortabilityRecords.ReferenceRecord;
@@ -22,7 +20,7 @@ import org.dhatim.fastexcel.Worksheet;
 import org.springframework.stereotype.Component;
 
 /**
- * Streaming writer of the {@code devnotes-xlsx} version 4 workbook (S-107, S-109, S-112, S-113).
+ * Streaming writer of the {@code devnotes-xlsx} version 5 workbook (S-118).
  *
  * Records are written in the order received; the caller provides the deterministic order of S-107. Text
  * goes out as inline strings, so no shared-string table grows in memory and no cell is ever a formula.
@@ -34,16 +32,7 @@ public class XlsxWorkbookWriter {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /** Record counts announced in the {@code devnotes} sheet, which precedes the data sheets. */
-    public record Counts(
-            int references, int dailyNotes, int dailyVersions, int voiceNotes, int imageTexts, int freeNotes) {
-        public Counts(int references, int dailyNotes, int dailyVersions, int voiceNotes, int imageTexts) {
-            this(references, dailyNotes, dailyVersions, voiceNotes, imageTexts, 0);
-        }
-
-        public Counts(int references, int dailyNotes, int dailyVersions, int voiceNotes) {
-            this(references, dailyNotes, dailyVersions, voiceNotes, 0);
-        }
-    }
+    public record Counts(int references, int voiceNotes, int imageTexts, int freeNotes) {}
 
     /** Write an in-memory set of records. The stream is flushed but not closed. */
     public void write(PortabilityRecords records, Instant exportedAt, OutputStream out) throws IOException {
@@ -51,14 +40,10 @@ public class XlsxWorkbookWriter {
                 exportedAt,
                 new Counts(
                         records.references().size(),
-                        records.dailyNotes().size(),
-                        records.dailyVersions().size(),
                         records.voiceNotes().size(),
                         records.imageTexts().size(),
                         records.freeNotes().size()),
                 records.references(),
-                records.dailyNotes(),
-                records.dailyVersions(),
                 records.voiceNotes(),
                 records.imageTexts(),
                 records.freeNotes(),
@@ -75,8 +60,6 @@ public class XlsxWorkbookWriter {
             Instant exportedAt,
             Counts counts,
             Iterable<ReferenceRecord> references,
-            Iterable<DailyNoteRecord> dailyNotes,
-            Iterable<DailyVersionRecord> dailyVersions,
             Iterable<VoiceNoteRecord> voiceNotes,
             Iterable<ImageTextRecord> imageTexts,
             Iterable<FreeNoteRecord> freeNotes,
@@ -94,20 +77,6 @@ public class XlsxWorkbookWriter {
                 XlsxWorkbookWriter::referenceRow);
         writeSheet(
                 workbook,
-                XlsxFormat.SHEET_DAILY,
-                XlsxFormat.HEADER_DAILY,
-                dailyNotes,
-                counts.dailyNotes(),
-                XlsxWorkbookWriter::dailyRow);
-        writeSheet(
-                workbook,
-                XlsxFormat.SHEET_VERSIONS,
-                XlsxFormat.HEADER_VERSIONS,
-                dailyVersions,
-                counts.dailyVersions(),
-                XlsxWorkbookWriter::versionRow);
-        writeSheet(
-                workbook,
                 XlsxFormat.SHEET_VOICE,
                 XlsxFormat.HEADER_VOICE,
                 voiceNotes,
@@ -122,8 +91,8 @@ public class XlsxWorkbookWriter {
                 XlsxWorkbookWriter::imageTextRow);
         writeSheet(
                 workbook,
-                XlsxFormat.SHEET_FREE_NOTES,
-                XlsxFormat.HEADER_FREE_NOTES,
+                XlsxFormat.SHEET_NOTES,
+                XlsxFormat.HEADER_NOTES,
                 freeNotes,
                 counts.freeNotes(),
                 XlsxWorkbookWriter::freeNoteRow);
@@ -138,8 +107,6 @@ public class XlsxWorkbookWriter {
                 XlsxFormat.VERSION,
                 XlsxText.instant(exportedAt),
                 Integer.toString(counts.references()),
-                Integer.toString(counts.dailyNotes()),
-                Integer.toString(counts.dailyVersions()),
                 Integer.toString(counts.voiceNotes()),
                 Integer.toString(counts.imageTexts()),
                 Integer.toString(counts.freeNotes()),
@@ -215,43 +182,6 @@ public class XlsxWorkbookWriter {
                         XlsxText.readable(record.description()),
                         created,
                         updated,
-                        XlsxFormat.spaceLabel(record.space())));
-    }
-
-    private static RecordRow dailyRow(DailyNoteRecord record) {
-        String created = XlsxText.instant(record.createdAt());
-        String updated = XlsxText.instant(record.updatedAt());
-        var content = record.content();
-        ObjectNode json = MAPPER.createObjectNode();
-        json.put("date", record.date().toString());
-        json.set("content", content);
-        json.put("createdAt", created);
-        json.put("updatedAt", updated);
-        json.put("space", record.space().value());
-        return new RecordRow(
-                XlsxFormat.dailyKey(record.space(), record.date()),
-                serialize(json),
-                List.of(
-                        XlsxText.readableText(XlsxText.plainText(content)),
-                        created,
-                        updated,
-                        XlsxFormat.spaceLabel(record.space())));
-    }
-
-    private static RecordRow versionRow(DailyVersionRecord record) {
-        String saved = XlsxText.instant(record.savedAt());
-        var content = record.content();
-        ObjectNode json = MAPPER.createObjectNode();
-        json.put("date", record.date().toString());
-        json.set("content", content);
-        json.put("savedAt", saved);
-        json.put("space", record.space().value());
-        return new RecordRow(
-                XlsxFormat.dailyKey(record.space(), record.date()),
-                serialize(json),
-                List.of(
-                        XlsxText.readableText(XlsxText.plainText(content)),
-                        saved,
                         XlsxFormat.spaceLabel(record.space())));
     }
 

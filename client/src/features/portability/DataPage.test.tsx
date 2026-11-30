@@ -19,18 +19,14 @@ const a = buildAuthUser({ id: '01900000-0000-7000-8000-00000000000a', displayNam
 const b = buildAuthUser({ id: '01900000-0000-7000-8000-00000000000b', displayName: 'Persona B' })
 const counts = {
   references: 2,
-  dailyNotes: 3,
-  dailyVersions: 1,
   voiceNotes: 4,
   imageTexts: 0,
-  freeNotes: 0,
+  freeNotes: 3,
 }
 const countsBySpace = {
   work: counts,
   personal: {
     references: 0,
-    dailyNotes: 0,
-    dailyVersions: 0,
     voiceNotes: 0,
     imageTexts: 0,
     freeNotes: 0,
@@ -102,7 +98,7 @@ function installBackend(overrides: Partial<Backend> = {}): Backend {
         backend.previewResponse?.() ??
         HttpResponse.json({
           format: 'devnotes-xlsx',
-          version: 1,
+          version: 5,
           exportedAt: '2026-11-10T12:30:00.123456Z',
           counts,
           countsBySpace,
@@ -162,8 +158,8 @@ async function renderData(backendOverrides: Partial<Backend> = {}) {
 }
 
 function expectCounts(list: HTMLElement) {
-  expect(within(list).getByText(/Notas diarias: 3/)).toBeVisible()
-  expect(within(list).getByText(/Versiones guardadas: 1/)).toBeVisible()
+  expect(within(list).getByText(/Notas: 3/)).toBeVisible()
+  expect(within(list).getByText(/Textos de Imagen: 0/)).toBeVisible()
   expect(within(list).getByText(/Notas de voz: 4/)).toBeVisible()
   expect(within(list).getByText(/Referencias: 2/)).toBeVisible()
 }
@@ -283,13 +279,9 @@ describe('DataPage · vista previa', () => {
     const preview = await screen.findByRole('region', { name: 'Contenido del archivo' })
     expect(within(preview).getByText(/Exportado el 10 de noviembre de 2026/)).toBeVisible()
     expect(within(preview).getByText(/12:30.*UTC/)).toBeVisible()
-    expect(
-      within(preview).getByText('Los respaldos de versión 1 se importan en Trabajo.'),
-    ).toBeVisible()
+    expect(within(preview).getByText(/Versión 5/)).toBeVisible()
     expectCounts(within(preview).getByRole('list', { name: 'Trabajo' }))
-    expect(within(preview).getByRole('list', { name: 'Personal' })).toHaveTextContent(
-      'Notas diarias: 0',
-    )
+    expect(within(preview).getByRole('list', { name: 'Personal' })).toHaveTextContent('Notas: 0')
     expectCounts(within(preview).getByRole('list', { name: 'Total de la cuenta' }))
     expect(screen.getByRole('button', { name: 'Importar' })).toBeEnabled()
     expect(backend.previews).toBe(1)
@@ -297,30 +289,26 @@ describe('DataPage · vista previa', () => {
     expect(backend.csrfHeaders).toEqual(['csrf-ficticio-1'])
   })
 
-  it('muestra la versión 2 y los conteos de ambos espacios antes de confirmar', async () => {
+  it('muestra la versión 5 y los conteos de ambos espacios antes de confirmar', async () => {
     const { user, backend, input } = await renderData({
       previewResponse: () =>
         HttpResponse.json({
           format: 'devnotes-xlsx',
-          version: 2,
+          version: 5,
           exportedAt: '2026-11-10T12:30:00Z',
           counts,
           countsBySpace: {
             work: {
               references: 2,
-              dailyNotes: 1,
-              dailyVersions: 1,
               voiceNotes: 0,
               imageTexts: 0,
-              freeNotes: 0,
+              freeNotes: 1,
             },
             personal: {
               references: 0,
-              dailyNotes: 2,
-              dailyVersions: 0,
               voiceNotes: 4,
               imageTexts: 0,
-              freeNotes: 0,
+              freeNotes: 2,
             },
           },
           accountEmpty: true,
@@ -329,13 +317,9 @@ describe('DataPage · vista previa', () => {
 
     await user.upload(input, xlsxFile())
     const preview = await screen.findByRole('region', { name: 'Contenido del archivo' })
-    expect(within(preview).getByText(/Versión 2/)).toBeVisible()
-    expect(within(preview).getByRole('list', { name: 'Trabajo' })).toHaveTextContent(
-      'Notas diarias: 1',
-    )
-    expect(within(preview).getByRole('list', { name: 'Personal' })).toHaveTextContent(
-      'Notas diarias: 2',
-    )
+    expect(within(preview).getByText(/Versión 5/)).toBeVisible()
+    expect(within(preview).getByRole('list', { name: 'Trabajo' })).toHaveTextContent('Notas: 1')
+    expect(within(preview).getByRole('list', { name: 'Personal' })).toHaveTextContent('Notas: 2')
     await user.click(within(preview).getByRole('button', { name: 'Importar' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('list', { name: 'Personal' })).toHaveTextContent(
@@ -344,17 +328,15 @@ describe('DataPage · vista previa', () => {
     expect(backend.imports).toBe(0)
   })
 
-  it('muestra los textos de Imagen por espacio en v3 y al confirmar', async () => {
+  it('muestra los textos de Imagen por espacio en v5 y al confirmar', async () => {
     const { user, input } = await renderData({
       previewResponse: () =>
         HttpResponse.json({
           format: 'devnotes-xlsx',
-          version: 3,
+          version: 5,
           exportedAt: '2026-11-10T12:30:00Z',
           counts: {
             references: 0,
-            dailyNotes: 0,
-            dailyVersions: 0,
             voiceNotes: 0,
             imageTexts: 3,
             freeNotes: 0,
@@ -362,16 +344,12 @@ describe('DataPage · vista previa', () => {
           countsBySpace: {
             work: {
               references: 0,
-              dailyNotes: 0,
-              dailyVersions: 0,
               voiceNotes: 0,
               imageTexts: 1,
               freeNotes: 0,
             },
             personal: {
               references: 0,
-              dailyNotes: 0,
-              dailyVersions: 0,
               voiceNotes: 0,
               imageTexts: 2,
               freeNotes: 0,
@@ -383,7 +361,7 @@ describe('DataPage · vista previa', () => {
 
     await user.upload(input, xlsxFile())
     const preview = await screen.findByRole('region', { name: 'Contenido del archivo' })
-    expect(within(preview).getByText(/Versión 3/)).toBeVisible()
+    expect(within(preview).getByText(/Versión 5/)).toBeVisible()
     for (const [name, count] of [
       ['Trabajo', 1],
       ['Personal', 2],
@@ -400,12 +378,12 @@ describe('DataPage · vista previa', () => {
     )
   })
 
-  it('muestra las notas libres en el total y en ambos espacios de un respaldo v4', async () => {
+  it('muestra las notas libres en el total y en ambos espacios de un respaldo v5', async () => {
     const { user, input } = await renderData({
       previewResponse: () =>
         HttpResponse.json({
           format: 'devnotes-xlsx',
-          version: 4,
+          version: 5,
           exportedAt: '2026-11-10T12:30:00Z',
           counts: { ...counts, freeNotes: 3 },
           countsBySpace: {
@@ -418,21 +396,17 @@ describe('DataPage · vista previa', () => {
 
     await user.upload(input, xlsxFile())
     const preview = await screen.findByRole('region', { name: 'Contenido del archivo' })
-    expect(within(preview).getByText(/Versión 4/)).toBeVisible()
+    expect(within(preview).getByText(/Versión 5/)).toBeVisible()
     for (const [name, count] of [
       ['Trabajo', 1],
       ['Personal', 2],
       ['Total de la cuenta', 3],
     ] as const) {
-      expect(within(preview).getByRole('list', { name })).toHaveTextContent(
-        'Notas libres: ' + count,
-      )
+      expect(within(preview).getByRole('list', { name })).toHaveTextContent('Notas: ' + count)
     }
     await user.click(within(preview).getByRole('button', { name: 'Importar' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('list', { name: 'Personal' })).toHaveTextContent(
-      'Notas libres: 2',
-    )
+    expect(within(dialog).getByRole('list', { name: 'Personal' })).toHaveTextContent('Notas: 2')
   })
 
   it('con accountEmpty: false explica el motivo y no ofrece importar ni confirmar', async () => {
@@ -612,14 +586,17 @@ describe('DataPage · errores por código', () => {
     [
       'IMPORT_UNSUPPORTED_FORMAT',
       400,
-      { code: 'IMPORT_UNSUPPORTED_FORMAT', sheet: 'devnotes', row: 2 },
-      'El archivo no tiene el formato devnotes-xlsx con una versión compatible (1, 2, 3 o 4). Hoja «devnotes», fila 2.',
+      {
+        code: 'IMPORT_UNSUPPORTED_FORMAT',
+        detail: 'Este respaldo es de una versión anterior. Exportá de nuevo desde DevNotes.',
+      },
+      'Este respaldo es de una versión anterior. Exportá de nuevo desde DevNotes.',
     ],
     [
       'IMPORT_INVALID_RECORD',
       400,
-      { code: 'IMPORT_INVALID_RECORD', sheet: 'diarias', row: 7 },
-      'El archivo tiene datos inválidos y no se puede importar. Hoja «diarias», fila 7.',
+      { code: 'IMPORT_INVALID_RECORD', sheet: 'notas', row: 7 },
+      'El archivo tiene datos inválidos y no se puede importar. Hoja «notas», fila 7.',
     ],
     [
       'IMPORT_TOO_LARGE',
@@ -640,7 +617,7 @@ describe('DataPage · errores por código', () => {
     async (_code, status, problem, message) => {
       const { user, backend, input } = await renderData({
         previewResponse: () =>
-          problemResponse(status, { ...problem, detail: 'CONTENIDO-DE-CELDA-FICTICIO' }),
+          problemResponse(status, { detail: 'CONTENIDO-DE-CELDA-FICTICIO', ...problem }),
       })
 
       await user.upload(input, xlsxFile())
@@ -829,8 +806,10 @@ describe('DataPage · sesión e identidad', () => {
   })
 
   it('no usa el almacenamiento del navegador', async () => {
-    const setItem = vi.spyOn(Storage.prototype, 'setItem')
     const { user, input } = await renderData()
+    const localBefore = { ...localStorage }
+    const sessionBefore = { ...sessionStorage }
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
 
     await user.click(screen.getByRole('button', { name: 'Descargar Excel' }))
     await screen.findByText(/Descarga lista/)
@@ -840,8 +819,8 @@ describe('DataPage · sesión e identidad', () => {
     await screen.findByText('Importación completa')
 
     expect(setItem).not.toHaveBeenCalled()
-    expect(localStorage).toHaveLength(0)
-    expect(sessionStorage).toHaveLength(0)
+    expect({ ...localStorage }).toEqual(localBefore)
+    expect({ ...sessionStorage }).toEqual(sessionBefore)
   })
 })
 
