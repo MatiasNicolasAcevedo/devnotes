@@ -82,6 +82,20 @@ La revisión inicial dejó la evidencia de las maquetas 03 a 07, los resultados 
 
 ## Checkpoint vigente
 
+Dueño (rol solicitado), con asistencia de frontera en Codex desktop (GPT-6, variante y esfuerzo no expuestos). PowerShell, Git y GitHub CLI. Se autorizó una corrección acotada de B3 y B4 en el [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110), con [aceptación final a cargo del dueño](../AUTONOMY.md#modo-y-decisiones-vigentes). Quedan pendientes la implementación, las regresiones dirigidas, los filtros de ronda 2 y el gate sobre el HEAD de integración. La decisión abarca el foco, el guardado del título y la cabecera móvil. Este checkpoint es documental y carece de cambios en comportamiento, API, permisos, datos o UI.
+
+| Comando | Resultado |
+|---|---|
+| `git fetch origin main codex/t-107-mobile-notes` | Exit 0. |
+| `gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,headRefOid,baseRefOid` | Exit 1 en el entorno restringido por conexión a GitHub. Exit 0 al repetir con acceso autorizado. PR OPEN, HEAD observado `617b21ba5e2de2582c1c3c46b7b228f252ff1ba3`, base `627c388e148beda64baa81fd4584ea8df85f8877`. |
+| `git rev-parse HEAD origin/main origin/codex/t-107-mobile-notes` y `git show origin/codex/t-107-mobile-notes:docs/STATUS.md` | Exit 0. Los SHA coinciden con el PR y el STATUS publicado antes de esta decisión decía `changes_requested`. |
+| `git merge-base --is-ancestor 3e16c2f056ae00aaf616c5ca037254dcd3048ece origin/codex/t-107-mobile-notes` | Exit 0. |
+| `node scripts/docs-check.mjs` y `git diff --check` | Docs-check del workspace exit 1 por `trailer/CLAUDE.md` preexistente y sin versionar. Docs-check exit 0 en la exportación de HEAD con la documentación de esta decisión. `git diff --check` exit 0. |
+
+T-108 queda pendiente de la confirmación de MERGED con fecha y OID. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+
+## Evidencia de la segunda revisión
+
 Frontera reviewer independiente, ronda 2 de 2, Codex desktop (GPT-6, variante y esfuerzo no expuestos). PowerShell, Git/GitHub CLI, Git Bash, Node 24.21.0 y Docker 28.5.1. [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110), HEAD de fuentes revisado `3e16c2f056ae00aaf616c5ca037254dcd3048ece`, base publicada `627c388e148beda64baa81fd4584ea8df85f8877`. Impacto revisado en la UI de Notas, Historial y cabecera, en el foco y en los recorridos E2E de aislamiento. El diff de producto es cliente. Las comprobaciones de API usan el stack real con datos ficticios. Evidencia de la implementación y correcciones de la ronda 1 en el checkpoint versionado por `3e16c2f`.
 
 **CAMBIOS REQUERIDOS.** B1 pasó en el menú de la cabecera y en los recorridos heredados exigidos, con una falla en el menú del panel (B3). B2 pasó a 375 px, incluida la apertura de Cuenta y del selector desde IA en Personal. A anchos menores reaparece el recorte (B4). Las capturas 03 a 07 se cotejaron con las maquetas a 375 px. SP-06 en Android físico, con teclado y zoom nativos, sigue pendiente del dueño.
@@ -104,7 +118,7 @@ Frontera reviewer independiente, ronda 2 de 2, Codex desktop (GPT-6, variante y 
 | `STARTER_E2E_PROJECT=starter-e2e-t107-review2-probe bash scripts/e2e.sh --grep "t107 reviewer:\|spaces: SP-06\|note history: filter" --project mobile` | Exit 1. Tres verdes (renombrar nota cerrada, Historial y navegación de Espacios) y dos fallos que reproducen B3 y B4. Los tres casos de diagnóstico propios se agregaron de forma temporal al worktree de revisión. |
 | `node scripts/docs-check.mjs` en el worktree aislado, `git diff 627c388 HEAD --check` y `bash scripts/verify.sh --policy origin/main` | Exit 0. Clasificación informativa `policy=FULL`, `profile=APPLICATION`. |
 
-Los filtros usaron namespaces propios y completaron el cleanup del script. FULL/STARTER: DIFERIDO POR EL DUEÑO. Queda pendiente la decisión del dueño sobre B3 y B4. El PR sigue abierto. La segunda ronda agotó el ciclo ordinario de revisión. T-108 sigue pendiente de MERGED.
+Los filtros usaron namespaces propios y completaron el cleanup del script. La segunda ronda agotó el ciclo ordinario de revisión y elevó B3 y B4 al dueño.
 
 ## Correcciones significativas
 
@@ -119,7 +133,7 @@ Los filtros usaron namespaces propios y completaron el cleanup del script. FULL/
 
 ## Prompts de salida
 
-Al publicar la implementación o una corrección (para el reviewer):
+Prompt histórico de las rondas ordinarias, cerradas tras la ronda 2. Para el paso vigente, ver [STATUS](../STATUS.md#prompt-de-la-siguiente-sesión).
 ```text
 Frontera reviewer independiente de T-107 en MatiasNicolasAcevedo/devnotes, sesión nueva y distinta de la implementer. Leé AGENTS.md, client/AGENTS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Teléfono), media/design/notes-tabs/README.md y docs/tasks/T-107-mobile-notes.md. PRECONDICIÓN: gh pr view <número> --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, listo, HEAD <sha> y verify-required verde. ACCIÓN: compará con las maquetas 03 a 07 a 375 px, revisá los objetivos de 44 px, el foco del panel inferior, la alternativa al gesto, el modo teclado con visualViewport, la navegación oculta mientras se escribe y que escritorio no cambió. Repetí los componentes y los E2E mobile y desktop con namespaces propios. Si aprobás, squash ligado al HEAD revisado y confirmá MERGED con gh pr view <número> --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Máximo dos rondas. FULL/STARTER: DIFERIDO POR EL DUEÑO. SALIDA: veredicto y prompt vigente.
 ```

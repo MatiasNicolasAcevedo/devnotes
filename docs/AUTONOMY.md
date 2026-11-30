@@ -16,6 +16,7 @@ Frontera y Junie pueden leer Git/PR/CI, crear ramas, editar dentro del contrato,
 
 | Fecha | Decisión | Vigencia |
 |---|---|---|
+| 2026-11-30 | T-107, PR #110. Agotadas las dos rondas, el dueño autoriza a frontera implementer a corregir B3 y B4 en el mismo PR. El dueño acepta y cierra en otra sesión, con regresiones dirigidas, gate diario y `verify-required` verde sobre el HEAD a integrar, SHA de base verificado y conversaciones bloqueantes resueltas. El ciclo de revisión independiente concluyó en la ronda 2 | Hasta el cierre del PR #110 |
 | 2026-11-16 | Flujo de tres roles: planner, implementer y reviewer que mergea. Correcciones en sesión implementer nueva sobre el mismo PR | Hasta nueva decisión |
 | 2026-11-16 | Gate diario con pruebas unitarias y E2E dirigidas. FULL, suite Playwright completa, STARTER, tooling, workflow remoto y cualquier corrida de más de 20–30 minutos quedan diferidos: permiso previo expreso del dueño en la sesión, también en hitos, cierres de lote y revisiones. Los agentes pueden recomendarlos, no iniciarlos ([TESTING](TESTING.md#gates-diferidos)) | Hasta nueva decisión |
 | 2026-11-16 | Toda sesión termina con el prompt de la siguiente en STATUS y completo en la respuesta final | Permanente |
