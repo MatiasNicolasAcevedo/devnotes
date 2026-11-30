@@ -14,7 +14,11 @@ export function SaveVersionButton({ save, busy }: { save: () => void; busy: bool
           color: 'warning.light',
           minWidth: 32,
           minHeight: 32,
-          '@media (max-width: 599px), (pointer: coarse)': { minWidth: 44, minHeight: 44 },
+          '@media (max-width: 599.95px), (pointer: coarse)': {
+            minWidth: 'var(--shell-control-size, 44px)',
+            minHeight: 'var(--shell-control-size, 44px)',
+          },
+          '@media (max-width: 599.95px)': { px: 0 },
         }}
       >
         <SaveIcon fontSize="small" />

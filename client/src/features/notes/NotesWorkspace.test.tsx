@@ -6,6 +6,7 @@ import { buildAuthUser, problemResponse } from '../../test/factories'
 import { installAuthBackend } from '../../test/msw/authBackend'
 import { server } from '../../test/msw/server'
 import { renderWithProviders } from '../../test/render'
+import { NARROW_VIEWPORT, setViewportWidth } from '../../test/viewport'
 
 const first = '01900000-0000-7000-8000-000000000001'
 const second = '01900000-0000-7000-8000-000000000002'
@@ -352,5 +353,61 @@ describe('Espacio de pestañas', () => {
     )
     expect(calls).toEqual([{ action: 'put', revision: 1 }])
     expect(router.state.location.pathname).toBe(`/notes/${third}`)
+  })
+})
+
+describe('Notas en el teléfono', () => {
+  it('mantiene la barra sobre el teclado y recupera la navegación al ocultarlo', async () => {
+    setViewportWidth(NARROW_VIEWPORT)
+    installNotes()
+    const originalViewport = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    const viewport = Object.assign(new EventTarget(), {
+      height: window.innerHeight,
+      offsetTop: 0,
+      scale: 1,
+    })
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
+    try {
+      const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${first}?space=work` })
+      const editor = await screen.findByRole('textbox', { name: 'Contenido' })
+      act(() => editor.focus())
+      act(() => {
+        viewport.height = window.innerHeight - 280
+        viewport.offsetTop = 24
+        viewport.dispatchEvent(new Event('resize'))
+      })
+      expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
+      expect(screen.getByText('Principal · 1 de 1')).toBeVisible()
+      const hide = screen.getByRole('button', { name: 'Ocultar teclado' })
+      expect(hide.parentElement).toHaveStyle({ bottom: '256px' })
+      await user.click(hide)
+      expect(editor).not.toHaveFocus()
+      act(() => {
+        viewport.height = window.innerHeight
+        viewport.offsetTop = 0
+        viewport.dispatchEvent(new Event('resize'))
+      })
+      expect(screen.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible()
+    } finally {
+      if (originalViewport) Object.defineProperty(window, 'visualViewport', originalViewport)
+      else Reflect.deleteProperty(window, 'visualViewport')
+    }
+  })
+
+  it('cierra el panel inferior con Escape y permite llegar a la confirmación desde el menú', async () => {
+    setViewportWidth(NARROW_VIEWPORT)
+    installNotes()
+    const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${first}?space=work` })
+    const trigger = await screen.findByRole('button', { name: /Todas las notas/ })
+    await user.click(trigger)
+    const panel = screen.getByRole('dialog', { name: 'Todas las notas' })
+    expect(within(panel).getByRole('button', { name: 'Cerrar' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(panel).not.toBeInTheDocument())
+    expect(trigger).toHaveFocus()
+    await user.click(trigger)
+    await user.click(screen.getByRole('button', { name: 'Acciones de Principal' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Eliminar definitivamente' }))
+    expect(screen.getByRole('alertdialog', { name: '¿Eliminar «Principal»?' })).toBeVisible()
   })
 })

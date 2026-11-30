@@ -35,6 +35,8 @@ interface NoteEditorProps extends Pick<
   onEditorReady?: (editor: Editor | null) => void
   'aria-label'?: string
   fillHeight?: boolean
+  phoneToolbar?: boolean
+  keyboardInset?: number | null
   saveAiSource?: () => Promise<SavedExcerptSource | null>
   saveVersion?: () => void
   children?: ReactNode
@@ -47,6 +49,8 @@ export function NoteEditor({
   onEditorReady,
   'aria-label': label = 'Contenido',
   fillHeight = false,
+  phoneToolbar = false,
+  keyboardInset = null,
   saveAiSource,
   saveVersion,
   children,
@@ -199,6 +203,21 @@ export function NoteEditor({
       onClose={closeReference}
     />
   )
+  const tools = (
+    <NoteToolbar
+      {...toolbar}
+      editor={editor}
+      readOnly={readOnly}
+      docked={phoneToolbar}
+      keyboardInset={keyboardInset}
+      openLink={() => editLink(editor)}
+      openReference={() => {
+        const { from, to } = editor.state.selection
+        setReference({ dialog: true, query: '', range: { from, to } })
+      }}
+    />
+  )
+
   return (
     <Box
       className={
@@ -211,16 +230,7 @@ export function NoteEditor({
           : freeNoteBlockStyles
       }
     >
-      <NoteToolbar
-        {...toolbar}
-        editor={editor}
-        readOnly={readOnly}
-        openLink={() => editLink(editor)}
-        openReference={() => {
-          const { from, to } = editor.state.selection
-          setReference({ dialog: true, query: '', range: { from, to } })
-        }}
-      />
+      {!phoneToolbar && tools}
       {!readOnly && saveAiSource && <ConsultAiButton editor={editor} save={saveAiSource} />}
       {pasteError && (
         <div role="alert" className="daily-editor-error">
@@ -250,6 +260,7 @@ export function NoteEditor({
           <EditorContent editor={editor} />
         </div>
       </div>
+      {phoneToolbar && tools}
       {children}
       <LinkDialog
         open={linkOpen && !readOnly}

@@ -178,3 +178,62 @@
     min-height: 32px;
   }
 }
+
+.note-toolbar-slot {
+  flex: 0 0 49px;
+}
+
+.note-toolbar-dock {
+  display: flex;
+  position: relative;
+  background: #1d1f21;
+  border-top: 1px solid var(--editor-border);
+  z-index: 2;
+}
+
+.note-toolbar-dock[style] {
+  position: fixed;
+  inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
+.note-toolbar-dock::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 26px;
+  background: linear-gradient(to right, transparent, #1d1f21);
+  pointer-events: none;
+}
+
+.note-toolbar-dock:has(> button)::after {
+  right: 44px;
+}
+
+.note-toolbar-dock > button {
+  flex: 0 0 44px;
+  min-height: 44px;
+  width: 44px;
+  border-radius: 0;
+  border-inline-start: 1px solid var(--editor-border);
+}
+
+.note-toolbar-dock .note-toolbar {
+  position: static;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 26px 2px 2px;
+  border: 0;
+  background: transparent;
+}
+
+.note-toolbar-dock .note-toolbar-actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+.note-toolbar-dock .note-toolbar button {
+  flex-shrink: 0;
+}

@@ -46,7 +46,7 @@
   outline: 2px solid #8ab4f8;
   outline-offset: -2px;
 }
-@media (max-width: 599px) {
+@media (max-width: 599.95px) {
   .note-tab,
   .note-tab > button[role='tab'],
   .note-tabs-bar .MuiIconButton-root {
@@ -54,5 +54,79 @@
   }
   .note-tabs-bar .MuiIconButton-root {
     min-width: 44px;
+  }
+}
+
+@media (max-width: 599.95px) {
+  .note-tabs-bar {
+    min-height: 44px;
+    flex-shrink: 0;
+    background: #131516;
+  }
+
+  .note-tabs-list {
+    flex: 1;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .note-tab {
+    min-height: 44px;
+    max-width: 80%;
+    scroll-snap-align: start;
+    border-top-width: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+  }
+
+  .note-tab[data-active='true'] {
+    border-bottom-color: #ffb74d;
+  }
+
+  .note-tab > button[role='tab'],
+  .note-tab > input {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .note-tab[data-active='true'] > button[role='tab'] {
+    color: #ffb74d;
+  }
+
+  .note-tabs-bar > button[aria-haspopup='dialog'] {
+    align-self: stretch;
+    min-width: 44px;
+    min-height: 44px;
+    gap: 4px;
+    border-radius: 0;
+    border-width: 0 0 0 1px;
+    border-color: #393d42;
+    color: inherit;
+  }
+
+  .note-tabs-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    background: #131516;
+    border-bottom: 1px solid #393d42;
+    font-size: 0.875rem;
+  }
+
+  .note-tabs-summary > button {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+
+  .note-tabs-summary > span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #ffb74d;
   }
 }

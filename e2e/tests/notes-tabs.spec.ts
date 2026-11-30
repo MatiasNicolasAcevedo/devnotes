@@ -3,13 +3,13 @@ import { expect, layout, login, test } from './fixtures';
 
 import { createTab, openAllNotes } from './notes-tabs-helpers';
 
-test('notes tabs: desktop lifecycle, persistent order and Ctrl+S', async ({ page, identity }, testInfo) => {
+test('notes tabs: desktop lifecycle, persistent order and Ctrl+S', async ({ page, identity, isMobile }, testInfo) => {
   await login(page, identity);
   await page.goto('/notes?space=work');
   await expect(page.getByText('Todavía no hay notas')).toBeVisible();
-  await createTab(page, 'Primera ficticia');
+  await createTab(page, 'Primera ficticia', isMobile);
 
-  const panel = await openAllNotes(page);
+  const panel = await openAllNotes(page, isMobile);
   const search = panel.getByRole('textbox', { name: 'Buscar o crear nota…' });
   await search.fill('Incidente ficticio');
   await search.press('Enter');
@@ -41,14 +41,20 @@ test('notes tabs: desktop lifecycle, persistent order and Ctrl+S', async ({ page
   await expect(page.getByRole('tab').first()).toHaveAccessibleName('Incidente editado');
   await expect(edited).toHaveAttribute('aria-selected', 'true');
   await expect(content).toHaveText('Texto ficticio de T-104');
-  await page.screenshot({ path: testInfo.outputPath('notes-tabs-1280.png') });
+  await page.screenshot({ path: testInfo.outputPath(isMobile ? 'notes-tabs-375.png' : 'notes-tabs-1280.png') });
 
   await page.getByRole('button', { name: 'Cerrar pestaña Incidente editado' }).click();
   await expect(edited).toHaveCount(0);
-  await (await openAllNotes(page)).getByRole('button', { name: /^Incidente editado/ }).click();
+  await (await openAllNotes(page, isMobile)).getByRole('button', { name: /^Incidente editado/ }).click();
   await expect(content).toHaveText('Texto ficticio de T-104');
 
-  await (await openAllNotes(page)).getByRole('button', { name: 'Eliminar Incidente editado' }).click();
+  const deletionPanel = await openAllNotes(page, isMobile);
+  if (isMobile) {
+    await deletionPanel.getByRole('button', { name: 'Acciones de Incidente editado' }).click();
+    await page.getByRole('menuitem', { name: 'Eliminar definitivamente' }).click();
+  } else {
+    await deletionPanel.getByRole('button', { name: 'Eliminar Incidente editado' }).click();
+  }
   const confirm = page.getByRole('alertdialog', { name: '¿Eliminar «Incidente editado»?' });
   await expect(confirm.getByRole('button', { name: 'Cancelar' })).toBeFocused();
   await confirm.getByRole('button', { name: 'Eliminar', exact: true }).click();
@@ -56,23 +62,59 @@ test('notes tabs: desktop lifecycle, persistent order and Ctrl+S', async ({ page
   await expect(panel.getByRole('button', { name: /^Incidente editado/ })).toHaveCount(0);
 });
 
-test('notes tabs: phone can edit, version and reopen a note', async ({ page, identity, isMobile }, testInfo) => {
+test('notes tabs: phone can edit, version, reopen and delete a note', async ({ page, identity, isMobile }, testInfo) => {
   test.skip(!isMobile, 'Caso del proyecto mobile');
   await login(page, identity);
   await page.goto('/notes?space=work');
-  const content = await createTab(page, 'Nota móvil ficticia');
+  const content = await createTab(page, 'Nota móvil ficticia', true);
+  await createTab(page, 'Segunda nota ficticia', true);
+  const first = page.getByRole('tab', { name: 'Nota móvil ficticia' });
+  await expect(page.getByRole('button', { name: 'Cerrar pestaña Nota móvil ficticia' })).toHaveCount(0);
+  await first.click();
+  await expect(first).toHaveAttribute('aria-selected', 'true');
   await content.fill('Contenido móvil');
-  await page.getByRole('button', { name: 'Guardar versión', exact: true }).click();
+
+  const save = page.getByRole('button', { name: 'Guardar versión', exact: true });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await save.click();
   await expect(page.getByText(/^Versión guardada/)).toBeVisible();
+  await page.getByRole('alert').filter({ hasText: /^Versión guardada/ }).getByRole('button').click();
   await layout(page);
+
   const toolbar = page.getByRole('toolbar', { name: 'Herramientas del editor' });
-  const toolRows = await toolbar.getByRole('button').evaluateAll((buttons) =>
-    new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top / 8))).size,
-  );
-  expect(toolRows).toBeLessThanOrEqual(2);
-  await content.focus();
-  await page.screenshot({ path: testInfo.outputPath('notes-tabs-375.png') });
+  const geometry = await toolbar.evaluate((bar) => {
+    const buttons = [...bar.querySelectorAll('button')].map((button) => button.getBoundingClientRect());
+    const nav = document.querySelector('nav[aria-label="Navegación principal"]')!.getBoundingClientRect();
+    return {
+      rows: new Set(buttons.map((button) => Math.round(button.top))).size,
+      target: Math.min(...buttons.map((button) => Math.min(button.width, button.height))),
+      gap: nav.top - bar.getBoundingClientRect().bottom,
+      scroll: bar.scrollWidth > bar.clientWidth,
+    };
+  });
+  expect(geometry.rows).toBe(1);
+  expect(geometry.target).toBeGreaterThanOrEqual(44);
+  expect(geometry.gap).toBeLessThanOrEqual(1);
+  expect(geometry.scroll).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('03-nota-abierta-375.png') });
+
   await page.getByRole('button', { name: 'Cerrar pestaña Nota móvil ficticia' }).click();
-  await (await openAllNotes(page)).getByRole('button', { name: /^Nota móvil ficticia/ }).click();
+  const panel = await openAllNotes(page, true);
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await panel.getByRole('button', { name: 'Acciones de Nota móvil ficticia' }).click();
+  await page.screenshot({ path: testInfo.outputPath('05-todas-las-notas-375.png'), animations: 'disabled' });
+  await page.getByRole('menuitem', { name: 'Abrir', exact: true }).click();
   await expect(content).toHaveText('Contenido móvil');
+
+  await page.getByRole('button', { name: 'Acciones de la nota', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Eliminar…', exact: true }).click();
+  const confirm = page.getByRole('alertdialog', { name: '¿Eliminar «Nota móvil ficticia»?' });
+  await expect(confirm.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath('06-eliminar-375.png'), animations: 'disabled' });
+  await confirm.getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await expect(first).toHaveCount(0);
+  const remaining = await openAllNotes(page, true);
+  await expect(remaining.getByRole('button', { name: /^Nota móvil ficticia/ })).toHaveCount(0);
+  await remaining.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(remaining).toHaveCount(0);
 });

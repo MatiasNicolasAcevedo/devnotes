@@ -1,8 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, savedIndicator } from './fixtures';
 
-export async function createTab(page: Page, title: string) {
-  await page.getByRole('button', { name: 'Nueva nota', exact: true }).click();
+export async function createTab(page: Page, title: string, phone = false) {
+  if (phone) {
+    await (await openAllNotes(page, true)).getByRole('button', { name: 'Nueva', exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: 'Nueva nota', exact: true }).click();
+  }
   const input = page.getByRole('textbox', { name: 'Título', exact: true });
   await input.fill(title);
   await input.press('Enter');
@@ -13,10 +17,12 @@ export async function createTab(page: Page, title: string) {
   return content;
 }
 
-export async function openAllNotes(page: Page) {
+export async function openAllNotes(page: Page, phone = false) {
   await page.getByRole('button', { name: /^Todas las notas/ }).click();
   const panel = page.getByRole('dialog', { name: 'Todas las notas' });
-  await expect(panel.getByRole('textbox', { name: 'Buscar o crear nota…' })).toBeFocused();
+  const search = panel.getByRole('textbox', { name: 'Buscar o crear nota…' });
+  if (phone) await expect(search).toBeVisible();
+  else await expect(search).toBeFocused();
   return panel;
 }
 

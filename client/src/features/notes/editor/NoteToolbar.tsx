@@ -1,3 +1,4 @@
+import SvgIcon from '@mui/material/SvgIcon'
 import IconButton from '@mui/material/IconButton'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
@@ -23,6 +24,7 @@ import type { ReferenceItem } from '../../reference/api'
 import { referenceKeys } from '../../reference/useReferenceItems'
 import { useSpaceScope } from '../../spaces/spaceContext'
 import { insertSeparator } from './noteExtensions'
+import { noteEditorText } from './noteEditorText'
 
 const blockTools = [
   ['paragraph', 'Párrafo', 'P', 0],
@@ -79,6 +81,8 @@ export function NoteToolbar({
   toolsTriggerRef,
   status,
   versionTool,
+  docked = false,
+  keyboardInset = null,
 }: {
   editor: Editor
   readOnly: boolean
@@ -88,6 +92,8 @@ export function NoteToolbar({
   toolsTriggerRef?: RefObject<HTMLButtonElement | null>
   status?: ReactNode
   versionTool?: ReactNode
+  docked?: boolean
+  keyboardInset?: number | null
 }) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
   const id = useId()
@@ -113,7 +119,7 @@ export function NoteToolbar({
   })
 
   const close = () => setAnchor(null)
-  return (
+  const toolbar = (
     <div className="note-toolbar" role="toolbar" aria-label="Herramientas del editor">
       {!readOnly && (
         <>
@@ -222,30 +228,49 @@ export function NoteToolbar({
       )}
       <div className="note-toolbar-actions">
         {status}
-        <CopyButton
-          aria-label="Copiar nota"
-          iconOnly
-          text={() =>
-            editor.getText({
-              blockSeparator: '\n',
-              textSerializers: {
-                reference: ({ node }) => {
-                  const referenceId: unknown = node.attrs.id
-                  const reference =
-                    typeof referenceId === 'string'
-                      ? queryClient.getQueryState<ReferenceItem>(
-                          referenceKeys.item(owner, space, referenceId),
-                        )
-                      : undefined
-                  return reference?.status === 'success' && reference.data?.title
-                    ? `@${reference.data.title}`
-                    : '[Referencia no disponible]'
-                },
-              },
-            })
-          }
-        />
+        {!docked && (
+          <CopyButton
+            aria-label="Copiar nota"
+            iconOnly
+            text={() =>
+              noteEditorText(editor, (id) => {
+                const cached = queryClient.getQueryState<ReferenceItem>(
+                  referenceKeys.item(owner, space, id),
+                )
+                return cached?.status === 'success' && cached.data?.title
+                  ? `@${cached.data.title}`
+                  : '[Referencia no disponible]'
+              })
+            }
+          />
+        )}
         {!readOnly && versionTool}
+      </div>
+    </div>
+  )
+
+  if (!docked) return toolbar
+  return (
+    <div className="note-toolbar-slot">
+      <div
+        className="note-toolbar-dock"
+        style={keyboardInset === null ? undefined : { bottom: keyboardInset }}
+      >
+        {toolbar}
+        {keyboardInset !== null && (
+          <IconButton
+            aria-label="Ocultar teclado"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              editor.commands.blur()
+              if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+            }}
+          >
+            <SvgIcon>
+              <path d="M2 5h20v12H2zm2 2v8h16V7zm2 2h2v2H6zm4 0h2v2h-2zm4 0h2v2h-2zm4 0h1v2h-1zM7 12h10v2H7zm1 7h8l-4 4z" />
+            </SvgIcon>
+          </IconButton>
+        )}
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 import { expect, login, test } from './fixtures';
 import { createTab, saveAcknowledged } from './notes-tabs-helpers';
 
-test('note history: filter, compare, open and restore with a backup of the working note', async ({ page, identity }, testInfo) => {
+test('note history: filter, compare, open and restore with a backup of the working note', async ({ page, identity, isMobile }, testInfo) => {
   await login(page, identity);
   await page.goto('/notes?space=work');
   const saveVersion = page.getByRole('button', { name: 'Guardar versión', exact: true });
@@ -14,10 +14,10 @@ test('note history: filter, compare, open and restore with a backup of the worki
     expect((await posted).status()).toBe(201);
     await expect(saveVersion).toBeEnabled();
   };
-  await createTab(page, 'Plan ficticio');
+  await createTab(page, 'Plan ficticio', isMobile);
   await version('Plan original');
   await version('Plan revisado');
-  const editor = await createTab(page, 'Comandos ficticios');
+  const editor = await createTab(page, 'Comandos ficticios', isMobile);
   await version('Comandos originales');
   await version('Comandos revisados');
 
@@ -36,11 +36,11 @@ test('note history: filter, compare, open and restore with a backup of the worki
   await list.getByRole('button', { name: /Comandos ficticios.*Comandos originales/ }).click();
   await expect(detail.getByText('Borrador que debe quedar respaldado', { exact: true })).toBeVisible();
   await expect(detail.getByText('Comandos originales', { exact: true })).toBeVisible();
-  const restore = detail.getByRole('button', { name: 'Restaurar como actual' });
+  const restore = detail.getByRole('button', { name: isMobile ? 'Restaurar' : 'Restaurar como actual', exact: true });
   await expect(restore).toBeEnabled();
   await expect(restore).toBeInViewport({ ratio: 1 });
   await page.mouse.move(0, 0);
-  await page.screenshot({ path: testInfo.outputPath('note-history-1280.png'), animations: 'disabled' });
+  await page.screenshot({ path: testInfo.outputPath(isMobile ? 'note-history-375.png' : 'note-history-1280.png'), animations: 'disabled' });
 
   await detail.getByRole('button', { name: 'Abrir en pestaña' }).click();
   const snapshotTab = page.getByRole('tab', { name: /^Comandos ficticios · versión del/ });
@@ -60,4 +60,35 @@ test('note history: filter, compare, open and restore with a backup of the worki
 
   await history.click();
   await expect(list.getByRole('button', { name: /Comandos ficticios.*Borrador que debe quedar respaldado.*Actual/ })).toBeVisible();
+});
+
+test('note history: phone opens a full-screen version and restores focus on return', async ({ page, identity, isMobile }, testInfo) => {
+  test.skip(!isMobile, 'Caso del proyecto mobile');
+  await login(page, identity);
+  await page.goto('/notes?space=work');
+  const editor = await createTab(page, 'Comandos ficticios', true);
+  await editor.fill('Primera versión ficticia');
+  await page.getByRole('button', { name: 'Guardar versión', exact: true }).click();
+  await expect(page.getByText(/^Versión guardada/)).toBeVisible();
+  await page.getByRole('link', { name: 'Historial', exact: true }).click();
+  await expect(page.getByText('Las versiones duran 15 días. La última de cada nota se conserva siempre.')).toBeVisible();
+  const row = page.getByRole('region', { name: 'Versiones guardadas' })
+    .getByRole('button', { name: /Comandos ficticios.*Primera versión ficticia.*Actual/ });
+  await expect(row).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('07-historial-375.png') });
+  await row.click();
+  const detail = page.getByRole('region', { name: 'Detalle de versión' });
+  const back = detail.getByRole('button', { name: 'Volver' });
+  await expect(back).toBeFocused();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toHaveCount(0);
+  await expect(detail.getByRole('button', { name: 'Cambios', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await detail.getByRole('button', { name: 'Solo esta versión', exact: true }).click();
+  await expect(detail.getByRole('textbox', { name: 'Versión de solo lectura' })).toHaveText('Primera versión ficticia');
+  await expect(detail.getByRole('button', { name: 'Restaurar', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(detail.getByRole('button', { name: 'Abrir en pestaña', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(detail.getByRole('button', { name: 'Copiar texto', exact: true }).last()).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath('07-historial-detalle-375.png') });
+  await back.click();
+  await expect(row).toBeFocused();
 });

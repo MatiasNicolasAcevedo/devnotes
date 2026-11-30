@@ -1,3 +1,6 @@
+import { NotePhoneContext } from '../features/notes/notePhoneContext'
+import { useKeyboardInset } from '../features/notes/useKeyboardInset'
+import { useIsNarrow } from '../shared/ui/useIsNarrow'
 import AppBar from '@mui/material/AppBar'
 import Box from '@mui/material/Box'
 import CircularProgress from '@mui/material/CircularProgress'
@@ -164,7 +167,13 @@ function AppShellContent({
   const notes = matchPath('/notes/:id?', pathname) != null
   const narrowFinePointer = useMediaQuery(COMPACT_WRITING_VIEWPORT, { noSsr: true })
   const compactWriting = status === 'authenticated' && notes && narrowFinePointer
-  const headerHeight = compactWriting ? 32 : notes ? 48 : 56
+  const narrow = useIsNarrow()
+  const phoneNotes = narrow && notes && status === 'authenticated'
+  const phoneHistory =
+    narrow && matchPath('/history', pathname) != null && status === 'authenticated'
+  const [noteHeader, setNoteHeader] = useState<HTMLDivElement | null>(null)
+  const keyboardInset = useKeyboardInset(phoneNotes)
+  const headerHeight = compactWriting ? 32 : notes || phoneHistory ? 48 : 56
   const desktop = useMediaQuery('(min-width: 768px)', { noSsr: true })
   // Datos sigue siendo un enlace del shell para el coordinador de navegación diaria.
   const menuContainer = () => navigationRoot.current
@@ -174,9 +183,22 @@ function AppShellContent({
       ref={navigationRoot}
       sx={{
         minHeight: desktop ? '100dvh' : 0,
-        height: desktop ? 'auto' : '100dvh',
+        height: desktop
+          ? 'auto'
+          : keyboardInset === null
+            ? '100dvh'
+            : window.innerHeight - keyboardInset,
         display: 'flex',
         flexDirection: 'column',
+        ...(phoneHistory && {
+          '&:has(.note-history-phone-detail) > header, &:has(.note-history-phone-detail) > nav': {
+            display: 'none',
+          },
+          '&:has(.note-history-phone-detail)': {
+            pt: 'env(safe-area-inset-top)',
+            pb: 'env(safe-area-inset-bottom)',
+          },
+        }),
       }}
     >
       <AppBar
@@ -210,6 +232,9 @@ function AppShellContent({
           >
             <ServerStatus compact={!desktop} />
             {!desktop && <DemoLink />}
+            {phoneNotes && (
+              <Box ref={setNoteHeader} sx={{ display: 'flex', alignItems: 'center' }} />
+            )}
             <AiNavbar />
             <SessionControls menuContainer={menuContainer} />
           </Stack>
@@ -231,13 +256,20 @@ function AppShellContent({
             xs: 'max(8px, env(safe-area-inset-right))',
             sm: 'max(16px, env(safe-area-inset-right))',
           },
-          py: notes ? 0 : { xs: 1, sm: 1.5 },
+          py: notes || phoneHistory ? 0 : { xs: 1, sm: 1.5 },
+          ...((phoneNotes || phoneHistory) && {
+            display: 'flex',
+            flexDirection: 'column',
+            pl: 'env(safe-area-inset-left)',
+            pr: 'env(safe-area-inset-right)',
+          }),
         }}
       >
         <Stack
           spacing={notes ? 0 : 1}
           sx={{
             minWidth: 0,
+            ...((phoneNotes || phoneHistory) && { flex: 1, minHeight: 0 }),
             '--notes-writing-height': desktop
               ? `calc(100dvh - ${headerHeight}px - 60px - env(safe-area-inset-top))`
               : `calc(100dvh - ${headerHeight}px - 118px - env(safe-area-inset-top) - env(safe-area-inset-bottom))`,
@@ -250,11 +282,15 @@ function AppShellContent({
               <Typography>Verificando sesión…</Typography>
             </Stack>
           ) : (
-            children
+            <NotePhoneContext.Provider
+              value={{ header: phoneNotes ? noteHeader : null, keyboardInset }}
+            >
+              {children}
+            </NotePhoneContext.Provider>
           )}
         </Stack>
       </Container>
-      {!desktop && <PrimaryNavigation mobile />}
+      {!desktop && keyboardInset === null && <PrimaryNavigation mobile />}
     </Box>
   )
 }

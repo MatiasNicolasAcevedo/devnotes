@@ -26,7 +26,17 @@ export function DeleteNoteDialog({
   return (
     <Dialog
       open
-      slotProps={{ paper: { role: 'alertdialog' } }}
+      slotProps={{
+        paper: {
+          role: 'alertdialog',
+          sx: {
+            '@media (max-width: 599.95px)': {
+              m: 2,
+              '& .MuiButton-root': { minHeight: 44, minWidth: 44 },
+            },
+          },
+        },
+      }}
       aria-labelledby={heading}
       aria-describedby={description}
       onClose={busy ? undefined : cancel}

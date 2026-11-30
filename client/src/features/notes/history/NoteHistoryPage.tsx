@@ -10,6 +10,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { ErrorAlert } from '../../../shared/ui/ErrorAlert'
+import { useIsNarrow } from '../../../shared/ui/useIsNarrow'
 import { visuallyHidden } from '../../../shared/ui/visuallyHidden'
 import { useSession } from '../../auth/sessionContext'
 import { useFreeNoteList } from '../useFreeNoteQueries'
@@ -23,8 +24,9 @@ import { VersionList } from './VersionList'
 export function NoteHistoryPage() {
   const { user } = useSession()
   const space = useOptionalActiveSpace()
+  const narrow = useIsNarrow()
   return (
-    <Stack spacing={1.5}>
+    <Stack spacing={narrow ? 0 : 1.5} sx={narrow ? { flex: 1, minHeight: 0 } : undefined}>
       <Typography component="h1" variant="h5" sx={user ? visuallyHidden : undefined}>
         Historial de versiones
       </Typography>
@@ -42,6 +44,7 @@ function PrivateHistory() {
   const navigate = useNavigate()
   const href = useSpaceHref()
   const tabs = useNoteTabs()
+  const narrow = useIsNarrow()
   const desktop = useMediaQuery('(min-width: 768px)', { noSsr: true })
   const [params, setParams] = useSearchParams()
   const parsed = z.uuidv7().safeParse(params.get('noteId'))
@@ -123,23 +126,37 @@ function PrivateHistory() {
 
   return (
     <>
-      {(desktop || !selectedId) && (
-        <Alert severity="info">
-          <strong>Las versiones se guardan 15 días y después se borran solas.</strong>
-          <Typography variant="body2">
-            La última versión de cada nota se conserva siempre. Exportar e importar llevan solo el
-            contenido actual de cada nota.
-          </Typography>
-        </Alert>
+      {narrow && !selectedId && (
+        <Typography aria-hidden="true" variant="h6" sx={{ px: 2, py: 1 }}>
+          Historial
+        </Typography>
       )}
+      {(desktop || !selectedId) &&
+        (narrow ? (
+          <Alert severity="info" sx={{ borderRadius: 0, fontSize: '0.8125rem', py: 0.5 }}>
+            Las versiones duran 15 días. La última de cada nota se conserva siempre.
+          </Alert>
+        ) : (
+          <Alert severity="info">
+            <strong>Las versiones se guardan 15 días y después se borran solas.</strong>
+            <Typography variant="body2">
+              La última versión de cada nota se conserva siempre. Exportar e importar llevan solo el
+              contenido actual de cada nota.
+            </Typography>
+          </Alert>
+        ))}
       <Paper
-        variant="outlined"
+        className={narrow && selectedId ? 'note-history-phone-detail' : undefined}
+        square={narrow}
+        elevation={0}
+        variant={narrow ? 'elevation' : 'outlined'}
         sx={{
           minWidth: 0,
           display: 'grid',
           gridTemplateColumns: desktop ? 'minmax(310px, 34%) minmax(0, 1fr)' : 'minmax(0, 1fr)',
           ...(desktop && { height: 'max(470px, calc(100dvh - 172px))' }),
-          ...(!desktop && selectedId && { minHeight: 'calc(100dvh - 128px)' }),
+          ...(!desktop && !narrow && selectedId && { minHeight: 'calc(100dvh - 128px)' }),
+          ...(narrow && { flex: 1, minHeight: 0 }),
         }}
       >
         {(desktop || !selectedId) && (
@@ -226,6 +243,7 @@ function PrivateHistory() {
                 id={selectedId}
                 scope={scope}
                 initialMode={directVersion.success ? 'version' : 'changes'}
+                phoneHistory={narrow}
                 openTab={() => {
                   const id = versionTabId(selectedId)
                   const evicted = tabs.open(id)
