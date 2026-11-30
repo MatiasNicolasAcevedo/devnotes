@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { control, csrfHeaders, expect, interactiveLogin, login, logout, readiness, test } from './fixtures';
+import { csrfHeaders, expect, interactiveLogin, login, logout, test } from './fixtures';
 
 const versionTitle = 'Copia manual ficticia';
 const versionsPath = '/api/spaces/work/note-versions';
@@ -185,30 +185,32 @@ test('side reading: a deleted source can be replaced and consultations never cro
   await expect(savedReader).toBeVisible();
 });
 
-test('side reading: signing out discards the consultation before a second account signs in', async ({
-  page, identity,
-}) => {
-  await control('reference-login');
-  await readiness(page);
-  const account = await interactiveLogin(page, identity);
-  const versionId = await seedVersion(page);
-  const writing = await createNote(page, 'Borrador', document('Inicial'));
-  await page.setViewportSize({ width: 1280, height: 812 });
-  await page.goto(`/notes/${writing.id}?space=work`);
-  const selector = page.getByRole('dialog', { name: 'Elegir una consulta' });
-  await openTools(page, 'Abrir al lado');
-  await selector.getByRole('region', { name: 'Versiones guardadas' }).getByRole('button', { name: new RegExp(versionTitle) }).click();
-  const savedReader = page.getByRole('complementary', { name: new RegExp(versionTitle) });
-  await expect(savedReader.getByRole('textbox', { name: 'Versión en consulta' })).toHaveText('Versión manual ficticia');
-  await logout(page);
-  await expect(page).toHaveURL('http://localhost/login');
-  await expect(savedReader).toHaveCount(0);
-  expect((await page.request.get(`${versionsPath}/${versionId}`)).status()).toBe(401);
-  expect(await interactiveLogin(page, randomUUID())).not.toBe(account);
-  const otherWriting = await createNote(page, 'Nota de la otra cuenta', document('Inicial'));
-  await page.goto(`/notes/${otherWriting.id}?space=work`);
-  await expect(savedReader).toHaveCount(0);
-  await openTools(page, 'Abrir al lado');
-  await expect(selector.getByText('No hay versiones guardadas.')).toBeVisible();
-  expect((await page.request.get(`${versionsPath}/${versionId}`)).status()).toBe(404);
+test.describe('side reading session isolation', () => {
+  test.use({ oidcMode: 'interactive' });
+
+  test('side reading: signing out discards the consultation before a second account signs in', async ({
+    page, identity,
+  }) => {
+    const account = await interactiveLogin(page, identity);
+    const versionId = await seedVersion(page);
+    const writing = await createNote(page, 'Borrador', document('Inicial'));
+    await page.setViewportSize({ width: 1280, height: 812 });
+    await page.goto(`/notes/${writing.id}?space=work`);
+    const selector = page.getByRole('dialog', { name: 'Elegir una consulta' });
+    await openTools(page, 'Abrir al lado');
+    await selector.getByRole('region', { name: 'Versiones guardadas' }).getByRole('button', { name: new RegExp(versionTitle) }).click();
+    const savedReader = page.getByRole('complementary', { name: new RegExp(versionTitle) });
+    await expect(savedReader.getByRole('textbox', { name: 'Versión en consulta' })).toHaveText('Versión manual ficticia');
+    await logout(page);
+    await expect(page).toHaveURL('http://localhost/login');
+    await expect(savedReader).toHaveCount(0);
+    expect((await page.request.get(`${versionsPath}/${versionId}`)).status()).toBe(401);
+    expect(await interactiveLogin(page, randomUUID())).not.toBe(account);
+    const otherWriting = await createNote(page, 'Nota de la otra cuenta', document('Inicial'));
+    await page.goto(`/notes/${otherWriting.id}?space=work`);
+    await expect(savedReader).toHaveCount(0);
+    await openTools(page, 'Abrir al lado');
+    await expect(selector.getByText('No hay versiones guardadas.')).toBeVisible();
+    expect((await page.request.get(`${versionsPath}/${versionId}`)).status()).toBe(404);
+  });
 });
