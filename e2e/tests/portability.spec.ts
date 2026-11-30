@@ -220,7 +220,9 @@ test('portability: A exports, empty B previews and imports the same data, reimpo
     expect(unsupported.status()).toBe(400);
     const detail = 'Este respaldo es de una versión anterior. Exportá de nuevo desde DevNotes.';
     expect(await unsupported.json()).toMatchObject({ code: 'IMPORT_UNSUPPORTED_FORMAT', detail });
-    await expect(bPage.getByText(detail, { exact: true })).toBeVisible();
+    const unsupportedAlert = bPage.getByRole('alert');
+    await expect(unsupportedAlert).toBeVisible();
+    await expect(unsupportedAlert).toContainText(detail);
     await expect(bPage.getByRole('button', { name: 'Importar', exact: true })).toHaveCount(0);
     await expectEmptyAccount(bPage);
     const previewed = bPage.waitForResponse(on(previewPath, 'POST'));
