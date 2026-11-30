@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-108](tasks/T-108-xlsx-v5.md) · octava de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_review` |
-| Siguiente acción | Frontera reviewer verifica el gate diario y revisa el PR en otra sesión |
+| Estado | `mergeable` |
+| Siguiente acción | Frontera reviewer verifica la CI del commit de transición y hace squash. Tras MERGED, frontera de cierre retoma T-109 |
 | Rama / PR | `codex/t-108-xlsx-v5` desde `main` · [PR #111](https://github.com/MatiasNicolasAcevedo/devnotes/pull/111) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -35,10 +35,5 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera reviewer independiente de T-108 en MatiasNicolasAcevedo/devnotes, sesión nueva y distinta de la implementer.
-LEER: AGENTS.md, server/AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/specs/S-118-notes-tabs.md (Retiro del Diario y XLSX v5) y docs/tasks/T-108-xlsx-v5.md.
-PRECONDICIÓN: ejecutá git fetch origin main codex/t-108-xlsx-v5 y gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup. Confirmá OPEN, listo, HEAD igual a origin/codex/t-108-xlsx-v5 y a git log -1 --format=%H origin/codex/t-108-xlsx-v5 -- docs/STATUS.md, base 06eb02eed2b5eeb5e12e9aab63408e378d1ad1e7 igual a origin/main y verify-required COMPLETED/SUCCESS para ese HEAD.
-ACCIÓN: revisá las cinco hojas de v5, el rechazo de v1–v4 con IMPORT_UNSUPPORTED_FORMAT, la validación con FreeNoteDocument, el rechazo de la cuenta no vacía y el aislamiento entre cuentas y espacios. Comprobá que V12 elimina solo daily_version y daily_note, que no queda persistencia activa del Diario y que exportar e importar excluyen el historial. Repetí el codec, los IT y el E2E «portability:» desktop con un namespace propio. Si aprobás, hacé squash ligado al HEAD revisado y confirmá MERGED con gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. Máximo dos rondas.
-GATE: gate diario. FULL/STARTER: DIFERIDO POR EL DUEÑO en esta sesión.
-SALIDA: veredicto ligado a HEAD/base y prompt vigente. Tras confirmar MERGED, entregá el prompt de cierre de S-118 para T-109 de la tarea.
+Frontera de cierre de S-118 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md (orden del 2026-11-28 sobre FULL/STARTER), docs/TESTING.md (Gates diferidos y Cómo se ejecuta un integrado ordenado por el dueño), docs/specs/S-118-notes-tabs.md y docs/tasks/T-108-xlsx-v5.md. PRECONDICIÓN: gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED y, tras git fetch origin main, git merge-base --is-ancestor "$(gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json mergeCommit --jq .mergeCommit.oid)" origin/main sale 0 en Git Bash. ACCIÓN: crea desde la plantilla la tarea T-109 (integrado final y ajustes de S-118) en codex/t-109-s118-integrated-gate desde main, concilia T-108 y pasá T-109 a in_progress en el primer commit. Por orden expresa del dueño corré una vez el integrado STARTER, que incluye el FULL de aplicación: COMPOSE_ENV_FILES=.env.example COMPOSE_PROJECT_NAME=starter-verify-t109 STARTER_E2E_PROJECT=starter-e2e-t109 STARTER_SERVER_TESTS=container bash scripts/verify.sh --starter, con log y exit. Corregí cada fallo en T-109 (rojo antes del arreglo) y repetí lo que falló. Recorré Notas, Historial y Exportar a 1280 y 375 px contra media/design/notes-tabs, actualizá el registro de gates de STATUS y publicá el PR para revisión independiente. SALIDA: PR con la evidencia del integrado y prompt del reviewer. Después del merge, el dueño recrea la base vacía de Render y empieza el uso productivo.
 ```
