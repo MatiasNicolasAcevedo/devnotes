@@ -1,6 +1,6 @@
 ---
 id: T-107
-status: changes_requested
+status: in_review
 priority: P1
 size: M
 milestone: M10
@@ -82,17 +82,26 @@ La revisión inicial dejó la evidencia de las maquetas 03 a 07, los resultados 
 
 ## Checkpoint vigente
 
-Dueño (rol solicitado), con asistencia de frontera en Codex desktop (GPT-6, variante y esfuerzo no expuestos). PowerShell, Git y GitHub CLI. Se autorizó una corrección acotada de B3 y B4 en el [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110), con [aceptación final a cargo del dueño](../AUTONOMY.md#modo-y-decisiones-vigentes). Quedan pendientes la implementación, las regresiones dirigidas, los filtros de ronda 2 y el gate sobre el HEAD de integración. La decisión abarca el foco, el guardado del título y la cabecera móvil. Este checkpoint es documental y carece de cambios en comportamiento, API, permisos, datos o UI.
+Frontera implementer de corrección en Codex desktop (GPT-6, variante y esfuerzo no expuestos), con PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0 y Docker. [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110), HEAD inicial `1e1306c10fa557403f446c230d5a483cf476406b`, base `627c388e148beda64baa81fd4584ea8df85f8877`, fuentes y regresiones en `935cfb840b6c500d8df3de58786406c4ac4ecf6e`. El SHA de entrega se obtiene con `git log -1 --format=%H origin/codex/t-107-mobile-notes -- docs/STATUS.md`.
+
+B3 abre la edición del título una vez que cierran el menú y el panel móvil. B4 muestra el ícono de espacio por debajo de 370 px en la cabecera de Notas, conserva el nombre accesible y deja lugar para los controles. Impacto en comportamiento, foco y UI móvil del cliente. API, permisos y modelo de datos fuera del cambio.
 
 | Comando | Resultado |
 |---|---|
-| `git fetch origin main codex/t-107-mobile-notes` | Exit 0. |
-| `gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,headRefOid,baseRefOid` | Exit 1 en el entorno restringido por conexión a GitHub. Exit 0 al repetir con acceso autorizado. PR OPEN, HEAD observado `617b21ba5e2de2582c1c3c46b7b228f252ff1ba3`, base `627c388e148beda64baa81fd4584ea8df85f8877`. |
-| `git rev-parse HEAD origin/main origin/codex/t-107-mobile-notes` y `git show origin/codex/t-107-mobile-notes:docs/STATUS.md` | Exit 0. Los SHA coinciden con el PR y el STATUS publicado antes de esta decisión decía `changes_requested`. |
-| `git merge-base --is-ancestor 3e16c2f056ae00aaf616c5ca037254dcd3048ece origin/codex/t-107-mobile-notes` | Exit 0. |
-| `node scripts/docs-check.mjs` y `git diff --check` | Docs-check del workspace exit 1 por `trailer/CLAUDE.md` preexistente y sin versionar. Docs-check exit 0 en la exportación de HEAD con la documentación de esta decisión. `git diff --check` exit 0. |
+| `git fetch origin main codex/t-107-mobile-notes` y `gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,headRefOid,baseRefOid` | En sandbox, fetch exit 255 por permisos de `.git/FETCH_HEAD` y `gh` exit 1 por conexión. Con acceso autorizado, ambos exit 0. PR OPEN y HEAD/base iguales a las referencias actualizadas. |
+| `git rev-parse HEAD origin/codex/t-107-mobile-notes origin/main`, `git show origin/codex/t-107-mobile-notes:docs/STATUS.md` y `git merge-base --is-ancestor 617b21ba5e2de2582c1c3c46b7b228f252ff1ba3 origin/codex/t-107-mobile-notes` | Exit 0. HEAD y base confirmados y prompt remoto de corrección verificado. |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-b34-red-1130 bash scripts/e2e.sh --grep "notes tabs: phone renames\|notes tabs: phone with AI" --project mobile` | Exit 1 antes del arreglo. Tres rojos: foco del título en la nota activa y borde de la cabecera a 320 y 360 px. Verdes: nota inicialmente cerrada y cabecera a 375 px. |
+| En `client/`, `npx.cmd vitest run src/features/notes src/app/AppShell.test.tsx --maxWorkers=1` y `npx.cmd tsc -b` | Ambos exit 0. 174 pruebas verdes en 12 archivos y typecheck verde. |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-b34-phone-1130 bash scripts/e2e.sh --grep "notes tabs: phone\|note history: phone" --project mobile` | Exit 0. Siete verdes. Ambos títulos reciben foco, se guardan en la API y persisten al recargar. Cabecera en Personal con IA, menús y selector verdes a 320, 360 y 375 px. |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-b34-editor-1130 bash scripts/e2e.sh --grep "notes editor:\|compact notes: tools" --project mobile` | Exit 0. Dos verdes, editor y retorno de foco al cruzar el breakpoint. |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-b34-desk-1130 bash scripts/e2e.sh --grep "notes tabs:" --project desktop` | Exit 0. Un verde de escritorio y seis casos exclusivos de teléfono omitidos por proyecto. |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-b34-spaces-1130 bash scripts/e2e.sh --grep "notes tabs: desktop lifecycle\|spaces: SP-01\|spaces: SP-03\|spaces: SP-05 autosave" --project mobile` | Exit 0. Cuatro verdes, ciclo de notas y aislamiento de espacios. |
+| `STARTER_E2E_PROJECT=starter-e2e-t107-b34-history-1130 bash scripts/e2e.sh --grep "spaces: SP-06\|note history: filter" --project mobile` | Exit 0. Dos verdes, navegación responsive de Espacios e Historial con filtro, comparación y restauración. |
+| `node scripts/docs-check.mjs` | Workspace exit 1 por `trailer/CLAUDE.md` preexistente y sin versionar. Exportación aislada de las fuentes de entrega exit 0, 175 Markdown y 103 tareas. |
+| `git diff --check`, `git diff --check origin/main` y `bash scripts/verify.sh --policy origin/main` | Exit 0. Clasificación informativa `policy=FULL`, `profile=APPLICATION`. |
+| `gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup` | Comprobación de entrega tras el push. El PR registra `verify-required` para el HEAD de STATUS. |
 
-T-108 queda pendiente de la confirmación de MERGED con fecha y OID. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+Cada filtro E2E usó su propio proyecto y completó el cleanup. La [aceptación final y el squash corresponden al dueño](../AUTONOMY.md#modo-y-decisiones-vigentes) en una sesión distinta, sobre el SHA exacto con `verify-required` verde y las conversaciones bloqueantes resueltas. T-108 queda pendiente de la confirmación de MERGED con fecha y OID. SP-06 en Android físico, con teclado y zoom nativos, sigue pendiente del dueño. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Evidencia de la segunda revisión
 
@@ -130,6 +139,8 @@ Los filtros usaron namespaces propios y completaron el cleanup del script. La se
 | `a6d345e` | B2. La cabecera con IA y una nota abierta en Personal llevaba Cuenta a 385,125 px | Compactar la separación entre controles y el padding de Demo en Notas de teléfono | Rojo con la UI de entrada y verde con la corrección, con los objetivos de al menos 44 × 44 px y el selector accesible desde IA |
 | `b14b4dc` | B1. El menú móvil devolvía el foco al disparador y cerraba la edición al intentar renombrar | Iniciar la edición del título al terminar la transición del menú | Ciclo heredado rojo al buscar el título y verde con renombrado, reordenación y reapertura de la nota |
 | `b14b4dc` | B1. SP-01 y SP-03 consultaban recursos de Diario ya retirados en T-106 | Comprobar el 404 de las rutas retiradas y mantener las comprobaciones de aislamiento con Notas, sus versiones y las colecciones vigentes | Rojo por 404 en la consulta vieja. Revalidación dirigida de SP-01 y SP-03 |
+| `935cfb8` | B3. El cierre de «Todas las notas» devolvía el foco mientras se abría la edición del título activo | Pedir el renombrado al terminar la transición de salida del panel | Rojo en nota activa antes del arreglo. Activa y cerrada verdes con foco, guardado y recarga |
+| `935cfb8` | B4. La suma de anchos fijos recortaba Cuenta en Personal con IA y una nota abierta | Compactar el selector de espacio en la cabecera estrecha de Notas | Rojo a 320 y 360 px. Verde a 320, 360 y 375 px con objetivos de 44 × 44 px y acceso al selector |
 
 ## Prompts de salida
 

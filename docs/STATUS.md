@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-107](tasks/T-107-mobile-notes.md) · séptima de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `changes_requested` |
-| Siguiente acción | Frontera implementer corrige B3 y B4 en el PR #110. El dueño conserva la aceptación y el cierre |
+| Estado | `in_review` |
+| Siguiente acción | El dueño acepta y cierra el PR #110 en otra sesión, con el gate verde sobre el HEAD exacto |
 | Rama / PR | `codex/t-107-mobile-notes` desde `main` · [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -35,10 +35,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de corrección de T-107 en MatiasNicolasAcevedo/devnotes. Sesión nueva en codex/t-107-mobile-notes, mismo PR #110.
-LEER: AGENTS.md, client/AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/AUTONOMY.md, docs/specs/S-118-notes-tabs.md (Teléfono) y docs/tasks/T-107-mobile-notes.md (checkpoint y hallazgos de ronda 2).
-PRECONDICIÓN: ejecutá git fetch origin main codex/t-107-mobile-notes y gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,headRefOid,baseRefOid. Confirmá OPEN, HEAD igual a origin/codex/t-107-mobile-notes, base igual a origin/main y STATUS remoto con este prompt. Confirmá que git merge-base --is-ancestor 617b21ba5e2de2582c1c3c46b7b228f252ff1ba3 origin/codex/t-107-mobile-notes sale 0.
-ACCIÓN: agregá regresiones dirigidas y demostralas rojas antes de corregir. B3: desde «Todas las notas → Acciones → Renombrar», enfocar el título de la nota activa, editarlo, guardar y comprobar que el título persiste. Conservá el recorrido de la nota inicialmente cerrada. B4: con IA habilitada en Personal y una nota abierta, verificá a 320, 360 y 375 px que la cabecera entra sin desborde del documento, Cuenta y acciones son accesibles, los objetivos miden al menos 44 × 44 px e IA abre el selector de proveedor y modelo. Limitá el cambio de producto a B3 y B4.
-GATE: repetí las pruebas de componentes, typecheck y los filtros E2E de ronda 2 con namespaces propios. Incorporá las sondas temporales de renombrado y cabecera como regresiones permanentes y repetí SP-06 y el filtro de Historial. Ejecutá docs-check, git diff --check y verify.sh --policy origin/main como clasificación informativa. Confirmá verify-required en SUCCESS para el HEAD publicado que entregás al dueño. FULL/STARTER: DIFERIDO POR EL DUEÑO.
-SALIDA: publicá en el mismo PR, registrá comandos, resultados, HEAD y base, y dejá en STATUS el prompt de aceptación final del dueño, con el squash sujeto a gate verde sobre el SHA exacto del PR. El dueño conserva el cierre en una sesión distinta. El ciclo de revisión independiente terminó en la ronda 2. T-108 queda pendiente hasta que gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirme MERGED con fecha y SHA válidos.
+Actuá como dueño de T-107 para la aceptación final del PR #110 en MatiasNicolasAcevedo/devnotes. Sesión nueva y distinta de la implementer de corrección.
+LEER: AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md, docs/agents/merger.md y docs/tasks/T-107-mobile-notes.md (checkpoint y hallazgos de ronda 2).
+PRECONDICIÓN: ejecutá git fetch origin main codex/t-107-mobile-notes y gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup. Confirmá OPEN, listo, HEAD igual a origin/codex/t-107-mobile-notes y a git log -1 --format=%H origin/codex/t-107-mobile-notes -- docs/STATUS.md. Confirmá base 627c388e148beda64baa81fd4584ea8df85f8877 igual a origin/main y verify-required COMPLETED/SUCCESS en ese HEAD.
+ACCIÓN: verificá la evidencia del gate diario para B3 y B4 y que las conversaciones bloqueantes estén resueltas. El ciclo de revisión independiente terminó en la ronda 2. Si aceptás, hacé squash en el PR #110 con --match-head-commit ligado al SHA exacto verificado. Si falla una precondición, registrá el motivo y dejá el PR abierto.
+GATE: gate diario documentado sobre las fuentes y base de entrega, junto con verify-required verde para el HEAD que vas a integrar. FULL/STARTER: DIFERIDO POR EL DUEÑO. SP-06 en Android físico con teclado y zoom nativos sigue pendiente del dueño.
+SALIDA: confirmá el cierre con gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. T-108 queda pendiente hasta obtener MERGED con fecha y SHA válidos. Tras confirmarlo, entregá el prompt de T-108 para que la siguiente sesión concilie T-107.
 ```
