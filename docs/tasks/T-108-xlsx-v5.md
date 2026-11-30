@@ -1,6 +1,6 @@
 ---
 id: T-108
-status: draft
+status: in_progress
 priority: P1
 size: M
 milestone: M10
@@ -65,7 +65,7 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO hasta la sesión siguiente, que lo corre po
 
 ## Checkpoint vigente
 
-Sin iniciar. Espera el MERGED de T-107.
+Frontera implementer · Codex (GPT-6, sin variante expuesta). Base `06eb02eed2b5eeb5e12e9aab63408e378d1ad1e7`. Fetch, consulta de PR #110 y comprobación de ancestro: exit 0. Impacto previsto: XLSX y JSON de portabilidad, texto y conteos de Datos, eliminación de las tablas del Diario. Se conserva la autorización por propietario. Implementación y gate pendientes.
 
 ## Correcciones significativas
 

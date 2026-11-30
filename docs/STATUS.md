@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Tarea y contrato | [T-107](tasks/T-107-mobile-notes.md) · séptima de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_review` |
-| Siguiente acción | El dueño acepta y cierra el PR #110 en otra sesión, con el gate verde sobre el HEAD exacto |
-| Rama / PR | `codex/t-107-mobile-notes` desde `main` · [PR #110](https://github.com/MatiasNicolasAcevedo/devnotes/pull/110) |
+| Tarea y contrato | [T-108](tasks/T-108-xlsx-v5.md) · octava de [S-118](specs/S-118-notes-tabs.md) |
+| Estado | `in_progress` |
+| Siguiente acción | Implementar XLSX v5 y V12, ejecutar el gate diario y publicar para revisión |
+| Rama / PR | `codex/t-108-xlsx-v5` desde `main` |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -35,10 +35,5 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como dueño de T-107 para la aceptación final del PR #110 en MatiasNicolasAcevedo/devnotes. Sesión nueva y distinta de la implementer de corrección.
-LEER: AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md, docs/agents/merger.md y docs/tasks/T-107-mobile-notes.md (checkpoint y hallazgos de ronda 2).
-PRECONDICIÓN: ejecutá git fetch origin main codex/t-107-mobile-notes y gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup. Confirmá OPEN, listo, HEAD igual a origin/codex/t-107-mobile-notes y a git log -1 --format=%H origin/codex/t-107-mobile-notes -- docs/STATUS.md. Confirmá base 627c388e148beda64baa81fd4584ea8df85f8877 igual a origin/main y verify-required COMPLETED/SUCCESS en ese HEAD.
-ACCIÓN: verificá la evidencia del gate diario para B3 y B4 y que las conversaciones bloqueantes estén resueltas. El ciclo de revisión independiente terminó en la ronda 2. Si aceptás, hacé squash en el PR #110 con --match-head-commit ligado al SHA exacto verificado. Si falla una precondición, registrá el motivo y dejá el PR abierto.
-GATE: gate diario documentado sobre las fuentes y base de entrega, junto con verify-required verde para el HEAD que vas a integrar. FULL/STARTER: DIFERIDO POR EL DUEÑO. SP-06 en Android físico con teclado y zoom nativos sigue pendiente del dueño.
-SALIDA: confirmá el cierre con gh pr view 110 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. T-108 queda pendiente hasta obtener MERGED con fecha y SHA válidos. Tras confirmarlo, entregá el prompt de T-108 para que la siguiente sesión concilie T-107.
+Frontera implementer de T-108 en MatiasNicolasAcevedo/devnotes. Leé AGENTS.md, server/AGENTS.md, client/AGENTS.md, docs/agents/implementer.md y docs/tasks/T-108-xlsx-v5.md. PRECONDICIÓN: git branch --show-current devuelve codex/t-108-xlsx-v5. ACCIÓN: implementá XLSX v5 y V12 y corré el gate diario dirigido. FULL/STARTER: DIFERIDO POR EL DUEÑO. SALIDA: publicá el PR y entregá el prompt del reviewer.
 ```
