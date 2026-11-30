@@ -335,9 +335,9 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await tl.move(editor.locator('p').first());
     await selectWord(editor, 0, '1279');
     await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('1279');
-    await expect(page.getByRole('button', { name: 'Agregar enlace', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Enlace', exact: true })).toBeEnabled();
     await tl.beat(700);
-    await tl.click(page.getByRole('button', { name: 'Agregar enlace', exact: true }));
+    await tl.click(page.getByRole('button', { name: 'Enlace', exact: true }));
     const dialog = page.getByRole('dialog');
     await tl.beat(500);
     await tl.click(dialog.getByRole('textbox', { name: 'URL', exact: true }));
@@ -448,8 +448,8 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await page.keyboard.press('Escape');
   });
   await tl.scene('S16-lectura-al-lado', async () => {
-    await tl.click(page.getByRole('button', { name: 'Herramientas', exact: true }));
-    const choices = page.getByRole('dialog', { name: 'Herramientas' }).or(page.getByRole('menu', { name: 'Herramientas' }));
+    await tl.click(page.getByRole('button', { name: 'Más herramientas', exact: true }));
+    const choices = page.getByRole('menu', { name: 'Más herramientas' });
     await tl.beat(500);
     await tl.click(choices.getByText('Abrir al lado', { exact: true }));
     const selector = page.getByRole('dialog', { name: 'Elegir una consulta' });
@@ -467,7 +467,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await tl.click(page.getByRole('link', { name: 'Notas', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Notas' })).toBeVisible();
     await tl.beat(700);
-    await tl.click(page.getByRole('link', { name: 'Nueva nota' }));
+    await tl.click(page.getByRole('button', { name: 'Nueva nota' }));
     await tl.click(page.getByRole('textbox', { name: 'Título' }));
     await typeSlow(page, freeTitle);
     await tl.click(page.getByRole('textbox', { name: 'Contenido' }));
@@ -531,14 +531,14 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await expect(page.getByRole('heading', { name: 'Editar nota' })).toBeVisible();
     await tl.beat(600);
     await tl.click(page.getByRole('link', { name: 'Notas', exact: true }));
-    await expect(page.getByRole('link', { name: new RegExp(freeTitle) })).toBeVisible();
+    await expect(page.getByRole('tab', { name: freeTitle, exact: true })).toBeVisible();
     await tl.beat(900);
     await tl.click(page.getByRole('button', { name: `Borrar ${freeTitle}` }));
-    const deletion = page.getByRole('dialog', { name: '¿Borrar la nota libre?' });
+    const deletion = page.getByRole('alertdialog', { name: `¿Eliminar «${freeTitle}»?` });
     await expect(deletion).toBeVisible();
     await tl.beat(1400);
     await tl.click(deletion.getByRole('button', { name: 'Cancelar', exact: true }));
-    await expect(page.getByRole('link', { name: new RegExp(freeTitle) })).toBeVisible();
+    await expect(page.getByRole('tab', { name: freeTitle, exact: true })).toBeVisible();
   });
 
   // ---------- C5 · Voz ----------
@@ -709,7 +709,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await expect(editor).toContainText(todayLine);
     await tl.beat(1100);
     await tl.click(page.getByRole('link', { name: 'Notas', exact: true }));
-    await expect(page.getByRole('link', { name: new RegExp(freeTitle) })).toBeVisible();
+    await expect(page.getByRole('tab', { name: freeTitle, exact: true })).toBeVisible();
     await tl.beat(900);
     await tl.click(nav.getByRole('link', { name: 'Voz', exact: true }));
     await expect(page.getByRole('region', { name: 'Notas guardadas' })).toContainText('job nocturno');
@@ -733,7 +733,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await expect(bottom.getByRole('link').first()).toHaveAccessibleName('Notas');
   });
   await tl.scene('S36-movil-herramientas', async () => {
-    await tl.click(page.getByRole('button', { name: 'Herramientas', exact: true }));
+    await tl.click(page.getByRole('button', { name: 'Más herramientas', exact: true }));
     const tools = page.getByRole('dialog', { name: 'Herramientas' });
     await expect(tools).toBeVisible();
     await tl.beat(1500);

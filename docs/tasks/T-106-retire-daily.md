@@ -1,6 +1,6 @@
 ---
 id: T-106
-status: in_progress
+status: in_review
 priority: P1
 size: M
 milestone: M10
@@ -15,7 +15,7 @@ pr: 109
 
 ## Objetivo
 
-Sexta tarea de [S-118](../specs/S-118-notes-tabs.md). «Abrir al lado» y los fragmentos de IA ofrecen las notas y sus versiones, sin fechas de Diario. Se borra el código del Diario que quedó sin uso: páginas, providers, calendario y copia del día anterior en el cliente, y endpoints de notas diarias y de sus versiones en el servidor. Las tablas quedan. `draft` solo porque espera el MERGED de [T-105](T-105-general-history.md). Siguiente: [T-107](T-107-mobile-notes.md).
+Sexta tarea de [S-118](../specs/S-118-notes-tabs.md). «Abrir al lado» y los fragmentos de IA ofrecen las notas y sus versiones, sin fechas de Diario. Se borra el código del Diario que quedó sin uso: páginas, providers, calendario y copia del día anterior en el cliente, y endpoints de notas diarias y de sus versiones en el servidor. Las tablas quedan. Depende de [T-105](T-105-general-history.md), conciliada en el primer commit de la rama. Siguiente: [T-107](T-107-mobile-notes.md).
 
 ## Alcance y decisiones resueltas
 
@@ -55,13 +55,31 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Implementer frontera en Codex (GPT-6, variante no expuesta). Base `da5ad92`. `gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`, `git fetch origin main` y `git merge-base --is-ancestor $mergeOid origin/main`: exit 0. Impacto en UI, API y permisos de IA. Se conservan las tablas del Diario para portabilidad. Pendiente gate diario.
+Implementer frontera en Codex (GPT-6, variante no expuesta). Base `da5ad92`, [PR #109](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109). Código `f4a4d0f`, ajuste de lectura `bc9e1b3` y fixture E2E validado `a41e93c`. El cierre actual agrega el checkpoint y cambios de selectores en el demo diferido. Pendiente revisión independiente.
+
+- Lectura lateral con notas y versiones del espacio activo. Excluye la nota activa de «Notas». La consulta renderiza con `NoteEditor` de solo lectura y «Ver consulta» enlaza la versión exacta en Historial. El 404 permite elegir otra fuente.
+- IA adjunta notas guardadas mediante el origen `note`. El permiso único `DEVNOTES_AI_NOTE_EXCERPTS_ENABLED` viene apagado y cubre ambos espacios y los destinos habilitados del piloto. Se verifican propietario, espacio, revisión, rango y digest antes de enviar. Decisión del dueño en [AUTONOMY](../AUTONOMY.md#modo-y-decisiones-vigentes).
+- Retirados el cliente, los controladores y los servicios del Diario. Se conservan entidades, repositorios y tablas para el XLSX de portabilidad. Se usaron datos ficticios.
+
+| Comando | Resultado |
+|---|---|
+| `gh pr view 108 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`; `git fetch origin main`; `git merge-base --is-ancestor $mergeOid origin/main` | Exit 0. MERGED `2026-11-29T22:15:54Z`, squash `da5ad92c60b8762b5cb48fc29fa65cde40588edc` |
+| `npx tsc -b`; `rg -n "features/daily" client/src` | Typecheck exit 0. Búsqueda exit 1, sin resultados |
+| `npx vitest run src/features/side-reading src/features/ai src/features/notes --maxWorkers=2` | Exit 0, 173 casos en 13 archivos. Se repitió con dos workers luego de un timeout de componente durante el arranque paralelo de Docker |
+| `./mvnw -q verify -Dit.test=PortabilityExportApiIT,PortabilityImportApiIT,PortabilitySpacesApiIT,OpenApiContractIT,FreeNoteApiIT,AiMessageApiIT -Djacoco.skip=true` | Exit 0, 36 IT en PostgreSQL 18.6. Incluye 404 de rutas retiradas con sesión y omisión en OpenAPI |
+| `STARTER_E2E_PROJECT=starter-e2e-t106-r3 bash scripts/e2e.sh --grep "side reading:\|ai workspace:" --project desktop` | Exit 0, 7/7 tras preparación OIDC interactiva. Limpieza por etiqueta exacta |
+| `node scripts/docs-check.mjs`; `git diff origin/main HEAD --check`; `bash scripts/verify.sh --policy origin/main` | Docs-check exit 0 en worktree limpio. El directorio local preexistente `trailer/` tiene un CLAUDE.md fuera del producto que hace fallar la misma sonda en el checkout principal. Diff-check y perfil exit 0, `policy=FULL`, `profile=STARTER` |
+
+FULL/STARTER: DIFERIDO POR EL DUEÑO.
+
+Restos fuera del filtro tras buscar `notes/20|Diario|Libres|daily` en `e2e/tests`: `daily-notes.spec.ts`, `daily-helpers.ts`, `editor-ergonomics.spec.ts`, `free-notes.spec.ts`, `notes-editor.spec.ts`, `ocr.spec.ts`, `portability.spec.ts`, `reference-preview.spec.ts`, `spaces.spec.ts`, `voice.spec.ts` y las escenas legadas de `demo-tour.spec.ts`. En el demo solo se ajustaron selectores con equivalentes. Las escenas que dependen del calendario, copia del día anterior o guardado de Libres requieren adaptar el recorrido. No se ejecutó ni se regrabó el demo.
 
 ## Correcciones significativas
 
 | Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
-| — | — | — | — |
+| `bc9e1b3` | La navegación angosta necesitaba cargar la versión por ID y comenzar en lectura. Los escenarios iniciales usaban controles legados y fixtures sin una nota activa | Entrada directa en Historial y fixtures de Notas. Se trasladaron además los seis casos de referencias al lector de versiones | E2E r2, 6/7. Caso pendiente: readiness tras un segundo reinicio del proveedor |
+| `a41e93c` | El caso de dos cuentas reconfiguraba OIDC tras el reset automático del fixture | Usar el modo interactivo existente desde la preparación del caso | E2E r3, 7/7. Los tres stacks de T-106 limpiaron por namespace |
 
 ## Prompts de salida
 
