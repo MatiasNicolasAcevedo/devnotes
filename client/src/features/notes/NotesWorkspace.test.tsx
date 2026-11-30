@@ -118,7 +118,10 @@ describe('Espacio de pestañas', () => {
   it('conserva la nota y sus versiones si otra sesión la edita después de abrir la confirmación', async () => {
     const { rows, calls, versions } = installNotes()
     const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${first}?space=work` })
-    await user.click(await screen.findByRole('button', { name: 'Guardar versión' }))
+    const toolbar = await screen.findByLabelText('Herramientas del editor', {
+      selector: '[role="toolbar"]',
+    })
+    await user.click(within(toolbar).getByRole('button', { name: 'Guardar versión' }))
     expect(await screen.findByText(/Versión guardada/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: /Todas las notas/ }))
     await user.click(screen.getByRole('button', { name: 'Eliminar Principal' }))

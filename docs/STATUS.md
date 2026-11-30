@@ -30,7 +30,7 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 | Último integrado válido | FULL local del 2026-11-15 sobre `398801f` ([T-069](tasks/T-069-ocr-workspace.md#evidencia-del-full-de-cierre)); STARTER de T-068 conservado |
 | Mergeado desde entonces | T-070 (recorrido E2E de OCR), T-074 (navegación de Imagen), T-071 y T-092 (documentales), la adopción documental del flujo, el encadenamiento del lote hasta T-085 y T-093 a T-096 (IA Free, tráiler y demo narrada), T-101 a T-108 (Notas, versiones, Historial, móvil y XLSX v5) |
 | Corte acumulado | Desde `7aa8946` hasta el HEAD de `main` que indique el dueño ([TESTING](TESTING.md#corte-acumulado-vigente)). El FULL/STARTER de I5 sigue diferido |
-| Intento del cierre S-118 | STARTER autorizado ejecutado el 2026-11-30 sobre `868ab94` (fuentes de `16bf7b4`), exit 1 en backend. Cliente, tooling y E2E quedaron pendientes en esa invocación. Evidencia y retomas por etapa en [T-109](tasks/T-109-s118-integrated-gate.md#checkpoint-vigente) |
+| Intento del cierre S-118 | STARTER autorizado ejecutado el 2026-11-30 sobre `868ab94` (fuentes de `16bf7b4`), exit 1 en backend. E2E y tooling en curso por etapa. Reproducciones y resultados dirigidos en [T-109](tasks/T-109-s118-integrated-gate.md#checkpoint-vigente) |
 | Orden del dueño | El 2026-11-28 el dueño ordenó correr el integrado STARTER (incluye FULL) **una sola vez, al terminar T-108**, sobre el corte acumulado de `main`, y corregir sus fallos en T-109 ([AUTONOMY](AUTONOMY.md#modo-y-decisiones-vigentes)). Cubre V8 a V12, Compose, Spring Session JDBC y el corte de Notas, incluidos el retiro de rutas y el permiso de fragmentos de IA de T-106. Ninguna tarea anterior lo ejecuta |
 
 ### Prompt de la siguiente sesión

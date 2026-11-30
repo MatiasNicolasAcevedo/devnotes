@@ -1,5 +1,5 @@
 import { test, expect, control, readiness, interactiveLogin, layout, logout, savedIndicator } from './fixtures';
-import { saveVersion, readVersion } from './daily-helpers';
+import { createTab, notesLayout, notesResource, saveAcknowledged } from './notes-tabs-helpers';
 
 test.describe.configure({ timeout: 120_000 });
 const refPath = '/api/v1/reference-items';
@@ -17,7 +17,15 @@ test('reference preview: insert, save, edit original, delete, and preview access
   await readiness(page);
   await interactiveLogin(page, identity);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const noteTitle = 'Nota con referencias';
+  const openVersion = async () => {
+    await page.getByRole('link', { name: 'Historial', exact: true }).click();
+    await page.getByRole('region', { name: 'Versiones guardadas' })
+      .getByRole('button', { name: new RegExp(noteTitle) }).click();
+    const detail = page.getByRole('region', { name: 'Detalle de versión' });
+    await detail.getByRole('button', { name: 'Solo esta versión', exact: true }).click();
+    return detail.getByRole('textbox', { name: 'Versión de solo lectura' });
+  };
 
   /* 1. Crear referencia */
   await page.getByRole('link', { name: 'Referencias', exact: true }).click();
@@ -35,8 +43,7 @@ test('reference preview: insert, save, edit original, delete, and preview access
   /* 2. Insertar referencia en nota con @ */
   await page.getByRole('link', { name: 'Notas', exact: true }).click();
   await expect(page).toHaveURL(/\/notes/);
-  const editor = page.getByRole('textbox', { name: 'Editor de nota diaria' });
-  await expect(editor).toHaveAttribute('contenteditable', 'true');
+  const editor = await createTab(page, noteTitle);
 
   // Escribir @ para abrir picker, esperar a que aparezca, luego escribir consulta con delay
   await editor.click();
@@ -48,6 +55,7 @@ test('reference preview: insert, save, edit original, delete, and preview access
   // Esperar a que el debounce expire y la búsqueda devuelva resultados en el picker.
   await expect(page.locator('[data-reference-picker]')).toBeVisible({ timeout: 10_000 });
   // Seleccionar el primer resultado del picker (clic real, con comprobaciones de accionabilidad).
+  const saveNote = saveAcknowledged(page);
   await page.locator('[data-reference-picker]').getByRole('button', { name: /Referencia E2E/ }).click();
   // Esperar a que el picker se cierre y el átomo aparezca.
   await expect(page.locator('[data-reference-picker]')).toBeHidden({ timeout: 5_000 });
@@ -56,21 +64,24 @@ test('reference preview: insert, save, edit original, delete, and preview access
   await expect(page.getByText('@Referencia E2E')).toBeVisible({ timeout: 5_000 });
 
   /* 3. Guardar nota — esperar al debounce automático (700 ms) */
-  // No usar writeWork porque editor.fill() limpiaría el átomo @Referencia E2E.
-  // El editor guarda automáticamente tras 700 ms de inactividad.
-  const saveNote = page.waitForResponse(r => new URL(r.url()).pathname === `/api/v1/daily-notes/${today}` && r.request().method() === 'PUT');
-  await page.waitForTimeout(1000);
   const saveResp = await saveNote;
   expect(saveResp.status()).toBe(200);
   const note = await saveResp.json();
-  expect(note.date).toBe(today);
+  expect(note.title).toBe(noteTitle);
+  expect(note.document.content[0].content).toContainEqual({
+    type: 'reference', attrs: { id: ref.id },
+  });
   await expect(savedIndicator(page)).toBeVisible();
 
   /* 4. Guardar versión */
-  await saveVersion(page, today);
+  const snapshotPath = notesResource(page) + '/versions';
+  const savedVersion = page.waitForResponse(result =>
+    new URL(result.url()).pathname === snapshotPath && result.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Guardar versión', exact: true }).click();
+  expect((await savedVersion).status()).toBe(201);
 
   /* 5. Verificar historial muestra @Título */
-  await readVersion(page, today, '@Referencia E2E');
+  await expect(await openVersion()).toContainText('@Referencia E2E');
 
   /* 6. Editar título de la referencia original */
   await page.getByRole('link', { name: 'Referencias', exact: true }).click();
@@ -91,8 +102,7 @@ test('reference preview: insert, save, edit original, delete, and preview access
   await expect(page.getByText('@Referencia Editada')).toBeVisible({ timeout: 10_000 });
 
   /* 8. Verificar historial también muestra título actualizado */
-  await page.getByRole('link', { name: 'Historial', exact: true }).click();
-  await page.getByRole('link', { name: new RegExp(today.split('-').reverse().join('/')) }).click();
+  await openVersion();
   await expect(page.getByText('@Referencia Editada')).toBeVisible({ timeout: 10_000 });
 
   /* 9. Prueba de accesibilidad: átomo tiene role button y tabIndex */
@@ -128,8 +138,7 @@ test('reference preview: insert, save, edit original, delete, and preview access
   await expect(page.getByText('Referencia no disponible')).toBeVisible({ timeout: 10_000 });
 
   /* 14. Verificar historial también muestra "Referencia no disponible" */
-  await page.getByRole('link', { name: 'Historial', exact: true }).click();
-  await page.getByRole('link', { name: new RegExp(today.split('-').reverse().join('/')) }).click();
+  await openVersion();
   await expect(page.getByText('Referencia no disponible')).toBeVisible({ timeout: 10_000 });
 
   /* 15. Verificar sin desborde horizontal a 375px */
@@ -138,8 +147,8 @@ test('reference preview: insert, save, edit original, delete, and preview access
     const mPage = await mobileContext.newPage();
     await interactiveLogin(mPage, identity);
     await mPage.getByRole('link', { name: 'Notas', exact: true }).click();
-    await expect(mPage.locator('.daily-editor-content[role="textbox"]')).toBeVisible();
-    await layout(mPage);
+    await expect(mPage.getByRole('textbox', { name: 'Contenido' })).toBeVisible();
+    await notesLayout(mPage);
   } finally {
     await mobileContext.close();
   }

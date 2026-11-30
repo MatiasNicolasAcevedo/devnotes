@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Page, Request, Response } from '@playwright/test';
+import { createTab } from './notes-tabs-helpers';
 import { control, csrfHeaders, interactiveLogin, keyboardActivate, layout, login, readiness, logout } from './fixtures';
 import { expect, fakeMicrophone, origin, providerScenario, test, trackStates } from '../fixtures/voice-fixture';
 
@@ -66,6 +67,7 @@ async function total(page: Page) {
 
 test('voice: capture, transcribe, edit, copy, save, reload, second note, correct and delete', async ({ page, identity }) => {
   await login(page, identity);
+  await createTab(page, 'Nota ficticia para volver desde Voz');
   const posts = countPosts(page);
   await openVoice(page);
   await expect(page.getByText('No hay notas de voz todavía.')).toBeVisible();
@@ -191,9 +193,9 @@ test('voice: capture, transcribe, edit, copy, save, reload, second note, correct
   await expect(page.getByText('Hay cambios pendientes en la nota de voz.')).toHaveCount(0);
   await expect(page).toHaveURL(`${origin}/history?space=work`);
 
-  // Daily y referencia siguen disponibles; volver a voz muestra un borrador vacío y la nota restante.
+  // Notas y Referencias siguen disponibles; volver a voz muestra un borrador vacío y la nota restante.
   await page.getByRole('link', { name: 'Notas', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Editor de nota diaria' })).toHaveAttribute('contenteditable', 'true');
+  await expect(page.getByRole('textbox', { name: 'Contenido' })).toHaveAttribute('contenteditable', 'true');
   await page.getByRole('link', { name: 'Referencias', exact: true }).click();
   await expect(page).toHaveURL(`${origin}/reference?space=work`);
   await openVoice(page);
@@ -207,6 +209,7 @@ test('voice: provider error with explicit retry, private second identity, late r
   await control('reference-login');
   await readiness(page);
   const a = await interactiveLogin(page, identity);
+  await createTab(page, 'Nota ficticia para volver desde Voz');
   const posts = countPosts(page);
   await openVoice(page);
   const text = page.getByRole('textbox', { name: 'Texto de la nota' });
@@ -272,7 +275,7 @@ test('voice: provider error with explicit retry, private second identity, late r
     await expect(page.getByText('Hay cambios pendientes en la nota de voz.')).toBeVisible();
     await expect(page.locator('.daily-editor-content')).toHaveCount(0);
     await page.getByRole('button', { name: 'Descartar y continuar', exact: true }).click();
-    await expect(page.getByRole('textbox', { name: 'Editor de nota diaria' })).toHaveAttribute('contenteditable', 'true');
+    await expect(page.getByRole('textbox', { name: 'Contenido' })).toHaveAttribute('contenteditable', 'true');
     // Abortada por el descarte (null) o cerrada por el deadline del doble (504): nunca un éxito.
     const settled = await late.response();
     expect(settled === null || settled.status() === 504, 'Late transcription never succeeds').toBe(true);

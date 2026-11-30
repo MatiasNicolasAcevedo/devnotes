@@ -73,7 +73,15 @@ type ActiveNoteActions = {
 export function NotesWorkspace() {
   const { user } = useSession()
   const space = useOptionalActiveSpace()
-  if (!user) return <Alert severity="info">Inicia sesión para acceder a tus notas.</Alert>
+  if (!user)
+    return (
+      <Stack spacing={1.5}>
+        <Typography component="h1" variant="h5">
+          Notas
+        </Typography>
+        <Alert severity="info">Inicia sesión para acceder a tus notas.</Alert>
+      </Stack>
+    )
   if (!space) return null
   return <PrivateNotesWorkspace key={`${user.id}/${space}`} />
 }

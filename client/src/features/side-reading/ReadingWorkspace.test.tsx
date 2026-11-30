@@ -72,7 +72,10 @@ afterEach(() => {
 describe('Consulta al lado', () => {
   it('mide el ancho interno, conserva el editor y enfoca el destino correcto', async () => {
     const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${writingId}?space=work` })
-    const tools = await screen.findByRole('button', { name: 'Más herramientas' })
+    const toolbar = await screen.findByLabelText('Herramientas del editor', {
+      selector: '[role="toolbar"]',
+    })
+    const tools = within(toolbar).getByRole('button', { name: 'Más herramientas' })
     const body = screen.getByRole('textbox', { name: 'Contenido' })
     fireEvent.paste(body, { clipboardData: { getData: () => 'Borrador sin guardar ' } })
     resize(1099)
