@@ -1,6 +1,6 @@
 ---
 id: T-107
-status: draft
+status: in_progress
 priority: P1
 size: M
 milestone: M10
@@ -22,7 +22,7 @@ Séptima tarea de [S-118](../specs/S-118-notes-tabs.md). En Android, Notas e His
 - Panel inferior «Todas las notas» con acciones por nota.
 - Confirmación de borrado y el historial en pantalla completa.
 
-T-104 dejó una base usable; esta tarea lleva el teléfono a su diseño final. `draft` solo porque espera el MERGED de [T-106](T-106-retire-daily.md). Siguiente: [T-108](T-108-xlsx-v5.md).
+T-104 dejó una base usable; esta tarea lleva el teléfono a su diseño final. La dependencia [T-106](T-106-retire-daily.md) quedó conciliada. Siguiente: [T-108](T-108-xlsx-v5.md).
 
 ## Alcance y decisiones resueltas
 
@@ -66,7 +66,9 @@ El teclado virtual real no se emula en Playwright: el E2E comprueba el diseño a
 
 ## Checkpoint vigente
 
-Sin iniciar. Espera el MERGED de T-106.
+Frontera implementer, Codex desktop (GPT-6, variante y esfuerzo no expuestos), PowerShell y GitHub CLI. Impacto en la UI y la interacción móvil de Notas e Historial.
+
+`git fetch origin main`, las dos consultas de `gh pr view 109 --repo MatiasNicolasAcevedo/devnotes` y `git merge-base --is-ancestor 627c388e148beda64baa81fd4584ea8df85f8877 origin/main` salieron 0 con acceso autorizado. Base `627c388e148beda64baa81fd4584ea8df85f8877`. Pendientes implementación y gate diario. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 
