@@ -1,6 +1,6 @@
 ---
 id: T-106
-status: in_review
+status: mergeable
 priority: P1
 size: M
 milestone: M10
@@ -55,20 +55,18 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Checkpoint vigente
 
-Frontera implementer de corrección, ronda 1, Codex (GPT-6, variante y esfuerzo no expuestos). [PR #109](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109), rama `codex/t-106-retire-daily`, base `da5ad92c60b8762b5cb48fc29fa65cde40588edc`. El PR estaba abierto y listo en `b8aeee4bf0744815c699ba17ddf6fca0bccd0959`, con el checkpoint y el comentario [CAMBIOS REQUERIDOS](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109#issuecomment-7266542491) ligados al HEAD revisado `5038f986365576eedbecf9c7c8cb5abe07a14768`.
+Frontera reviewer independiente, ronda 2 de 2, Codex desktop (GPT-6, variante y esfuerzo no expuestos). [PR #109](https://github.com/MatiasNicolasAcevedo/devnotes/pull/109), HEAD revisado `2a4a5e5de185d973aeeb439781ebd6b0b2c9fed4`, corrección `a48103d9621150b4cea58aa45236b3054db9e831` y base publicada `da5ad92c60b8762b5cb48fc29fa65cde40588edc`. Revisión desde worktree aislado con PowerShell, Git/GitHub CLI, Git Bash, Node 24, JDK 21 y Docker. El diff afecta la UI y el comportamiento de lectura lateral, el contrato HTTP de Diario e IA y el permiso global de fragmentos. Las migraciones y la persistencia de portabilidad se conservaron.
 
-Hecho en `a48103d9621150b4cea58aa45236b3054db9e831`. El lector lateral se monta con la revisión devuelta por el refetch y el selector muestra fecha, hora local, desplazamiento horario y la precisión de guardado. Impacto en comportamiento y UI de lectura lateral. El cambio usa los contratos, permisos y datos existentes. Git usó la identidad configurada en el repositorio. Pendiente: segunda revisión independiente del commit de cierre, hijo directo del commit de corrección.
+Veredicto técnico: APROBADO. Tras el refetch, título, cuerpo y copia reflejan la revisión recibida y el editor principal conserva el mismo borrador. Dos versiones de la misma nota a un microsegundo de distancia tienen etiquetas distintas y «Ver consulta» abre el ID y el cuerpo elegidos. AC-12 conserva aislamiento por cuenta y espacio, guardia, reflujo y recuperación ante 404. IA usa notas guardadas y exige permiso y envío deliberado. Las rutas autenticadas del Diario devuelven 404 y la portabilidad conserva su lectura. Pendiente al registrar este checkpoint: CI de la transición documental, aprobación publicada y confirmación del squash.
 
 | Comando | Resultado |
 |---|---|
-| `git fetch origin main codex/t-106-retire-daily`; `gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,comments` | Exit 0. HEAD y base coinciden con los refs de origen. La consulta y el fetch se ejecutaron con acceso de terminal autorizado por el entorno |
-| `npm exec -- vitest run src/features/side-reading/ReadingWorkspace.test.tsx --maxWorkers=1`, en client/ | Rojo sobre `b8aeee4` con las nuevas pruebas: exit 1, 3 fallos esperados y 2 casos previos verdes. Verde con la corrección: exit 0, 5/5 |
-| `npm exec -- vitest run src/features/side-reading src/features/ai src/features/notes --maxWorkers=1`, en client/ | Exit 0, 176/176 en 13 archivos |
-| `npm exec -- tsc -b`, en client/; `rg -n "features/daily" client/src` | Typecheck final exit 0. Búsqueda exit 1, sin resultados |
-| `./mvnw.cmd -q verify '-Dit.test=PortabilityExportApiIT,PortabilityImportApiIT,PortabilitySpacesApiIT,OpenApiContractIT,FreeNoteApiIT,AiMessageApiIT' '-Djacoco.skip=true'`, en server/ | Exit 0, 36 IT en PostgreSQL 18.6 |
-| `STARTER_E2E_PROJECT=starter-e2e-t106-fix-r1b bash scripts/e2e.sh --grep "side reading:\|ai workspace:" --project desktop` | Exit 0, 7/7. Reporte saneado sin fallos y cleanup de contenedores, red y volumen del namespace |
-| `node scripts/docs-check.mjs`; `git diff origin/main HEAD --check`; `bash scripts/verify.sh --policy origin/main` | Docs-check del árbol de trabajo original exit 1 por `trailer/CLAUDE.md`, un archivo ajeno sin seguimiento. Docs-check del commit de cierre en worktree aislado y diff-check exit 0. Perfil informativo exit 0: `policy=FULL`, `profile=STARTER` |
-| `gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup` | Criterio de entrega: OPEN, listo, base indicada arriba, HEAD igual al commit de cierre publicado y `verify-required` en SUCCESS para ese HEAD. Verificación en GitHub después del push |
+| `git fetch origin main codex/t-106-retire-daily`; `gh pr view 109 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup`; `git rev-parse` de refs y padre; `git log -1 --format=%H` para STATUS | Exit 0. PR abierto y listo, HEAD igual al remoto y al último commit de STATUS, padre y base esperados, `verify-required` en SUCCESS. Cero conversaciones de revisión |
+| `npm.cmd ci --no-audit --no-fund`; `npx.cmd vitest run src/features/side-reading src/features/ai src/features/notes --maxWorkers=1`; `npx.cmd tsc -b`, en client/ | Exit 0. 176/176 componentes en 13 archivos y typecheck limpio. El primer npm ci en sandbox salió 1 por DNS y pasó al repetir con acceso autorizado |
+| `npx.cmd vitest run src/app/AppRoutes.test.tsx src/features/spaces/SpaceApiContext.test.ts src/features/spaces/SpaceNavigation.test.tsx --maxWorkers=1`, en client/ | Exit 0, 54/54 en tres archivos |
+| `./mvnw.cmd -q verify '-Dit.test=PortabilityExportApiIT,PortabilityImportApiIT,PortabilitySpacesApiIT,OpenApiContractIT,FreeNoteApiIT,AiMessageApiIT' '-Djacoco.skip=true'`, en server/ | Exit 0. Failsafe 36 IT sobre PostgreSQL 18.6, cero fallos, errores u omitidos |
+| `STARTER_E2E_PROJECT=starter-e2e-t106-review-r2 bash scripts/e2e.sh --grep "side reading:\|ai workspace:" --project desktop` | Exit 0, 7/7. Informe saneado con cero fallos. Verificación por label exacto: cero contenedores, redes y volúmenes |
+| `node scripts/docs-check.mjs`; `git diff origin/main HEAD --check`; `bash scripts/verify.sh --policy origin/main`; `rg -n "features/daily" client/src` | Docs-check y diff-check exit 0. Política informativa exit 0 (`policy=FULL`, `profile=STARTER`) con Git Bash fuera del sandbox tras error de permisos de MSYS. Búsqueda exit 1, sin coincidencias |
 
 FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
