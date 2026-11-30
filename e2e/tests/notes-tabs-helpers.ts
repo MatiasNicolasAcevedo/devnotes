@@ -1,9 +1,14 @@
-import type { Page } from '@playwright/test';
-import { expect, savedIndicator } from './fixtures';
+import type { Locator, Page } from '@playwright/test';
+import { expect, layout, savedIndicator } from './fixtures';
 
-export async function createTab(page: Page, title: string, phone = false) {
-  if (phone) {
-    await (await openAllNotes(page, true)).getByRole('button', { name: 'Nueva', exact: true }).click();
+export function isPhoneNotes(page: Page) {
+  // Same sm breakpoint as useIsNarrow, including resized and independently created pages.
+  return page.evaluate(() => matchMedia('(max-width: 599.95px)').matches);
+}
+
+export async function createTab(page: Page, title: string) {
+  if (await isPhoneNotes(page)) {
+    await (await openAllNotes(page)).getByRole('button', { name: 'Nueva', exact: true }).click();
   } else {
     await page.getByRole('button', { name: 'Nueva nota', exact: true }).click();
   }
@@ -17,13 +22,26 @@ export async function createTab(page: Page, title: string, phone = false) {
   return content;
 }
 
-export async function openAllNotes(page: Page, phone = false) {
+export async function openAllNotes(page: Page) {
   await page.getByRole('button', { name: /^Todas las notas/ }).click();
   const panel = page.getByRole('dialog', { name: 'Todas las notas' });
   const search = panel.getByRole('textbox', { name: 'Buscar o crear nota…' });
-  if (phone) await expect(search).toBeVisible();
+  if (await isPhoneNotes(page)) await expect(search).toBeVisible();
   else await expect(search).toBeFocused();
   return panel;
+}
+
+export async function requestNoteDeletion(page: Page, panel: Locator, title: string) {
+  if (await isPhoneNotes(page)) {
+    await panel.getByRole('button', { name: `Acciones de ${title}`, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Eliminar definitivamente', exact: true }).click();
+  } else {
+    await panel.getByRole('button', { name: `Eliminar ${title}`, exact: true }).click();
+  }
+}
+
+export function notesLayout(page: Page) {
+  return layout(page, '.note-toolbar-dock .note-toolbar, .note-tabs-list');
 }
 
 export function notesResource(page: Page) {

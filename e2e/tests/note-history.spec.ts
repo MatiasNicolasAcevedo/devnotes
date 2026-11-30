@@ -14,10 +14,10 @@ test('note history: filter, compare, open and restore with a backup of the worki
     expect((await posted).status()).toBe(201);
     await expect(saveVersion).toBeEnabled();
   };
-  await createTab(page, 'Plan ficticio', isMobile);
+  await createTab(page, 'Plan ficticio');
   await version('Plan original');
   await version('Plan revisado');
-  const editor = await createTab(page, 'Comandos ficticios', isMobile);
+  const editor = await createTab(page, 'Comandos ficticios');
   await version('Comandos originales');
   await version('Comandos revisados');
 
@@ -67,7 +67,7 @@ test('note history: phone opens a full-screen version and restores focus on retu
   test.skip(!isMobile, 'Caso del proyecto mobile');
   await login(page, identity);
   await page.goto('/notes?space=work');
-  const editor = await createTab(page, 'Comandos ficticios', true);
+  const editor = await createTab(page, 'Comandos ficticios');
   await editor.fill('Primera versión ficticia');
   await page.getByRole('button', { name: 'Guardar versión', exact: true }).click();
   await expect(page.getByText(/^Versión guardada/)).toBeVisible();

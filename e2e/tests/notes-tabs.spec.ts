@@ -1,21 +1,26 @@
 import { expect, layout, login, test } from './fixtures';
 
 
-import { createTab, openAllNotes } from './notes-tabs-helpers';
+import { createTab, isPhoneNotes, openAllNotes, requestNoteDeletion } from './notes-tabs-helpers';
 
 test('notes tabs: desktop lifecycle, persistent order and Ctrl+S', async ({ page, identity, isMobile }, testInfo) => {
   await login(page, identity);
   await page.goto('/notes?space=work');
   await expect(page.getByText('Todavía no hay notas')).toBeVisible();
-  await createTab(page, 'Primera ficticia', isMobile);
+  await createTab(page, 'Primera ficticia');
 
-  const panel = await openAllNotes(page, isMobile);
+  const panel = await openAllNotes(page);
   const search = panel.getByRole('textbox', { name: 'Buscar o crear nota…' });
   await search.fill('Incidente ficticio');
   await search.press('Enter');
   const tab = page.getByRole('tab', { name: 'Incidente ficticio' });
   await expect(tab).toHaveAttribute('aria-selected', 'true');
-  await tab.press('F2');
+  if (await isPhoneNotes(page)) {
+    await page.getByRole('button', { name: 'Acciones de la nota', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Renombrar', exact: true }).click();
+  } else {
+    await tab.press('F2');
+  }
   await page.getByRole('textbox', { name: 'Título', exact: true }).fill('Incidente editado');
   await page.getByRole('textbox', { name: 'Título', exact: true }).press('Enter');
   const edited = page.getByRole('tab', { name: 'Incidente editado' });
@@ -35,7 +40,14 @@ test('notes tabs: desktop lifecycle, persistent order and Ctrl+S', async ({ page
   await page.getByRole('button', { name: 'Guardar versión' }).click();
   await expect(page.getByText('Sin cambios desde la última versión')).toBeVisible();
 
-  await edited.press('Alt+ArrowLeft');
+  if (await isPhoneNotes(page)) {
+    const orderPanel = await openAllNotes(page);
+    await orderPanel.getByRole('button', { name: 'Acciones de Incidente editado' }).click();
+    await page.getByRole('menuitem', { name: 'Subir', exact: true }).click();
+    await orderPanel.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  } else {
+    await edited.press('Alt+ArrowLeft');
+  }
   await expect(page.getByRole('tab').first()).toHaveAccessibleName('Incidente editado');
   await page.reload();
   await expect(page.getByRole('tab').first()).toHaveAccessibleName('Incidente editado');
@@ -45,16 +57,11 @@ test('notes tabs: desktop lifecycle, persistent order and Ctrl+S', async ({ page
 
   await page.getByRole('button', { name: 'Cerrar pestaña Incidente editado' }).click();
   await expect(edited).toHaveCount(0);
-  await (await openAllNotes(page, isMobile)).getByRole('button', { name: /^Incidente editado/ }).click();
+  await (await openAllNotes(page)).getByRole('button', { name: /^Incidente editado/ }).click();
   await expect(content).toHaveText('Texto ficticio de T-104');
 
-  const deletionPanel = await openAllNotes(page, isMobile);
-  if (isMobile) {
-    await deletionPanel.getByRole('button', { name: 'Acciones de Incidente editado' }).click();
-    await page.getByRole('menuitem', { name: 'Eliminar definitivamente' }).click();
-  } else {
-    await deletionPanel.getByRole('button', { name: 'Eliminar Incidente editado' }).click();
-  }
+  const deletionPanel = await openAllNotes(page);
+  await requestNoteDeletion(page, deletionPanel, 'Incidente editado');
   const confirm = page.getByRole('alertdialog', { name: '¿Eliminar «Incidente editado»?' });
   await expect(confirm.getByRole('button', { name: 'Cancelar' })).toBeFocused();
   await confirm.getByRole('button', { name: 'Eliminar', exact: true }).click();
@@ -66,8 +73,8 @@ test('notes tabs: phone can edit, version, reopen and delete a note', async ({ p
   test.skip(!isMobile, 'Caso del proyecto mobile');
   await login(page, identity);
   await page.goto('/notes?space=work');
-  const content = await createTab(page, 'Nota móvil ficticia', true);
-  await createTab(page, 'Segunda nota ficticia', true);
+  const content = await createTab(page, 'Nota móvil ficticia');
+  await createTab(page, 'Segunda nota ficticia');
   const first = page.getByRole('tab', { name: 'Nota móvil ficticia' });
   await expect(page.getByRole('button', { name: 'Cerrar pestaña Nota móvil ficticia' })).toHaveCount(0);
   await first.click();
@@ -135,7 +142,7 @@ test('notes tabs: phone can edit, version, reopen and delete a note', async ({ p
   await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Cerrar pestaña Nota móvil ficticia' }).click();
-  const panel = await openAllNotes(page, true);
+  const panel = await openAllNotes(page);
   await expect(panel).toBeInViewport({ ratio: 1 });
   await panel.getByRole('button', { name: 'Acciones de Nota móvil ficticia' }).click();
   await page.screenshot({ path: testInfo.outputPath('05-todas-las-notas-375.png'), animations: 'disabled' });
@@ -149,7 +156,7 @@ test('notes tabs: phone can edit, version, reopen and delete a note', async ({ p
   await page.screenshot({ path: testInfo.outputPath('06-eliminar-375.png'), animations: 'disabled' });
   await confirm.getByRole('button', { name: 'Eliminar', exact: true }).click();
   await expect(first).toHaveCount(0);
-  const remaining = await openAllNotes(page, true);
+  const remaining = await openAllNotes(page);
   await expect(remaining.getByRole('button', { name: /^Nota móvil ficticia/ })).toHaveCount(0);
   await remaining.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await expect(remaining).toHaveCount(0);

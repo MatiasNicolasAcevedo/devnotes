@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, control, login, interactiveLogin, readiness, csrfHeaders, layout, logout } from './fixtures';
+import { test, expect, control, login, interactiveLogin, readiness, csrfHeaders, logout } from './fixtures';
 
-import { createTab, notesResource, saveAcknowledged } from './notes-tabs-helpers';
+import { createTab, isPhoneNotes, notesLayout, notesResource, saveAcknowledged } from './notes-tabs-helpers';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -94,7 +94,14 @@ test('CA-01: text blocks, separator, empty lines are numbered consecutively; wra
   expect(fill.height).toBeGreaterThanOrEqual(availableBottom - headerHeight - 152);
   expect(fill.bottom).toBeLessThanOrEqual(availableBottom);
   expect(fill.bottom).toBeGreaterThanOrEqual(availableBottom - fill.footerHeight - 52);
-  await expect(page.locator('.note-toolbar')).toHaveCSS('position', 'sticky');
+  if (await isPhoneNotes(page)) {
+    const toolbar = page.getByRole('toolbar', { name: 'Herramientas del editor' });
+    const bar = (await toolbar.boundingBox())!;
+    expect(bar.y).toBeGreaterThanOrEqual(fill.bottom);
+    expect(bar.y + bar.height).toBeLessThanOrEqual(availableBottom);
+  } else {
+    await expect(page.locator('.note-toolbar')).toHaveCSS('position', 'sticky');
+  }
   await expect(page.getByText(/Arrastrá la esquina inferior derecha/)).toHaveCount(0);
 
   // Verify wrap: type a long text that wraps visually but stays on one line number
@@ -114,12 +121,12 @@ test('CA-01: text blocks, separator, empty lines are numbered consecutively; wra
     await login(mPage, identity);
     await mPage.getByRole('link', { name: 'Notas', exact: true }).click();
     await expect(mPage.locator('.daily-editor-content[role="textbox"]')).toBeVisible();
-    await layout(mPage);
+    await notesLayout(mPage);
   } finally {
     await mobileContext.close();
   }
 
-  await layout(page);
+  await notesLayout(page);
   await page.getByRole('main').screenshot({ path: testInfo.outputPath('editor-dark.png') });
 });
 
@@ -169,7 +176,7 @@ test('T-020: visible link button keeps selection, opens safely, edits and clears
   await add.click();
   await expect(input).toHaveValue('');
   await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
-  await layout(page);
+  await notesLayout(page);
 });
 
 test('CA-02: select text, Mod-k link dialog, create/edit/remove link and save the version', async ({ page, browser, identity }) => {
@@ -253,7 +260,7 @@ test('CA-02: select text, Mod-k link dialog, create/edit/remove link and save th
   expect((await detail.json()).document).toEqual({
     type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'ABC-1279' }] }],
   });
-  await layout(page);
+  await notesLayout(page);
 });
 
 test('CA-03: four separator commands on Enter, widths measured against area without gutter, Backspace/Delete and undo', async ({ page, identity }) => {
@@ -306,7 +313,7 @@ test('CA-03: four separator commands on Enter, widths measured against area with
   // After undo, the last separator command should be reverted
   await page.waitForTimeout(200);
 
-  await layout(page);
+  await notesLayout(page);
 });
 
 test('flexible link: addresses without scheme persist normalized after reload', async ({ page, identity }) => {
@@ -357,7 +364,7 @@ test('flexible link: addresses without scheme persist normalized after reload', 
     await expect(link).toHaveAttribute('rel', /noopener noreferrer/);
   }
   await expect(editor).toHaveText('Sitio Ticket');
-  await layout(page);
+  await notesLayout(page);
 });
 
 test('CA-05: javascript: URL rejected; literal HTML text does not execute; reload recovers work', async ({ page, identity }) => {
@@ -426,7 +433,7 @@ test('CA-05: javascript: URL rejected; literal HTML text does not execute; reloa
   await expect(page.locator('.daily-editor-content')).toContainText('No ejecutar');
   await expect(page.locator('.daily-editor-content')).toContainText('<script>alert(1)</script>');
 
-  await layout(page);
+  await notesLayout(page);
 });
 
 test('CA-06: accounts cannot access another account’s tabs by ID or URL', async ({ page, browser, identity }) => {

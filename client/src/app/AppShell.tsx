@@ -251,11 +251,11 @@ function AppShellContent({
           <Stack
             className={phoneNotes ? 'note-phone-shell-controls' : undefined}
             direction="row"
-            spacing={desktop ? 1 : phoneNotes ? 0.25 : 0.5}
+            spacing={desktop ? 1 : phoneNotes ? 0 : 0.5}
             sx={{ ml: 'auto', flexShrink: 0, alignItems: 'center' }}
           >
             <ServerStatus compact={!desktop} />
-            {!desktop && <DemoLink />}
+            {!desktop && <DemoLink compact={phoneNotes} />}
             {phoneNotes && (
               <Box
                 ref={setNoteHeader}
