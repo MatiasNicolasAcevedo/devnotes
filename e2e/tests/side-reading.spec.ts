@@ -10,11 +10,9 @@ const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'tex
 const document = (...lines: string[]) => ({ type: 'doc', content: lines.map(paragraph) });
 
 async function openTools(page: Page, action: 'Abrir al lado' | 'Ver consulta') {
-  const tools = page.getByRole('button', { name: /^(Más herramientas|Herramientas)$/ });
+  const tools = page.getByRole('button', { name: 'Más herramientas', exact: true });
   await tools.press('Enter');
-  const choices = page.getByRole('dialog', { name: 'Herramientas' }).or(
-    page.getByRole('menu', { name: 'Más herramientas' }),
-  );
+  const choices = page.getByRole('menu', { name: 'Más herramientas' });
   const option = choices.getByText(action, { exact: true });
   await expect(option).toBeVisible();
   await option.press('Enter');
@@ -68,9 +66,11 @@ test('side reading: preserves the editor, restores consultation on reflow and op
   const writingEditor = page.getByRole('textbox', { name: 'Contenido' });
   await expect(writingEditor).toHaveAttribute('contenteditable', 'true');
   if (isMobile) {
-    await page.getByRole('button', { name: 'Herramientas', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Herramientas' }).getByText('Abrir al lado')).toHaveCount(0);
-    await expect(page.getByRole('dialog', { name: 'Herramientas' }).getByText('Ver consulta')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Más herramientas', exact: true }).click();
+    const tools = page.getByRole('menu', { name: 'Más herramientas' });
+    await expect(tools).toBeVisible();
+    await expect(tools.getByRole('menuitem', { name: 'Abrir al lado' })).toHaveCount(0);
+    await expect(tools.getByRole('menuitem', { name: 'Ver consulta' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 1280, height: viewport.height });
   }

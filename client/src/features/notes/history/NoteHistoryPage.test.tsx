@@ -201,9 +201,10 @@ afterEach(() => {
 
 it('redirige la fecha legada y agrupa, pagina, busca y filtra versiones por nota', async () => {
   const { user, router, requests } = setup('/history/2026-01-01?space=work')
-  expect(await screen.findByRole('heading', { name: 'Hoy' })).toBeVisible()
+  const list = within(await screen.findByRole('region', { name: 'Versiones guardadas' }))
+  expect(await list.findByRole('heading', { name: 'Hoy', level: 2 })).toBeVisible()
   expect(router.state.location.pathname).toBe('/history')
-  expect(screen.getByRole('heading', { name: 'Ayer' })).toBeVisible()
+  expect(list.getByRole('heading', { name: 'Ayer', level: 2 })).toBeVisible()
   expect(screen.getAllByText('Actual')).toHaveLength(2)
   expect(screen.getByText('Se borra el 12 dic')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Cargar más' }))

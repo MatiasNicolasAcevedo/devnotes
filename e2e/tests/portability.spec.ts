@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Locator, Page, Request, Response } from '@playwright/test';
 import { accountButton, control, csrfHeaders, expect, interactiveLogin, layout, readiness, test } from './fixtures';
+import { notesLayout } from './notes-tabs-helpers';
 
 // A exports current notes through the browser. Empty B restores them against the real API, database and OIDC.
 test.describe.configure({ timeout: 180_000 });
@@ -337,7 +338,7 @@ test('portability: A exports, empty B previews and imports the same data, reimpo
     await bPage.keyboard.press('Enter');
     await expect(bPage.getByText(description, { exact: true })).toBeVisible();
     await bPage.keyboard.press('Escape');
-    await layout(bPage);
+    await notesLayout(bPage);
     await bPage.getByRole('link', { name: 'Historial', exact: true }).click();
     await expect(bPage).toHaveURL(`${origin}/history?space=work`);
     await expect(bPage.getByText('Todavía no hay versiones guardadas.', { exact: true })).toBeVisible();
@@ -375,7 +376,7 @@ test('portability: A exports, empty B previews and imports the same data, reimpo
     await page.goto(`/notes/${work.id}?space=work`);
     await expect(editor).toHaveAttribute('contenteditable', 'true');
     await expectNote(editor, marker, title, reference.id);
-    await layout(page);
+    await notesLayout(page);
   } finally {
     await second.close();
     await rm(directory, { recursive: true, force: true });

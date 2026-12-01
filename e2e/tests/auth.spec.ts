@@ -26,13 +26,19 @@ test('visitor, real OIDC callback, reload and repeated login preserve the Postgr
   await expect(accountButton(page, identity)).toBeVisible();
   expect((await (await page.request.get('/api/v1/auth/me')).json()).id).toBe(id);
   expect(await control('fingerprint', identity)).toEqual(fingerprint);
-  const exposure = await page.evaluate(spaceKey => ({
+  const spaceKey = 'devnotes:last-space:' + id;
+  const tabsKey = 'devnotes.notes.tabs.v1.work';
+  const exposure = await page.evaluate(({ spaceKey, tabsKey, id }) => ({
     cookies: document.cookie.split(';').filter(Boolean).map(item => item.trim().split('=')[0]),
-    local: localStorage.length, space: localStorage.getItem(spaceKey), session: sessionStorage.length,
-  }), `devnotes:last-space:${id}`);
+    localKeys: Object.keys(localStorage).sort(),
+    space: localStorage.getItem(spaceKey),
+    tabsAreEmpty: localStorage.getItem(tabsKey) === JSON.stringify({ ids: [], active: null, recent: [], owner: id }),
+    session: sessionStorage.length,
+  }), { spaceKey, tabsKey, id });
   expect(exposure.cookies).toEqual(['XSRF-TOKEN']);
-  expect(exposure.local).toBe(1);
+  expect(exposure.localKeys).toEqual([spaceKey, tabsKey].sort());
   expect(exposure.space).toBe('work');
+  expect(exposure.tabsAreEmpty).toBe(true);
   expect(exposure.session).toBe(0);
 });
 

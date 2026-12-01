@@ -1,14 +1,12 @@
 import type { BrowserContext, CDPSession, Locator, Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { writeWork } from './daily-helpers';
+import { createTab, notesResource, saveAcknowledged } from './notes-tabs-helpers';
 import { expect, keyboardActivate, login, savedIndicator, test } from './fixtures';
 
 const title = 'Imagen a texto';
 const fixtureText = 'T-070\nERR_CONNECTION_RESET\n/src/api/fixture.ts';
 const correctedText = 'T-070 corregida\nERR_CONNECTION_RESET\n/src/api/fixture.ts';
-const date = '2026-11-18';
-const notePath = `/api/v1/daily-notes/${date}`;
 const extractionPath = '/api/v1/ocr/extractions';
 
 function fixture(name: string) {
@@ -20,17 +18,8 @@ function result(image: Locator) {
 }
 
 async function openImage(page: Page, mobile: boolean, space: string) {
-  // The diary tools now contain note actions. Image extraction still has a single entry in the navbar.
-  const tools = page.getByRole('button', { name: 'Herramientas', exact: true });
-  await expect(tools).toHaveCount(1);
-  await tools.click();
-  const noteTools = page.getByRole('dialog', { name: 'Herramientas', exact: true });
-  await expect(noteTools).toBeVisible();
-  await expect(noteTools.getByRole('link', { name: /imagen/i })).toHaveCount(0);
-  await expect(noteTools.getByRole('button', { name: /imagen|extraer texto/i })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(noteTools).toHaveCount(0);
   const link = page.getByRole('link', { name: 'Imagen', exact: true });
+  await expect(link).toHaveCount(1);
   await expect(link).toHaveAttribute('href', `/image?space=${space}`);
   if (mobile) await link.tap();
   else await keyboardActivate(page, 'link', 'Imagen');
@@ -38,6 +27,22 @@ async function openImage(page: Page, mobile: boolean, space: string) {
   await expect(link).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('button', { name: `Espacio: ${space === 'work' ? 'Trabajo' : 'Personal'}` })).toBeVisible();
   return page.getByRole('main');
+}
+
+async function createOcrNote(page: Page, text: string) {
+  const editor = await createTab(page, 'Nota para probar Imagen');
+  await page.getByRole('button', { name: 'Más herramientas', exact: true }).click();
+  const tools = page.getByRole('menu', { name: 'Más herramientas' });
+  await expect(tools).toBeVisible();
+  await expect(tools.getByRole('link', { name: /imagen/i })).toHaveCount(0);
+  await expect(tools.getByRole('menuitem', { name: /imagen|extraer texto/i })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(tools).toHaveCount(0);
+  const saving = saveAcknowledged(page);
+  await editor.fill(text);
+  const saved = await saving;
+  expect(saved.status()).toBe(200);
+  return { editor, path: notesResource(page), saved: await saved.json() };
 }
 
 function observeOcr(page: Page) {
@@ -49,7 +54,7 @@ function observeOcr(page: Page) {
       extractions.push(url.searchParams.get('space') ?? '');
     }
     if (['PUT', 'POST', 'PATCH', 'DELETE'].includes(request.method()) &&
-        url.pathname.startsWith('/api/v1/daily-')) {
+        /^\/api\/spaces\/[^/]+\/(?:free-notes|note-versions)(?:\/|$)/.test(url.pathname)) {
       writes.push(url.pathname);
     }
   });
@@ -190,18 +195,17 @@ async function checkDrops(zone: Locator, image: Locator) {
 async function desktopJourney(page: Page, context: BrowserContext, identity: string) {
   await page.setViewportSize({ width: 400, height: 768 });
   await login(page, identity);
-  await page.goto(`/notes/${date}?space=work`);
+  await page.goto('/notes?space=work');
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost' });
-  const editor = page.getByRole('textbox', { name: 'Editor de nota diaria' });
   const note = 'Borrador ficticio';
-  await writeWork(page, date, note);
+  const { editor, path: notePath } = await createOcrNote(page, note);
   const traffic = observeOcr(page);
   const saveEdit = page.waitForResponse(response =>
     new URL(response.url()).pathname === notePath && response.request().method() === 'PUT');
   await editor.press('End');
   await page.keyboard.insertText(' pendiente');
   const image = await openImage(page, false, 'work');
-  // Ir a Imagen mientras está pendiente la edición deja que el diario guarde antes de salir.
+  // Navegar a Imagen espera a que se reconozca el guardado pendiente de la nota.
   const saved = await saveEdit;
   expect(saved.status()).toBe(200);
   const savedNote = await saved.json();
@@ -284,7 +288,7 @@ async function desktopJourney(page: Page, context: BrowserContext, identity: str
   await expect(editor).toHaveText(`${note} pendiente`);
   await expect(savedIndicator(page)).toBeVisible();
   expect(traffic.writes).toEqual([notePath]);
-  const persisted = await page.request.get(`${notePath}?space=work`);
+  const persisted = await page.request.get(notePath);
   expect(persisted.status()).toBe(200);
   expect(await persisted.json()).toEqual(savedNote);
 
@@ -304,10 +308,10 @@ async function desktopJourney(page: Page, context: BrowserContext, identity: str
 
 async function mobileJourney(page: Page, context: BrowserContext, identity: string) {
   await login(page, identity);
-  await page.goto(`/notes/${date}?space=personal`);
+  await page.goto('/notes?space=personal');
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost' });
   const note = 'Borrador Personal ficticio';
-  const savedNote = await writeWork(page, date, note);
+  const { editor, path: notePath, saved: savedNote } = await createOcrNote(page, note);
   const traffic = observeOcr(page);
   const image = await openImage(page, true, 'personal');
   const chooser = page.waitForEvent('filechooser');
@@ -352,14 +356,14 @@ async function mobileJourney(page: Page, context: BrowserContext, identity: stri
   await cdp.detach();
   await page.goBack();
   await expect(page.getByRole('heading', { name: title, exact: true })).toHaveCount(0);
-  await expect(page.getByRole('textbox', { name: 'Editor de nota diaria' })).toHaveText(note);
+  await expect(editor).toHaveText(note);
   expect(traffic.writes).toEqual([]);
-  const persisted = await page.request.get(`${notePath}?space=personal`);
+  const persisted = await page.request.get(notePath);
   expect(persisted.status()).toBe(200);
   expect(await persisted.json()).toEqual(savedNote);
 }
 
-test('screenshot OCR: extract through the proxy, edit and return to the daily note', async ({
+test('screenshot OCR: extract through the proxy, edit and return to the note', async ({
   page, context, identity, isMobile,
 }) => {
   await (isMobile ? mobileJourney : desktopJourney)(page, context, identity);

@@ -13,7 +13,7 @@ export const taskPrefix = (checked?: boolean) => (checked ? '[x] ' : '[ ] ')
 
 export function noteDocumentLines(
   document: FreeNoteDocument,
-  label = (_id: string) => '[Referencia]',
+  label: (id: string) => string = () => '[Referencia]',
 ): string[] {
   return document.content.flatMap((block) => {
     switch (block.type) {

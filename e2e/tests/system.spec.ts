@@ -4,32 +4,31 @@ test.describe.configure({ timeout: 90_000 });
 
 test('T-050: visitor navigation fits on one row while readiness is pending', async ({ page }) => {
   const readinessPath = '**/actuator/health/readiness';
-  const { promise, resolve } = Promise.withResolvers<void>();
-  // Demorar el request real hasta terminar las mediciones, sin reemplazar la respuesta del servidor.
-  await page.route(readinessPath, async route => {
-    await promise;
-    await route.continue();
-  });
-  try {
-    await page.goto('/');
-    const banner = page.getByRole('banner');
-    const nav = page.getByRole('navigation', { name: 'Navegación principal' });
-    const connecting = serverStatus(page, 'Conectando con el servidor');
-    const login = banner.getByRole('link', { name: 'Ingresar', exact: true });
-    const brand = banner.getByRole('link', { name: 'DevNotes', exact: true });
-    // T-097: Demo va fuera de «Navegación principal»: tras las pestañas en escritorio, antes del estado en móvil.
-    const demo = banner.getByRole('link', { name: 'Demo', exact: true });
-    // T-100: un solo orden en todos los anchos.
-    const tabs = ['Notas', 'Referencias', 'Voz', 'Imagen', 'Historial'];
+  const banner = page.getByRole('banner');
+  const nav = page.getByRole('navigation', { name: 'Navegación principal' });
+  const connecting = serverStatus(page, 'Conectando con el servidor');
+  const login = banner.getByRole('link', { name: 'Ingresar', exact: true });
+  const brand = banner.getByRole('link', { name: 'DevNotes', exact: true });
+  // Demo va fuera de la navegación principal, tras las pestañas en escritorio y tras el estado en móvil.
+  const demo = banner.getByRole('link', { name: 'Demo', exact: true });
+  const tabs = ['Notas', 'Referencias', 'Voz', 'Imagen', 'Historial'];
 
-    for (const width of [360, 375, 390, 767, 768, 1280]) {
-      await test.step(`${width} px`, async () => {
-        await page.setViewportSize({ width, height: 800 });
+  for (const width of [360, 375, 390, 767, 768, 1280]) {
+    await test.step(`${width} px`, async () => {
+      await page.setViewportSize({ width, height: 800 });
+      const { promise, resolve } = Promise.withResolvers<void>();
+      // Cada ancho empieza con una solicitud real nueva, dentro del plazo normal de readiness.
+      await page.route(readinessPath, async route => {
+        await promise;
+        await route.continue();
+      }, { times: 1 });
+      try {
+        await page.goto('/');
         const narrow = width < 768;
         await expect(brand).toHaveCount(0);
         await expect(connecting).toHaveText(narrow ? '' : 'Conectando');
         const links = tabs.map(name => nav.getByRole('link', { name, exact: true }));
-        const controls = [...(narrow ? [] : links), demo, connecting, login];
+        const controls = narrow ? [connecting, demo, login] : [...links, demo, connecting, login];
         await expect(nav.getByRole('link')).toHaveText(tabs);
         if (narrow) {
           const main = (await page.getByRole('main').boundingBox())!;
@@ -43,10 +42,12 @@ test('T-050: visitor navigation fits on one row while readiness is pending', asy
         const bar = (await banner.boundingBox())!;
         // T-081: la ruta índice abre Notas, cuya barra compacta mide 48 px (56 px en las demás pantallas).
         expect(bar.height).toBe(48);
-        let previousRight = -1;
-        for (const control of controls) {
+        const bounds = await Promise.all(controls.map(async control => {
           await expect(control).toBeVisible();
-          const { x, y, width: controlWidth, height } = (await control.boundingBox())!;
+          return (await control.boundingBox())!;
+        }));
+        let previousRight = -1;
+        for (const { x, y, width: controlWidth, height } of bounds) {
           expect(x, 'Horizontal separation from previous control').toBeGreaterThan(previousRight);
           previousRight = x + controlWidth;
           expect(previousRight).toBeLessThanOrEqual(width);
@@ -54,12 +55,13 @@ test('T-050: visitor navigation fits on one row while readiness is pending', asy
           expect(y + height).toBeLessThanOrEqual(bar.y + bar.height);
           expect(Math.abs(y + height / 2 - (bar.y + bar.height / 2))).toBeLessThan(1);
         }
-      });
-    }
-  } finally {
-    resolve();
+      } finally {
+        resolve();
+      }
+      await returnToForeground(page);
+      await expect(serverStatus(page, 'Servidor conectado')).toBeVisible();
+    });
   }
-  await expect(serverStatus(page, 'Servidor conectado')).toBeVisible();
 });
 
 test('T-064: selector y navegación responden con la sesión real', async ({ page, identity, isMobile }) => {
@@ -115,7 +117,7 @@ test('T-064: selector y navegación responden con la sesión real', async ({ pag
   const changed = banner.getByRole('button', { name: 'Espacio: Personal' });
   await expect(changed).toBeFocused();
   await expect(changed).toHaveCSS('color', 'rgb(196, 181, 253)');
-  await expect(page).toHaveURL(/\/notes\/\d{4}-\d{2}-\d{2}\?space=personal$/);
+  await expect(page).toHaveURL('http://localhost/notes?space=personal');
 
   // Los acentos sobre la superficie especificada superan 4,5:1 también con el fondo tenue en hover.
   const luminance = (color: string) => {

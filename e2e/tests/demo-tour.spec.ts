@@ -8,6 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { control, expect, keyboardActivate, notesUrl, readiness, savedIndicator, test } from './fixtures';
+import { notesResource } from './notes-tabs-helpers';
 import { fakeMicrophone, prepareVoiceContext } from '../fixtures/voice-fixture';
 
 const PACING = '/artifacts/control/demo-pacing.json';
@@ -24,9 +25,9 @@ test.use({ actionTimeout: 60_000 });
 
 const CHAPTERS: Record<string, [string, string]> = {
   C1: ['Ingreso', 'Cuenta ficticia y espacios'],
-  C2: ['Diario', 'Escribir, enlazar, separar y versionar'],
+  C2: ['Notas', 'Escribir, enlazar, separar y versionar'],
   C3: ['Referencias', 'Elementos propios y lectura al lado'],
-  C4: ['Libres', 'Listas, títulos, negrita y código'],
+  C4: ['Formato de notas', 'Listas, títulos, negrita y código'],
   C5: ['Voz', 'Grabar, revisar y guardar'],
   C6: ['Imagen', 'De una captura a texto'],
   C7: ['IA', 'Proveedor, fragmento y respuesta'],
@@ -41,14 +42,9 @@ const yesterdayLines = [
 const tomorrow = 'Mañana: retomar la prueba de carga';
 const todayLine = 'Hoy: desplegado en staging, falta la prueba de humo';
 const reference = { title: 'Runbook de despliegue', description: 'kubectl rollout status deploy/api -n staging' };
+const mainTitle = 'Seguimiento del despliegue';
 const freeTitle = 'Checklist de despliegue';
 const sql = "SELECT id, estado\nFROM despliegues\nWHERE entorno = 'staging';";
-
-function isoDay(offset: number) {
-  const day = new Date();
-  day.setDate(day.getDate() + offset);
-  return [day.getFullYear(), String(day.getMonth() + 1).padStart(2, '0'), String(day.getDate()).padStart(2, '0')].join('-');
-}
 
 /**
  * Cursor visible solo al grabar: sigue los eventos reales del mouse y marca cada clic. No intercepta eventos.
@@ -201,12 +197,12 @@ async function providerLogin(page: Page, tl: Timeline, subject: string, name: st
   await tl.click(page.getByRole('button', { name: 'Sign-in', exact: true }));
   await expect(page).toHaveURL(notesUrl);
   await expect(page.getByRole('button', { name: `Cuenta de ${name}`, exact: true })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Contenido' })).toHaveAttribute('contenteditable', 'true');
+  await expect(page.getByText('Todavía no hay notas', { exact: true })).toBeVisible();
   await page.waitForTimeout(capture ? 600 : 0);
   tl.cut(false);
 }
 
-/** Espera que el autoguardado del diario termine: debounce de 700 ms y «Guardado» estable. */
+/** Espera que el autoguardado de la nota termine: debounce de 700 ms y «Guardado» estable. */
 async function settle(page: Page) {
   await page.waitForTimeout(900);
   await expect(savedIndicator(page)).toBeVisible();
@@ -258,16 +254,33 @@ async function selectParagraph(editor: Locator, index: number) {
   }, index);
 }
 
-test('demo tour: every delivered feature from an empty day to the restored backup', async ({ page, context, identity }, info) => {
+test('demo tour: every delivered feature from an empty account to the restored backup', async ({ page, context, identity }, info) => {
   await prepareVoiceContext(context);
   await control('reference-login');
   await readiness(page);
   const tl = new Timeline(page, info);
   const nav = page.getByRole('navigation', { name: 'Navegación principal' });
   const editor = page.getByRole('textbox', { name: 'Contenido' });
-  const yesterday = isoDay(-1);
-  const today = isoDay(0);
-  const short = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  const tab = (title: string) => page.getByRole('tab', { name: title, exact: true });
+  const allNotes = page.getByRole('dialog', { name: 'Todas las notas' });
+  const openAllNotes = async () => {
+    await tl.click(page.getByRole('button', { name: /^Todas las notas/ }));
+    await expect(allNotes).toBeVisible();
+  };
+  const openNote = async (title: string) => {
+    await openAllNotes();
+    await tl.click(allNotes.getByText(title, { exact: true }));
+    await expect(tab(title)).toHaveAttribute('aria-selected', 'true');
+  };
+  const createNote = async (title: string) => {
+    await tl.click(page.getByRole('button', { name: 'Nueva nota', exact: true }));
+    const input = page.getByRole('textbox', { name: 'Título', exact: true });
+    await expect(input).toBeFocused();
+    await typeSlow(page, title);
+    await input.press('Enter');
+    await expect(tab(title)).toHaveAttribute('aria-selected', 'true');
+    await expect(editor).toHaveAttribute('contenteditable', 'true');
+  };
 
   await page.goto('/login');
   await expect(page.getByRole('heading', { level: 1, name: 'Ingresar a DevNotes' })).toBeVisible();
@@ -283,7 +296,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
   await tl.scene('S02-ingreso', async () => {
     await tl.beat(1200);
     await providerLogin(page, tl, `e2e-ai-${identity}`, 'Ana Ejemplo');
-    await expect(savedIndicator(page)).toBeVisible();
+    await expect(page.getByText('Todavía no hay notas', { exact: true })).toBeVisible();
   });
   await tl.scene('S03-navegacion', async () => {
     for (const name of ['Notas', 'Referencias', 'Voz', 'Imagen', 'Historial']) {
@@ -309,15 +322,10 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await expect(page.getByRole('button', { name: 'Espacio: Trabajo', exact: true })).toBeVisible();
   });
 
-  // ---------- C2 · Diario ----------
+  // ---------- C2 · Notas ----------
   await tl.chapter('C2');
   await tl.scene('S05-fecha', async () => {
-    await tl.click(page.getByRole('button', { name: `Cambiar fecha (${short(today)})` }));
-    await tl.beat(900);
-    await page.getByLabel('Fecha', { exact: true }).fill(yesterday);
-    await expect(page).toHaveURL(`http://localhost/notes/${yesterday}?space=work`);
-    await expect(editor).toHaveAttribute('contenteditable', 'true');
-    await expect(page.getByRole('button', { name: `Cambiar fecha (${short(yesterday)})` })).toBeVisible();
+    await createNote(mainTitle);
   });
   await tl.scene('S06-escribir', async () => {
     await tl.click(editor);
@@ -367,20 +375,16 @@ test('demo tour: every delivered feature from an empty day to the restored backu
   });
   await tl.scene('S09-version', async () => {
     await settle(page);
-    const saved = page.waitForResponse(r => new URL(r.url()).pathname === `/api/v1/daily-notes/${yesterday}/version` && r.request().method() === 'POST');
+    const path = notesResource(page) + '/versions';
+    const saved = page.waitForResponse(r => new URL(r.url()).pathname === path && r.request().method() === 'POST');
     await tl.click(page.getByRole('button', { name: 'Guardar versión', exact: true }));
-    expect((await saved).status()).toBe(200);
-    await expect(page.getByText('Versión guardada correctamente.', { exact: true })).toBeVisible();
+    expect((await saved).status()).toBe(201);
+    await expect(page.getByText(/^Versión guardada/)).toBeVisible();
   });
   await tl.scene('S10-copiar-anterior', async () => {
-    await tl.click(page.getByRole('link', { name: 'Hoy', exact: true }));
-    await expect(page).toHaveURL(new RegExp(`/notes/${today}\\?space=work$`));
-    const copy = page.getByRole('button', { name: /^Copiar nota del / });
-    await expect(copy).toBeVisible();
-    await tl.beat(1800);
-    const copied = page.waitForResponse(r => new URL(r.url()).pathname === `/api/v1/daily-notes/${today}/copy-previous` && r.request().method() === 'POST');
-    await tl.click(copy);
-    expect((await copied).ok()).toBe(true);
+    await tl.click(page.getByRole('button', { name: 'Cerrar pestaña ' + mainTitle, exact: true }));
+    await expect(tab(mainTitle)).toHaveCount(0);
+    await openNote(mainTitle);
     await expect(editor).toContainText(yesterdayLines[0]);
     await expect(savedIndicator(page)).toBeVisible();
   });
@@ -397,7 +401,9 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await tl.click(nav.getByRole('link', { name: 'Historial', exact: true }));
     await expect(page).toHaveURL('http://localhost/history?space=work');
     await tl.beat(1200);
-    await tl.click(page.getByRole('link', { name: new RegExp(yesterday.split('-').reverse().join('/')) }));
+    await tl.click(page.getByRole('region', { name: 'Versiones guardadas' })
+      .getByRole('button', { name: new RegExp(mainTitle) }));
+    await tl.click(page.getByRole('button', { name: 'Solo esta versión', exact: true }));
     const readOnly = page.getByRole('textbox', { name: 'Versión de solo lectura' });
     await expect(readOnly).toContainText(yesterdayLines[1]);
     await expect(readOnly).toHaveAttribute('contenteditable', 'false');
@@ -460,16 +466,14 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await expect(editor).toContainText(todayLine);
   });
 
-  // ---------- C4 · Libres ----------
+  // ---------- C4 · Formato de notas ----------
   await tl.chapter('C4');
   await tl.scene('S17-libres-crear', async () => {
     await tl.click(page.getByRole('button', { name: 'Cerrar consulta' }));
     await tl.click(page.getByRole('link', { name: 'Notas', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Notas' })).toBeVisible();
     await tl.beat(700);
-    await tl.click(page.getByRole('button', { name: 'Nueva nota' }));
-    await tl.click(page.getByRole('textbox', { name: 'Título' }));
-    await typeSlow(page, freeTitle);
+    await createNote(freeTitle);
     await tl.click(page.getByRole('textbox', { name: 'Contenido' }));
     for (const [index, line] of ['Antes de desplegar', 'Congelar merges', 'Correr migraciones', 'Prueba de humo'].entries()) {
       if (index) await page.keyboard.press('Enter');
@@ -527,18 +531,21 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(sql);
   });
   await tl.scene('S21-libres-guardar', async () => {
-    await tl.click(page.getByRole('button', { name: 'Guardar', exact: true }));
-    await expect(page.getByRole('heading', { name: 'Editar nota' })).toBeVisible();
-    await tl.beat(600);
-    await tl.click(page.getByRole('link', { name: 'Notas', exact: true }));
-    await expect(page.getByRole('tab', { name: freeTitle, exact: true })).toBeVisible();
+    await settle(page);
+    await tl.click(page.getByRole('button', { name: 'Cerrar pestaña ' + freeTitle, exact: true }));
+    await expect(tab(freeTitle)).toHaveCount(0);
+    await openNote(freeTitle);
+    await expect(editor).toContainText('Congelar merges');
     await tl.beat(900);
-    await tl.click(page.getByRole('button', { name: `Borrar ${freeTitle}` }));
+    await openAllNotes();
+    await tl.click(allNotes.getByRole('button', { name: 'Eliminar ' + freeTitle, exact: true }));
     const deletion = page.getByRole('alertdialog', { name: `¿Eliminar «${freeTitle}»?` });
     await expect(deletion).toBeVisible();
     await tl.beat(1400);
     await tl.click(deletion.getByRole('button', { name: 'Cancelar', exact: true }));
-    await expect(page.getByRole('tab', { name: freeTitle, exact: true })).toBeVisible();
+    await expect(deletion).toBeHidden();
+    if (await allNotes.isVisible()) await page.keyboard.press('Escape');
+    await expect(tab(freeTitle)).toBeVisible();
   });
 
   // ---------- C5 · Voz ----------
@@ -618,6 +625,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
   });
   await tl.scene('S27-ia-fragmento', async () => {
     await tl.click(nav.getByRole('link', { name: 'Notas', exact: true }));
+    await tl.click(tab(mainTitle));
     await expect(editor).toContainText(yesterdayLines[1]);
     await settle(page);
     await tl.move(editor.locator('p').nth(1));
@@ -645,11 +653,10 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await tl.click(page.getByRole('button', { name: 'Añadir fragmento' }));
     const dialog = page.getByRole('dialog', { name: 'Añadir fragmento' });
     await tl.beat(700);
-    await dialog.getByLabel('Origen').selectOption('free');
     await tl.beat(600);
     await dialog.getByLabel('Nota guardada').selectOption({ label: freeTitle });
     const stored = dialog.getByRole('textbox', { name: 'Texto guardado' });
-    await expect(stored).toContainText('Congelar merges');
+    await expect(stored).toHaveValue(/Congelar merges/);
     await stored.focus();
     await stored.press('Control+a');
     await tl.beat(700);
@@ -681,7 +688,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
     await expect(page.getByRole('heading', { level: 1, name: 'Ingresar a DevNotes' })).toBeVisible();
     await tl.beat(700);
     await providerLogin(page, tl, `e2e-${randomUUID()}`, 'Bruno Ejemplo');
-    await expect(editor).toHaveText('');
+    await expect(page.getByText('Todavía no hay notas', { exact: true })).toBeVisible();
   });
   await tl.scene('S32-importar-vista', async () => {
     await tl.click(page.getByRole('button', { name: 'Cuenta de Bruno Ejemplo', exact: true }));
@@ -706,10 +713,11 @@ test('demo tour: every delivered feature from an empty day to the restored backu
   });
   await tl.scene('S34-recuperado', async () => {
     await tl.click(nav.getByRole('link', { name: 'Notas', exact: true }));
-    await expect(editor).toContainText(todayLine);
+    await openNote(freeTitle);
+    await expect(editor).toContainText('Congelar merges');
     await tl.beat(1100);
-    await tl.click(page.getByRole('link', { name: 'Notas', exact: true }));
-    await expect(page.getByRole('tab', { name: freeTitle, exact: true })).toBeVisible();
+    await openNote(mainTitle);
+    await expect(editor).toContainText(todayLine);
     await tl.beat(900);
     await tl.click(nav.getByRole('link', { name: 'Voz', exact: true }));
     await expect(page.getByRole('region', { name: 'Notas guardadas' })).toContainText('job nocturno');
@@ -734,7 +742,7 @@ test('demo tour: every delivered feature from an empty day to the restored backu
   });
   await tl.scene('S36-movil-herramientas', async () => {
     await tl.click(page.getByRole('button', { name: 'Más herramientas', exact: true }));
-    const tools = page.getByRole('dialog', { name: 'Herramientas' });
+    const tools = page.getByRole('menu', { name: 'Más herramientas' });
     await expect(tools).toBeVisible();
     await tl.beat(1500);
     await page.keyboard.press('Escape');

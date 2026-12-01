@@ -104,7 +104,7 @@ async function checkFreeNoteRestore(
     await readiness(restored);
     expect(await login(restored, restoreIdentity, 'interactive')).not.toBe(sourceUser);
     const file = {
-      name: 'notas-libres-v4.xlsx',
+      name: 'notas-v5.xlsx',
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       buffer: await workbook.body(),
     };
@@ -113,7 +113,7 @@ async function checkFreeNoteRestore(
       headers, multipart: { file },
     });
     expect(preview.status()).toBe(200);
-    expect(await preview.json()).toMatchObject({ version: 4, accountEmpty: true, counts: { freeNotes: 1 } });
+    expect(await preview.json()).toMatchObject({ version: 5, accountEmpty: true, counts: { freeNotes: 1 } });
     const result = await restored.request.post('/api/v1/portability/imports', {
       headers, multipart: { file },
     });
@@ -126,7 +126,7 @@ async function checkFreeNoteRestore(
   }
 }
 
-restoreTest('free-notes: lists support editing, clipboard, reload and XLSX v4 restore', async ({
+restoreTest('free-notes: lists support editing, clipboard, reload and XLSX v5 restore', async ({
   page, context, browser, identity, isMobile, oidcMode,
 }) => {
   const sourceUser = await login(page, identity, oidcMode);
@@ -252,7 +252,7 @@ restoreTest('free-notes: lists support editing, clipboard, reload and XLSX v4 re
   });
 });
 
-restoreTest('free-notes: code blocks preserve clipboard, undo and XLSX v4', async ({
+restoreTest('free-notes: code blocks preserve clipboard, undo and XLSX v5', async ({
   page, context, browser, identity, isMobile, oidcMode,
 }) => {
   const width = isMobile ? 320 : 768;
@@ -481,7 +481,7 @@ test('free-notes: headings preserve selection, lists, code and reload', async ({
   }
 });
 
-restoreTest('free-notes: headings and bold restore from XLSX v4', async ({ page, browser, identity, oidcMode }) => {
+restoreTest('free-notes: headings and bold restore from XLSX v5', async ({ page, browser, identity, oidcMode }) => {
   const sourceUser = await login(page, identity, oidcMode);
   const title = 'T-084 restauración ficticia';
   const text = (value: string) => ({ type: 'text', text: value });

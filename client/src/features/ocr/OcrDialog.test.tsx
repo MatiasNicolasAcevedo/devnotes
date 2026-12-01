@@ -13,7 +13,9 @@ import { authQueryKeys } from '../auth/api'
 const CAPABILITIES = '/api/v1/ocr/capabilities'
 const EXTRACTIONS = '/api/v1/ocr/extractions'
 const IMAGE_TEXTS = '/api/spaces/:space/image-texts'
-const DATE = '2026-11-15'
+const NOTE_ID = '01900000-0000-7000-8000-000000000002'
+const NOTES = '/api/spaces/:space/free-notes'
+const NOTE_TIME = '2026-11-15T10:00:00Z'
 const TITLE = 'Imagen a texto'
 const TEXT = 'T-055\nERR_CONNECTION_RESET\n/src/api/foo-bar.ts'
 const png = new File(['png ficticio'], 'captura.png', { type: 'image/png' })
@@ -41,36 +43,36 @@ function Navigation({ onReady }: { onReady: (navigate: NavigateFunction) => void
   return <AppRoutes />
 }
 
-async function notes({ available = true, route = `/notes/${DATE}?space=work` } = {}) {
+async function notes({ available = true, route = `/notes/${NOTE_ID}?space=work` } = {}) {
   const auth = installAuthBackend({ user: buildAuthUser() })
   const capability = vi.fn()
+  const summary = { id: NOTE_ID, title: 'Nota ficticia', revision: 1, updatedAt: NOTE_TIME }
   server.use(
     mock.get(IMAGE_TEXTS, () => HttpResponse.json({ items: [], next: null })),
     mock.get(CAPABILITIES, ({ request }) => {
       capability(new URL(request.url).search)
       return HttpResponse.json({ available })
     }),
-    mock.get('/api/v1/daily-notes/:date', ({ params }) =>
+    mock.get(NOTES, () => HttpResponse.json({ items: [summary], next: null })),
+    mock.get(`${NOTES}/${NOTE_ID}`, () =>
       HttpResponse.json({
-        id: '01900000-0000-7000-8000-000000000002',
-        date: params.date,
-        content: {
+        ...summary,
+        createdAt: NOTE_TIME,
+        document: {
           type: 'doc',
           content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Borrador' }] }],
         },
-        revision: 1,
-        updatedAt: `${DATE}T10:00:00Z`,
       }),
     ),
-    mock.get('/api/v1/daily-notes', () =>
-      HttpResponse.json({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 1 }),
+    mock.get('/api/spaces/:space/note-versions', () =>
+      HttpResponse.json({ items: [], nextCursor: null }),
     ),
   )
   const navigation = deferred<NavigateFunction>()
   const view = renderWithProviders(<Navigation onReady={navigation.resolve} />, { route })
   const navigate = await navigation.promise
   const trigger = await screen.findByRole('link', { name: 'Imagen' })
-  const editor = await screen.findByLabelText('Editor de nota diaria')
+  const editor = await screen.findByRole('textbox', { name: 'Contenido' })
   await waitFor(() => expect(editor).toHaveTextContent('Borrador'))
   return { ...view, auth, capability, navigate, trigger, editor }
 }
@@ -217,7 +219,7 @@ describe('Imagen a texto', () => {
   it('muestra la disponibilidad en el espacio activo y no permite extraer cuando está deshabilitada', async () => {
     const post = vi.fn(() => HttpResponse.json({ text: TEXT }))
     server.use(mock.post(EXTRACTIONS, post))
-    const view = await notes({ available: false, route: `/notes/${DATE}?space=personal` })
+    const view = await notes({ available: false, route: `/notes/${NOTE_ID}?space=personal` })
     expect(view.capability).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'Herramientas' })).not.toBeInTheDocument()
     view.trigger.focus()
@@ -414,7 +416,7 @@ describe('Imagen a texto', () => {
     expect(clipboard).toHaveBeenCalledTimes(2)
     await act(() => view.navigate(-1))
     expect(screen.queryByRole('heading', { name: TITLE })).not.toBeInTheDocument()
-    expect(await screen.findByLabelText('Editor de nota diaria')).toHaveTextContent('Borrador')
+    expect(await screen.findByRole('textbox', { name: 'Contenido' })).toHaveTextContent('Borrador')
     expect(revokeUrl).toHaveBeenCalledExactlyOnceWith('blob:captura')
   })
 
@@ -526,7 +528,7 @@ describe('Imagen a texto', () => {
         else view.auth.expireSession()
         act(() => view.queryClient.setQueryData(authQueryKeys.session, user))
       } else {
-        const path = change === 'ruta' ? '/notes/2026-11-14?space=work' : '/image?space=personal'
+        const path = change === 'ruta' ? `/notes/${NOTE_ID}?space=work` : '/image?space=personal'
         await act(() => view.navigate(path))
       }
       try {

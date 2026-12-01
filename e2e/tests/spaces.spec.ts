@@ -16,13 +16,15 @@ const refs = '/api/v1/reference-items';
 const voice = '/api/v1/voice-notes';
 const previewPath = '/api/v1/portability/import-preview';
 const imports = '/api/v1/portability/imports';
-const collections = [refs, daily, versions, voice];
+const noteCollection = (space: Space) => `/api/spaces/${space}/free-notes`;
+const versionCollection = (space: Space) => `/api/spaces/${space}/note-versions`;
 const names = { work: 'Trabajo', personal: 'Personal' };
 type Space = keyof typeof names;
 const spaces = ['work', 'personal'] as const;
-const none = { references: 0, dailyNotes: 0, dailyVersions: 0, voiceNotes: 0 };
-const one = { references: 1, dailyNotes: 1, dailyVersions: 1, voiceNotes: 1 };
-const two = { references: 2, dailyNotes: 2, dailyVersions: 2, voiceNotes: 2 };
+const none = { references: 0, freeNotes: 0, noteVersions: 0, voiceNotes: 0 };
+const importedSpace = { references: 1, freeNotes: 1, noteVersions: 0, voiceNotes: 1 };
+const backupCounts = { references: 2, freeNotes: 2, imageTexts: 0, voiceNotes: 2 };
+const spaceBackupCounts = { references: 1, freeNotes: 1, imageTexts: 0, voiceNotes: 1 };
 
 function scoped(path: string, space: Space) {
   return path + (path.includes('?') ? '&' : '?') + 'space=' + space;
@@ -96,25 +98,24 @@ function noteContent(text: string, ...ids: string[]) {
   };
 }
 
-async function putNote(page: Page, space: Space, text: string, expectedRevision = 0, ids: string[] = []) {
-  return page.request.put(scoped(daily + '/' + date, space), {
+async function createNote(page: Page, space: Space, text: string, ids: string[] = []) {
+  const result = await page.request.post(noteCollection(space), {
     headers: await csrfHeaders(page),
-    data: { content: noteContent(text, ...ids), expectedRevision },
+    data: {
+      attemptId: '01918f5e-d001-7000-8000-000000000121',
+      title: 'Nota de ' + names[space],
+      document: noteContent(text, ...ids),
+    },
   });
+  expect(result.status()).toBe(201);
+  return result.json();
 }
 
 async function counts(page: Page, space: Space) {
-  const [references, dailyNotes, dailyVersions, voiceNotes] = await Promise.all(
-    collections.map(async path => (await json(page, scoped(path, space))).totalElements),
-  );
-  return { references, dailyNotes, dailyVersions, voiceNotes };
-}
-
-async function activeCounts(page: Page, space: Space) {
   const [references, freeNotes, noteVersions, voiceNotes] = await Promise.all([
     json(page, scoped(refs, space)),
-    json(page, `/api/spaces/${space}/free-notes`),
-    json(page, `/api/spaces/${space}/note-versions`),
+    json(page, noteCollection(space)),
+    json(page, versionCollection(space)),
     json(page, scoped(voice, space)),
   ]);
   return {
@@ -193,7 +194,9 @@ test('spaces: SP-01/SP-04/SP-10 independent notes, snapshots and retired API', a
   expect((await page.request.get(paths.work.replace('/work/', '/personal/'))).status()).toBe(404);
 
   // T-106 retiró el Diario. Los espacios inválidos se comprueban en la API de Notas.
-  expect((await putNote(page, 'work', 'Cliente anterior')).status()).toBe(404);
+  expect((await page.request.put(scoped(daily + '/' + date, 'work'), {
+    headers: await csrfHeaders(page), data: { content: noteContent('Cliente anterior'), expectedRevision: 0 },
+  })).status()).toBe(404);
   for (const path of [daily, daily + '/' + date, versions, versions + '/' + date]) {
     expect((await page.request.get(path)).status()).toBe(404);
     expect((await page.request.get(scoped(path, 'work'))).status()).toBe(404);
@@ -268,15 +271,15 @@ test('spaces: SP-03/SP-04/SP-10 reference picker, voice and second actor stay is
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   expect((await voiceUpdate).status()).toBe(200);
   await expect(page.getByText('Nota guardada correctamente.')).toBeVisible();
-  expect((await activeCounts(page, 'personal')).voiceNotes).toBe(1);
-  expect((await activeCounts(page, 'work')).voiceNotes).toBe(1);
+  expect((await counts(page, 'personal')).voiceNotes).toBe(1);
+  expect((await counts(page, 'work')).voiceNotes).toBe(1);
 
   const second = await browser.newContext({ baseURL: origin, viewport: page.viewportSize()! });
   try {
     const other = await second.newPage();
     expect(await interactiveLogin(other, randomUUID())).not.toBe(owner);
     for (const space of spaces) {
-      expect(await activeCounts(other, space)).toEqual({ references: 0, freeNotes: 0, noteVersions: 0, voiceNotes: 0 });
+      expect(await counts(other, space)).toEqual({ references: 0, freeNotes: 0, noteVersions: 0, voiceNotes: 0 });
     }
 
     const targets = [
@@ -304,7 +307,7 @@ test('spaces: SP-03/SP-04/SP-10 reference picker, voice and second actor stay is
     const absent = await other.request.get(personalNote);
     expect(absent.status()).toBe(404);
     expect(await absent.json()).not.toHaveProperty('document');
-    expect((await activeCounts(other, 'personal')).freeNotes).toBe(0);
+    expect((await counts(other, 'personal')).freeNotes).toBe(0);
     expect((await other.request.post(personalNote + '/versions', {
       headers: await csrfHeaders(other), data: { expectedRevision: stored.revision + 1 },
     })).status()).toBe(404);
@@ -318,7 +321,7 @@ test('spaces: SP-03/SP-04/SP-10 reference picker, voice and second actor stay is
     await page.getByRole('button', { name: 'Eliminar Runbook Personal editado' }).click();
     await page.getByRole('button', { name: 'Confirmar eliminación' }).click();
     expect((await deletedRef).status()).toBe(204);
-    expect(await activeCounts(page, 'personal')).toEqual({ references: 0, freeNotes: 1, noteVersions: 1, voiceNotes: 0 });
+    expect(await counts(page, 'personal')).toEqual({ references: 0, freeNotes: 1, noteVersions: 1, voiceNotes: 0 });
     expect(await json(page, scoped(refs + '/' + workRef.id, 'work'))).toEqual(workRef);
     expect(await json(page, scoped(voice + '/' + workVoice.id, 'work'))).toEqual(workVoice);
     expect((await page.request.post(scoped(refs, 'personal'), { data: { title: 'Sin CSRF', description: '' } })).status()).toBe(403);
@@ -476,7 +479,11 @@ test('spaces: SP-06/SP-07 responsive navigation, history, tabs and logout prefer
     try {
       const privateRequests: Request[] = [];
       invalidPage.on('request', request => {
-        if (collections.some(path => new URL(request.url()).pathname.startsWith(path))) privateRequests.push(request);
+        const path = new URL(request.url()).pathname;
+        if ([refs, voice, daily, versions, ...spaces.flatMap(space =>
+          [noteCollection(space), versionCollection(space)])].some(collection => path.startsWith(collection))) {
+          privateRequests.push(request);
+        }
       });
       await invalidPage.goto('/notes/' + date + '?' + invalid);
       await expect(invalidPage.getByRole('heading', { name: 'Espacio no válido' })).toBeVisible();
@@ -489,7 +496,7 @@ test('spaces: SP-06/SP-07 responsive navigation, history, tabs and logout prefer
   await logout(page);
   await expect(page).toHaveURL(origin + '/login');
   await expect.poll(() => page.evaluate(key => localStorage.getItem(key), preference)).toBeNull();
-  expect((await page.request.get(scoped(daily + '/' + date, 'personal'))).status()).toBe(401);
+  expect((await page.request.get(noteCollection('personal'))).status()).toBe(401);
 });
 
 test('spaces: SP-08 XLSX round trip preserves both spaces and the import guard', async ({ page, browser, identity }) => {
@@ -498,10 +505,10 @@ test('spaces: SP-08 XLSX round trip preserves both spaces and the import guard',
   const original = { work: workRef, personal: await createItem(page, refs, 'personal', { title: 'Runbook Personal', description: '' }) };
   for (const space of spaces) {
     const ids = space === 'work' ? [workRef.id] : [original.personal.id, workRef.id];
-    expect((await putNote(page, space, names[space] + ' antes de exportar', 0, ids)).status()).toBe(200);
-    expect((await page.request.post(scoped(daily + '/' + date + '/version', space), {
-      headers: await csrfHeaders(page), data: { expectedRevision: 1 },
-    })).status()).toBe(200);
+    const note = await createNote(page, space, names[space] + ' antes de exportar', ids);
+    expect((await page.request.post(noteCollection(space) + '/' + note.id + '/versions', {
+      headers: await csrfHeaders(page), data: { expectedRevision: note.revision },
+    })).status()).toBe(201);
     await createItem(page, voice, space, { text: 'Voz de ' + names[space] });
   }
   await openData(page);
@@ -515,10 +522,8 @@ test('spaces: SP-08 XLSX round trip preserves both spaces and the import guard',
     await switchSpace(target, 'work', 'personal');
     await expect(selector(target, 'personal')).toBeVisible();
     await openData(target);
-    const backupCounts = { ...two, imageTexts: 0, freeNotes: 0 };
-    const spaceBackupCounts = { ...one, imageTexts: 0, freeNotes: 0 };
     const bySpace = { work: spaceBackupCounts, personal: spaceBackupCounts };
-    expect(await selectWorkbook(target, bytes)).toMatchObject({ version: 4, counts: backupCounts, countsBySpace: bySpace, accountEmpty: true });
+    expect(await selectWorkbook(target, bytes)).toMatchObject({ version: 5, counts: backupCounts, countsBySpace: bySpace, accountEmpty: true });
     expect(await counts(target, 'work')).toEqual(none);
     expect(await counts(target, 'personal')).toEqual(none);
     const cdp = await second.newCDPSession(target);
@@ -547,66 +552,59 @@ test('spaces: SP-08 XLSX round trip preserves both spaces and the import guard',
     }
 
     for (const space of spaces) {
-      expect(await counts(target, space)).toEqual(one);
+      expect(await counts(target, space)).toEqual(importedSpace);
       const targetRef = (await json(target, scoped(refs, space))).content[0];
       expect(targetRef.id).not.toBe(original[space].id);
       expect(targetRef.title).toBe(original[space].title);
       const ids = space === 'work' ? [targetRef.id] : [targetRef.id, workRef.id];
       const expected = noteContent(names[space] + ' antes de exportar', ...ids);
-      for (const collection of [daily, versions]) {
-        expect((await json(target, scoped(collection + '/' + date, space))).content).toEqual(expected);
-      }
+      const restored = (await json(target, noteCollection(space))).items[0];
+      expect((await json(target, noteCollection(space) + '/' + restored.id)).document).toEqual(expected);
+      expect((await json(target, versionCollection(space))).items).toEqual([]);
       const targetVoiceId = (await json(target, scoped(voice, space))).content[0].id;
       expect((await json(target, scoped(voice + '/' + targetVoiceId, space))).text).toBe('Voz de ' + names[space]);
       expect((await page.request.get(scoped(refs + '/' + targetRef.id, space))).status()).toBe(404);
-      expect(await counts(page, space)).toEqual(one);
+      expect(await counts(page, space)).toEqual({ ...importedSpace, noteVersions: 1 });
     }
     await openNotes(target, 'personal');
-    await expect(target.getByText('Todavía no hay notas')).toBeVisible();
-    await target.goto(scoped('/history?date=' + date, 'personal'));
-    await expect(target.getByRole('textbox', { name: 'Versión de solo lectura' }).getByText('Referencia no disponible')).toBeVisible();
+    await expect(editor(target).getByText('Referencia no disponible')).toBeVisible();
+    await target.getByRole('link', { name: 'Historial', exact: true }).click();
+    expect((await json(target, versionCollection('personal'))).items).toEqual([]);
+    await expect(target.getByRole('textbox', { name: 'Versión de solo lectura' })).toHaveCount(0);
     await openData(target);
     expect(await selectWorkbook(target, bytes)).toMatchObject({ accountEmpty: false });
     await expect(target.getByRole('button', { name: 'Importar', exact: true })).toHaveCount(0);
     const denied = await target.request.post(imports, { headers: await csrfHeaders(target), multipart: { file: workbook(bytes) } });
     expect(denied.status()).toBe(409);
     expect((await denied.json()).code).toBe('IMPORT_ACCOUNT_NOT_EMPTY');
-    expect(await counts(target, 'personal')).toEqual(one);
+    expect(await counts(target, 'personal')).toEqual(importedSpace);
   } finally {
     await second.close();
   }
 });
 
-test('spaces: SP-08 legacy v1 imports only into Trabajo from Personal', async ({ page, identity }) => {
+test('spaces: SP-08 legacy v1 is rejected in Personal without changing either space', async ({ page, identity }) => {
   await login(page, identity);
   await switchSpace(page, 'work', 'personal');
   await expect(selector(page, 'personal')).toBeVisible();
   await openData(page);
-  // Immutable copy of the pre-spaces server test fixture (see T-065).
   const bytes = await readFile(new URL('../fixtures/devnotes-v1.xlsx', import.meta.url));
-  const preview = await selectWorkbook(page, bytes);
-  const emptyBackupCounts = { ...none, imageTexts: 0, freeNotes: 0 };
-  expect(preview).toMatchObject({ version: 1, accountEmpty: true, counts: { imageTexts: 0, freeNotes: 0 }, countsBySpace: { work: preview.counts, personal: emptyBackupCounts } });
-  expect(preview.counts).not.toEqual(emptyBackupCounts);
-  await expect(page.getByText('Los respaldos de versión 1 se importan en Trabajo.')).toBeVisible();
+  const preview = response(page, previewPath, 'POST');
+  await page.getByLabel('Archivo de respaldo (.xlsx)', { exact: true }).setInputFiles(workbook(bytes));
+  const result = await preview;
+  expect(result.status()).toBe(400);
+  expect((await result.json()).code).toBe('IMPORT_UNSUPPORTED_FORMAT');
+  await expect(page.getByRole('alert')).toContainText('Este respaldo es de una versión anterior. Exportá de nuevo desde DevNotes.');
+  await expect(page.getByRole('button', { name: 'Importar', exact: true })).toHaveCount(0);
   expect(await counts(page, 'work')).toEqual(none);
-  expect(await counts(page, 'personal')).toEqual(none);
-  const imported = response(page, imports, 'POST');
-  await confirmImport(page);
-  const result = await imported;
-  expect(result.status()).toBe(201);
-  expect(await result.json()).toEqual({ counts: preview.counts, countsBySpace: { work: preview.counts, personal: emptyBackupCounts } });
-  await expect(page.getByText('Importación completa', { exact: true })).toBeVisible();
-  await expect(selector(page, 'personal')).toBeVisible();
-  expect({ ...await counts(page, 'work'), imageTexts: 0, freeNotes: 0 }).toEqual(preview.counts);
   expect(await counts(page, 'personal')).toEqual(none);
 });
 
 for (const space of spaces) {
-  test('spaces: SP-09 import competing with a same-date write in ' + names[space], async ({ page, browser, identity }) => {
+  test('spaces: SP-09 import competing with creation of a note in ' + names[space], async ({ page, browser, identity }) => {
     const owner = await loginForTwoActors(page, identity);
     for (const sourceSpace of spaces) {
-      expect((await putNote(page, sourceSpace, 'Respaldo de ' + names[sourceSpace])).status()).toBe(200);
+      await createNote(page, sourceSpace, 'Respaldo de ' + names[sourceSpace]);
       await createItem(page, refs, sourceSpace, { title: 'Referencia ' + names[sourceSpace], description: '' });
     }
     const exported = await page.request.get('/api/v1/portability/export');
@@ -622,24 +620,27 @@ for (const space of spaces) {
       expect((await preview.json()).accountEmpty).toBe(true);
       const [imported, written] = await Promise.all([
         target.request.post(imports, { headers, multipart: { file } }),
-        target.request.put(scoped(daily + '/' + date, space), {
-          headers, data: { content: noteContent('Escritura concurrente'), expectedRevision: 0 },
-        }),
+        createNote(target, space, 'Escritura concurrente'),
       ]);
+      // New notes get independent IDs. If import won the owner lock, creation can succeed afterward.
+      expect((await json(target, noteCollection(space) + '/' + written.id)).document)
+        .toEqual(noteContent('Escritura concurrente'));
       if (imported.status() === 201) {
-        expect(written.status()).toBe(409);
         for (const targetSpace of spaces) {
-          expect(await counts(target, targetSpace)).toEqual({ ...none, dailyNotes: 1, references: 1 });
-          expect((await json(target, scoped(daily + '/' + date, targetSpace))).content)
+          expect(await counts(target, targetSpace)).toEqual({
+            ...none, freeNotes: targetSpace === space ? 2 : 1, references: 1,
+          });
+          const notes = (await json(target, noteCollection(targetSpace))).items;
+          const restored = notes.find((note: { id: string }) => note.id !== written.id);
+          expect(restored).toBeDefined();
+          expect((await json(target, noteCollection(targetSpace) + '/' + restored.id)).document)
             .toEqual(noteContent('Respaldo de ' + names[targetSpace]));
         }
       } else {
         expect(imported.status()).toBe(409);
         expect((await imported.json()).code).toBe('IMPORT_ACCOUNT_NOT_EMPTY');
-        expect(written.status()).toBe(200);
-        expect(await counts(target, space)).toEqual({ ...none, dailyNotes: 1 });
+        expect(await counts(target, space)).toEqual({ ...none, freeNotes: 1 });
         expect(await counts(target, space === 'work' ? 'personal' : 'work')).toEqual(none);
-        expect((await json(target, scoped(daily + '/' + date, space))).content).toEqual(noteContent('Escritura concurrente'));
       }
       const stale = await target.request.post(previewPath, { headers, multipart: { file } });
       expect(stale.status()).toBe(200);
@@ -654,10 +655,15 @@ for (const space of spaces) {
 }
 
 test('spaces: SP-08/SP-09 Personal-only data blocks a stale import confirmation', async ({ page, identity }) => {
-  await login(page, identity);
+  await loginForTwoActors(page, identity);
+  await createNote(page, 'work', 'Respaldo ficticio para confirmar');
+  const exported = await page.request.get('/api/v1/portability/export');
+  expect(exported.status()).toBe(200);
+  const bytes = await exported.body();
+  await logout(page);
+  await interactiveLogin(page, randomUUID());
   await openData(page);
-  const bytes = await readFile(new URL('../fixtures/devnotes-v1.xlsx', import.meta.url));
-  expect(await selectWorkbook(page, bytes)).toMatchObject({ accountEmpty: true });
+  expect(await selectWorkbook(page, bytes)).toMatchObject({ version: 5, accountEmpty: true });
   const personalVoice = await createItem(page, voice, 'personal', { text: 'Único dato de Personal' });
   const failed = response(page, imports, 'POST');
   await confirmImport(page);

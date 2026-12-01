@@ -69,6 +69,18 @@ test('notes tabs: desktop lifecycle, persistent order and Ctrl+S', async ({ page
   await expect(panel.getByRole('button', { name: /^Incidente editado/ })).toHaveCount(0);
 });
 
+test('notes tabs: phone keeps the active close control visible after naming a tab', async ({ page, identity, isMobile }) => {
+  test.skip(!isMobile, 'Caso del proyecto mobile');
+  await login(page, identity);
+  await createTab(page, 'Comandos de ejemplo 1280');
+  const title = 'Comandos de ejemplo 375';
+  await createTab(page, title);
+  const strip = page.getByRole('tablist', { name: 'Notas abiertas' });
+  expect(await strip.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+  await expect(page.getByRole('button', { name: 'Cerrar pestaña ' + title, exact: true }))
+    .toBeInViewport({ ratio: 1 });
+});
+
 test('notes tabs: phone can edit, version, reopen and delete a note', async ({ page, identity, isMobile }, testInfo) => {
   test.skip(!isMobile, 'Caso del proyecto mobile');
   await login(page, identity);

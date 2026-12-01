@@ -1,6 +1,6 @@
 ---
 id: T-108
-status: mergeable
+status: done
 priority: P1
 size: M
 milestone: M10
@@ -80,7 +80,7 @@ AC-08 y AC-14 conformes. El libro contiene `devnotes`, `referencias`, `voz`, `im
 | `STARTER_E2E_PROJECT=starter-e2e-t108-review-b4e92a6 bash scripts/e2e.sh --grep "portability:" --project desktop` | Exit 0, 1 recorrido con dos cuentas ficticias, API, OIDC y base reales de prueba. Cero contenedores, redes y volúmenes con el label del proyecto tras el cleanup. |
 | `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | Exit 0 en checkout aislado. `policy=FULL`, `profile=APPLICATION`, solo clasificación. FULL/STARTER: DIFERIDO POR EL DUEÑO. |
 
-Pendiente al registrar este checkpoint: verificar el commit de transición publicado, publicar el veredicto y confirmar el squash en GitHub antes de iniciar T-109.
+Conciliación en el primer commit de [T-109](T-109-s118-integrated-gate.md): `gh pr view 111 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` exit 0, MERGED el 2026-11-30 a las 22:17:32 UTC, squash `16bf7b447d499654a33dbdffa807341bd8929152`. Tras el fetch, la comprobación de ancestro en `origin/main` salió 0 en Git Bash.
 
 ## Correcciones significativas
 
@@ -104,4 +104,4 @@ Frontera de cierre de S-118 en MatiasNicolasAcevedo/devnotes, sesión nueva. Le�
 
 ## Cierre y siguiente tarea
 
-No está done hasta comprobar el MERGED. Cierra la implementación de I9 / M10 y da paso al integrado final.
+Done con MERGED verificado. La implementación de I9 / M10 da paso al [integrado final T-109](T-109-s118-integrated-gate.md).
