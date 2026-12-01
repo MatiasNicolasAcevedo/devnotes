@@ -1,6 +1,6 @@
 ---
 id: T-109
-status: in_review
+status: mergeable
 priority: P1
 size: M
 milestone: M10
@@ -44,6 +44,22 @@ STARTER autorizado una sola vez por el dueño. Incluye el FULL acumulado de apli
 | Entrega | Gate diario | `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD`, `bash scripts/verify.sh --policy origin/main` | Exit 0 y clasificación registrada |
 
 ## Checkpoint vigente
+
+Frontera reviewer independiente · Codex desktop (GPT-6, variante y esfuerzo no expuestos), PowerShell, Git Bash, GitHub CLI y Docker. Base publicada `16bf7b447d499654a33dbdffa807341bd8929152`, HEAD técnico revisado `c66c9f367b0cf2f6dbc61446c9fd9b231e4a9e65`. `git fetch origin main codex/t-109-s118-integrated-gate` y `gh pr view 112 --repo MatiasNicolasAcevedo/devnotes` salieron 0. PR abierto, listo, HEAD igual al remoto, `verify-required` verde y sin conversaciones de revisión abiertas. Esta transición modifica documentación. El diff revisado cambia la UI y aísla la tarea periódica, con el contrato de API, permisos y persistencia de S-118.
+
+Se cotejaron las huellas de STARTER y Playwright, los resultados por caso y proyecto, los logs de retoma, las capturas ficticias y el cleanup. STARTER original exit 1. El árbol técnico publicado coincide con `35a5044`, el servidor con `5ccff5b`, el harness B1 con `2b37110` y las fuentes de aplicación del recorrido visual con `dcbb7ac`. `DailyTablesDropMigrationIT` pasó 2/2 en la retoma del backend, con base vacía y actualización desde V11 preservando las demás tablas y filas.
+
+| Gate dirigido sobre el HEAD revisado | Resultado |
+|---|---|
+| `docker compose --env-file .env.example --profile verify run --rm server-tests ./mvnw -B -ntp verify -Dtest=ServiceActivitySchedulerTest -Dit.test=ReferenceItemMigrationIT,ServiceActivitySchedulerIT,NoteVersionRetentionIT,*Portability*IT -Djacoco.skip=true` en `starter-verify-t109-review-cdx` | Exit 0, Surefire 20/20 y Failsafe 59/59 con PostgreSQL 18.6. Retención en scheduler propio, V1 a V12 y negativos de XLSX v5 |
+| `npm run typecheck` y `npx vitest run --maxWorkers=1 src/app/AppRoutes.test.tsx src/features/notes/NotesWorkspace.test.tsx src/features/notes/history src/features/side-reading/ReadingWorkspace.test.tsx` en contenedor de revisión | Exit 0, 50/50 en 5 archivos. La comparación de Historial coincidió con la base también en 14.641 pares cortos, con y sin repetidos |
+| `bash scripts/e2e.sh --grep 'notes tabs:.*(title\|rename\|save)\|header\|readiness\|portability:' --project desktop` en `starter-e2e-t109-review-cdx` | Exit 0, 3 casos verdes y 5 omisiones del proyecto móvil. Portabilidad v5, editor compacto y navegación de visitantes |
+| `bash scripts/e2e.sh --grep 'keeps the active close control\|keeps the header inside\|T-050: visitor' --project mobile` en `starter-e2e-t109-review-phone-cdx` | Exit 0, 5/5. Cierre de pestaña, cabecera a 320/360/375 px y readiness real |
+| `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD`, `bash scripts/verify.sh --policy origin/main` | Exit 0. Clasificación informativa `FULL/STARTER` |
+
+Cleanup de los tres proyectos de revisión comprobado por labels exactos: 0 contenedores, 0 volúmenes, 0 redes. Pendiente al publicar esta transición: verificar CI sobre su nuevo HEAD, registrar aprobación ligada al HEAD y a la base, y confirmar el squash en GitHub. La recreación en Render corresponde al dueño después de MERGED.
+
+### Evidencia de implementación
 
 Frontera implementer de cierre, Codex desktop (GPT-6, variante y esfuerzo no expuestos), PowerShell, Git Bash, GitHub CLI y Docker 28.5.1. El contrato conserva las APIs, los permisos y el esquema de S-118. Se documentará el impacto de cada arreglo que se requiera.
 

@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-109](tasks/T-109-s118-integrated-gate.md) · integrado final de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `in_review` |
-| Siguiente acción | Revisión independiente del PR #112 y squash ligado al HEAD si aprueba |
+| Estado | `mergeable` |
+| Siguiente acción | Frontera reviewer verifica la CI de la transición y hace squash ligado al HEAD. Tras MERGED, el dueño recrea la base vacía |
 | Rama / PR | `codex/t-109-s118-integrated-gate` desde `main` · [PR #112](https://github.com/MatiasNicolasAcevedo/devnotes/pull/112) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -36,5 +36,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera reviewer independiente de T-109 en MatiasNicolasAcevedo/devnotes, sesión nueva y distinta de la implementer. Leé AGENTS.md, client/AGENTS.md, server/AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/AUTONOMY.md, docs/specs/S-118-notes-tabs.md y docs/tasks/T-109-s118-integrated-gate.md. PRECONDICIÓN: tras git fetch origin main codex/t-109-s118-integrated-gate, gh pr view 112 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid,statusCheckRollup confirma OPEN, listo, base 16bf7b447d499654a33dbdffa807341bd8929152, HEAD igual a git rev-parse origin/codex/t-109-s118-integrated-gate y verify-required verde para ese HEAD. ACCIÓN: revisá el diff y la evidencia de la invocación STARTER y las retomas por etapa ligadas a sus fuentes. Comprobá el aislamiento del scheduler y la migración V12, el encabezado para visitantes, las pestañas y la cabecera móvil, el XLSX v5 y que los ensayos preserven negativos y plazos. Corré el gate diario dirigido por riesgo con namespaces propios. La orden de STARTER ya se ejecutó. Si aprobás, hacé squash ligado al HEAD revisado y confirmá MERGED con gh pr view 112 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. SALIDA: veredicto y prompt vigente. Tras MERGED, el dueño recrea la base vacía de Render y empieza el uso productivo.
+Dueño de DevNotes, cierre productivo de S-118/T-109 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
+
+LEER: AGENTS.md, docs/STATUS.md, docs/tasks/T-109-s118-integrated-gate.md, la decisión de base vacía en docs/AUTONOMY.md y «Respaldo y reemplazo de PostgreSQL Free» en docs/DEPLOYMENT.md.
+PRECONDICIÓN: gh pr view 112 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED, con mergedAt y mergeCommit.oid válidos.
+ACCIÓN: en Render, el dueño recrea la base autorizada como PostgreSQL 18 Free vacía en Virginia, configura la conexión interna del servicio mediante las tres variables SPRING_DATASOURCE_* y verifica que el despliegue corresponda al squash. Confirmá en el panel el vencimiento, la respuesta HTTP 200 con UP en readiness y el inicio de sesión. Conciliá T-109 como done en el próximo commit autorizado y aplicá el procedimiento de respaldos desde el inicio productivo.
+SALIDA: SHA desplegado, vencimiento confirmado y resultado de readiness e inicio de sesión, sin valores de conexión ni credenciales.
 ```
