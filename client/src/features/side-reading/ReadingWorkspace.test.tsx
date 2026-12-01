@@ -69,32 +69,46 @@ afterEach(() => {
   Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
 })
 
+async function openVersionConsultation() {
+  const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${writingId}?space=work` })
+  const toolbar = await screen.findByLabelText('Herramientas del editor', {
+    selector: '[role="toolbar"]',
+  })
+  const tools = within(toolbar).getByRole('button', { name: 'Más herramientas' })
+  const body = screen.getByRole('textbox', { name: 'Contenido' })
+  fireEvent.paste(body, { clipboardData: { getData: () => 'Borrador sin guardar ' } })
+  resize(1100)
+  await user.click(tools)
+  await user.click(screen.getByRole('menuitem', { name: 'Abrir al lado' }))
+  const selector = within(screen.getByRole('dialog', { name: 'Elegir una consulta' }))
+  expect(selector.getByRole('region', { name: 'Notas' })).toBeVisible()
+  const versionTitle = /^Consulta de Trabajo · 20\/11\/2026/
+  await user.click(await selector.findByRole('button', { name: versionTitle }))
+  return { user, body, tools, versionTitle }
+}
+
 describe('Consulta al lado', () => {
-  it('mide el ancho interno, conserva el editor y enfoca el destino correcto', async () => {
+  it('mide el ancho interno y devuelve el foco al cerrar el selector', async () => {
     const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${writingId}?space=work` })
     const toolbar = await screen.findByLabelText('Herramientas del editor', {
       selector: '[role="toolbar"]',
     })
     const tools = within(toolbar).getByRole('button', { name: 'Más herramientas' })
-    const body = screen.getByRole('textbox', { name: 'Contenido' })
-    fireEvent.paste(body, { clipboardData: { getData: () => 'Borrador sin guardar ' } })
     resize(1099)
     await user.click(tools)
     expect(screen.queryByRole('menuitem', { name: 'Abrir al lado' })).toBeNull()
     await user.keyboard('{Escape}')
     resize(1100)
-    const open = async () => {
-      await user.click(tools)
-      await user.click(screen.getByRole('menuitem', { name: 'Abrir al lado' }))
-      return within(screen.getByRole('dialog', { name: 'Elegir una consulta' }))
-    }
-    await open()
+    await user.click(tools)
+    await user.click(screen.getByRole('menuitem', { name: 'Abrir al lado' }))
+    const selector = within(screen.getByRole('dialog', { name: 'Elegir una consulta' }))
+    expect(selector.getByRole('region', { name: 'Notas' })).toBeVisible()
     await user.keyboard('{Escape}')
     expect(tools).toHaveFocus()
-    const selector = await open()
-    expect(selector.getByRole('region', { name: 'Notas' })).toBeVisible()
-    const versionTitle = /^Consulta de Trabajo · 20\/11\/2026/
-    await user.click(await selector.findByRole('button', { name: versionTitle }))
+  })
+
+  it('conserva el editor y el foco al ocultar y recuperar la consulta', async () => {
+    const { user, body, tools, versionTitle } = await openVersionConsultation()
     const heading = screen.getByRole('heading', { name: versionTitle })
     expect(heading).toHaveFocus()
     const panel = within(screen.getByRole('complementary', { name: versionTitle }))
@@ -107,6 +121,18 @@ describe('Consulta al lado', () => {
     resize(1099)
     expect(screen.queryByRole('complementary', { name: versionTitle })).toBeNull()
     expect(body).toHaveFocus()
+    resize(1100)
+    const restored = within(screen.getByRole('complementary', { name: versionTitle }))
+    expect(await restored.findByRole('textbox', { name: 'Versión en consulta' })).toBeVisible()
+    await user.click(restored.getByRole('button', { name: 'Cerrar consulta' }))
+    expect(tools).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: 'Contenido' })).toBe(body)
+    expect(body).toHaveTextContent('Borrador sin guardar')
+  })
+
+  it('conserva la consulta y el borrador al cancelar la navegación', async () => {
+    const { user, body, tools, versionTitle } = await openVersionConsultation()
+    resize(1099)
     await user.click(tools)
     expect(screen.getByRole('menuitem', { name: 'Ver consulta' })).toHaveAttribute(
       'href',
@@ -117,14 +143,11 @@ describe('Consulta al lado', () => {
       await screen.findByRole('alertdialog', { name: 'Hay cambios sin guardar' }),
     )
     await user.click(guard.getByRole('button', { name: 'Cancelar' }))
-    await screen.findByRole('textbox', { name: 'Contenido' })
+    expect(await screen.findByRole('textbox', { name: 'Contenido' })).toBe(body)
+    expect(body).toHaveTextContent('Borrador sin guardar')
     resize(1100)
     const restored = within(screen.getByRole('complementary', { name: versionTitle }))
     expect(await restored.findByRole('textbox', { name: 'Versión en consulta' })).toBeVisible()
-    await user.click(restored.getByRole('button', { name: 'Cerrar consulta' }))
-    expect(tools).toHaveFocus()
-    expect(screen.getByRole('textbox', { name: 'Contenido' })).toBe(body)
-    expect(body).toHaveTextContent('Borrador sin guardar')
   })
 
   it('actualiza título, texto y copia al refrescar una nota en consulta y conserva el borrador', async () => {
