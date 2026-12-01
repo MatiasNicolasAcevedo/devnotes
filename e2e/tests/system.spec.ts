@@ -59,6 +59,8 @@ test('T-050: visitor navigation fits on one row while readiness is pending', asy
   } finally {
     resolve();
   }
+  await page.unroute(readinessPath);
+  await returnToForeground(page);
   await expect(serverStatus(page, 'Servidor conectado')).toBeVisible();
 });
 
