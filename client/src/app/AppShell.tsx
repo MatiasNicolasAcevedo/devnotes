@@ -245,7 +245,7 @@ function AppShellContent({
               : 'max(8px, env(safe-area-inset-right))',
           }}
         >
-          <SpaceSelector compact={phoneNotes} />
+          <SpaceSelector compact={narrow} />
           {desktop && <PrimaryNavigation mobile={false} />}
           {desktop && <DemoLink />}
           <Stack
