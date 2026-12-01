@@ -4,7 +4,7 @@
 |---|---|
 | Tarea y contrato | [T-109](tasks/T-109-s118-integrated-gate.md) · integrado final de [S-118](specs/S-118-notes-tabs.md) |
 | Estado | `in_progress` |
-| Siguiente acción | Completar las etapas de STARTER después del primer fallo y cerrar la evidencia |
+| Siguiente acción | Cerrar las dos retomas E2E móviles y el cliente de la copia D |
 | Rama / PR | `codex/t-109-s118-integrated-gate` desde `main` · [PR #112 en borrador](https://github.com/MatiasNicolasAcevedo/devnotes/pull/112) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -30,11 +30,11 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 | Último integrado válido | FULL local del 2026-11-15 sobre `398801f` ([T-069](tasks/T-069-ocr-workspace.md#evidencia-del-full-de-cierre)); STARTER de T-068 conservado |
 | Mergeado desde entonces | T-070 (recorrido E2E de OCR), T-074 (navegación de Imagen), T-071 y T-092 (documentales), la adopción documental del flujo, el encadenamiento del lote hasta T-085 y T-093 a T-096 (IA Free, tráiler y demo narrada), T-101 a T-108 (Notas, versiones, Historial, móvil y XLSX v5) |
 | Corte acumulado | Desde `7aa8946` hasta el HEAD de `main` que indique el dueño ([TESTING](TESTING.md#corte-acumulado-vigente)). El FULL/STARTER de I5 sigue diferido |
-| Intento del cierre S-118 | STARTER autorizado ejecutado el 2026-11-30 sobre `868ab94` (fuentes de `16bf7b4`), exit 1 en backend. E2E y tooling en curso por etapa. Reproducciones y resultados dirigidos en [T-109](tasks/T-109-s118-integrated-gate.md#checkpoint-vigente) |
+| Intento del cierre S-118 | STARTER autorizado ejecutado el 2026-11-30 sobre `868ab94` (fuentes de `16bf7b4`), exit 1 en backend. Playwright completo también terminó con exit 1. Backend, cliente de aplicación y proxies pasaron al repetir por etapa. Quedan dos retomas móviles y el cliente de la copia D. Reproducciones y resultados en [T-109](tasks/T-109-s118-integrated-gate.md#checkpoint-vigente) |
 | Orden del dueño | El 2026-11-28 el dueño ordenó correr el integrado STARTER (incluye FULL) **una sola vez, al terminar T-108**, sobre el corte acumulado de `main`, y corregir sus fallos en T-109 ([AUTONOMY](AUTONOMY.md#modo-y-decisiones-vigentes)). Cubre V8 a V12, Compose, Spring Session JDBC y el corte de Notas, incluidos el retiro de rutas y el permiso de fragmentos de IA de T-106. Ninguna tarea anterior lo ejecuta |
 
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera implementer de cierre de T-109 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, docs/STATUS.md, docs/TESTING.md y docs/tasks/T-109-s118-integrated-gate.md. PRECONDICIÓN: gh pr view 112 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid,baseRefOid confirma OPEN en codex/t-109-s118-integrated-gate, con base de S-118 16bf7b4. ACCIÓN: recuperá los logs y exits de las etapas en curso y completá las que quedaron pendientes. El STARTER original ya salió 1 y la orden del dueño cubre una invocación. Corregí en rojo/verde cada fallo de las etapas restantes, cerrá el registro de gates y dejá el PR listo para revisión independiente. SALIDA: evidencia con SHA/base y prompt del reviewer.
+Frontera implementer de cierre de T-109 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, docs/STATUS.md, docs/TESTING.md y docs/tasks/T-109-s118-integrated-gate.md. PRECONDICIÓN: gh pr view 112 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefName,headRefOid,baseRefOid confirma OPEN en codex/t-109-s118-integrated-gate, con base de S-118 16bf7b4. ACCIÓN: recuperá los logs y exits de las etapas en curso y completá las que quedaron pendientes. El STARTER original ya salió 1 y la orden del dueño cubre una invocación. Corregí en rojo/verde cada fallo de las etapas restantes, cerrá el registro de gates y dejá el PR listo para revisión independiente. SALIDA: evidencia con SHA/base y prompt del reviewer.
 ```
