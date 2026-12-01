@@ -96,9 +96,10 @@ try {
     await swagger(page);
     console.log(`Local browser ${proxy}: Swagger index/config/JSON/asset/Try it out/denials passed.`);
   } else {
-  if (action === 'expired-login') {
-    phase = 'expired-session';
-    assert.equal((await context.request.get('/api/v1/auth/me')).status(), 401);
+  if (action === 'persisted-session') {
+    phase = 'persisted-session';
+    assert.ok(existsSync(state));
+    assert.equal((await context.request.get('/api/v1/auth/me')).status(), 200);
   }
   phase = 'login';
   await page.goto('/login');

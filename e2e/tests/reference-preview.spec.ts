@@ -26,6 +26,11 @@ test('reference preview: insert, save, edit original, delete, and preview access
     await detail.getByRole('button', { name: 'Solo esta versión', exact: true }).click();
     return detail.getByRole('textbox', { name: 'Versión de solo lectura' });
   };
+  const leaveVersion = async () => {
+    const back = page.getByRole('region', { name: 'Detalle de versión' })
+      .getByRole('button', { name: 'Volver', exact: true });
+    if (await back.isVisible()) await back.click();
+  };
 
   /* 1. Crear referencia */
   await page.getByRole('link', { name: 'Referencias', exact: true }).click();
@@ -84,6 +89,7 @@ test('reference preview: insert, save, edit original, delete, and preview access
   await expect(await openVersion()).toContainText('@Referencia E2E');
 
   /* 6. Editar título de la referencia original */
+  await leaveVersion();
   await page.getByRole('link', { name: 'Referencias', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Referencia E2E' })).toBeVisible();
   await page.getByRole('button', { name: 'Editar Referencia E2E', exact: true }).click();
@@ -125,6 +131,7 @@ test('reference preview: insert, save, edit original, delete, and preview access
   await expect(atom).toBeFocused();
 
   /* 12. Borrar referencia original */
+  await leaveVersion();
   await page.getByRole('link', { name: 'Referencias', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Referencia Editada' })).toBeVisible();
   await page.getByRole('button', { name: 'Eliminar Referencia Editada', exact: true }).click();
@@ -140,6 +147,7 @@ test('reference preview: insert, save, edit original, delete, and preview access
   /* 14. Verificar historial también muestra "Referencia no disponible" */
   await openVersion();
   await expect(page.getByText('Referencia no disponible')).toBeVisible({ timeout: 10_000 });
+  await leaveVersion();
 
   /* 15. Verificar sin desborde horizontal a 375px */
   const mobileContext = await browser.newContext({ baseURL: 'http://localhost', viewport: { width: 375, height: 812 } });

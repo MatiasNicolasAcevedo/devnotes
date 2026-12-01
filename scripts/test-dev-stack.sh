@@ -107,7 +107,7 @@ for action in restart rebuild; do
   if [[ "$action" == restart ]]; then compose restart server
   else compose up -d --build --force-recreate --wait --wait-timeout 300 server; fi
   compose up -d --wait --wait-timeout 300 server
-  compose run --rm --no-deps local-browser node harness/local-stack.mjs expired-login
+  compose run --rm --no-deps local-browser node harness/local-stack.mjs persisted-session
   [[ "$row" == "$(fingerprint)" ]]
 done
 containers="$(resources container "$PROJECT" | sort)"
@@ -146,7 +146,7 @@ dev down "${args[@]}"
 dev up "${args[@]}"
 [[ "$volume" == "$(resources volume "$PROJECT")" ]]
 dev check "${args[@]}"
-compose run --rm --no-deps local-browser node harness/local-stack.mjs expired-login
+compose run --rm --no-deps local-browser node harness/local-stack.mjs persisted-session
 [[ "$row" == "$(fingerprint)" ]]
 dev down "${args[@]}"
 echo "B1: $PROXY idempotence/ownership/down-up/volume preservation passed; cleanup follows by exact labels."

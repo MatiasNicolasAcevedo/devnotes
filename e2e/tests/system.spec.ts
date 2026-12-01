@@ -17,7 +17,7 @@ test('T-050: visitor navigation fits on one row while readiness is pending', asy
     const connecting = serverStatus(page, 'Conectando con el servidor');
     const login = banner.getByRole('link', { name: 'Ingresar', exact: true });
     const brand = banner.getByRole('link', { name: 'DevNotes', exact: true });
-    // T-097: Demo va fuera de «Navegación principal»: tras las pestañas en escritorio, antes del estado en móvil.
+    // Demo va fuera de la navegación principal, tras las pestañas en escritorio y tras el estado en móvil.
     const demo = banner.getByRole('link', { name: 'Demo', exact: true });
     // T-100: un solo orden en todos los anchos.
     const tabs = ['Notas', 'Referencias', 'Voz', 'Imagen', 'Historial'];
@@ -29,7 +29,7 @@ test('T-050: visitor navigation fits on one row while readiness is pending', asy
         await expect(brand).toHaveCount(0);
         await expect(connecting).toHaveText(narrow ? '' : 'Conectando');
         const links = tabs.map(name => nav.getByRole('link', { name, exact: true }));
-        const controls = [...(narrow ? [] : links), demo, connecting, login];
+        const controls = narrow ? [connecting, demo, login] : [...links, demo, connecting, login];
         await expect(nav.getByRole('link')).toHaveText(tabs);
         if (narrow) {
           const main = (await page.getByRole('main').boundingBox())!;
