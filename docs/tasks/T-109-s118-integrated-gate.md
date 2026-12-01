@@ -1,6 +1,6 @@
 ---
 id: T-109
-status: in_progress
+status: in_review
 priority: P1
 size: M
 milestone: M10
@@ -51,15 +51,15 @@ Frontera implementer de cierre, Codex desktop (GPT-6, variante y esfuerzo no exp
 
 Corrida única de STARTER sobre HEAD `868ab941435c03cd598e80110a0ad754ccd5d2ca`, árbol `720e73cff5ad3c20f6a64a9c901c0e8646e7cba8`, base `16bf7b4`, congelados y con la misma huella antes y después. Docs exit 0 (8 s), backend exit 1 (1386 s). Surefire 657/657. Failsafe 260 casos, 1 falla y 21 errores: una expectativa de migración V7 y tres clases de actividad que no pudieron iniciar el contexto. STARTER exit 1. Cliente, tooling y E2E quedaron sin iniciar por el corte al primer fallo. Cleanup de `starter-verify-t109` y `starter-e2e-t109` verificado 0/0/0. Log local `.orchestrator/t109-evidence/starter.log` desde el checkout original.
 
-El [PR #112](https://github.com/MatiasNicolasAcevedo/devnotes/pull/112) sigue en borrador. Candidato técnico `35a5044d589d75f252408973cc9d47cd48f44a56`, árbol `774a5d945fcf9590a57693af4cc38e2b546ecf25`. Logs locales en `.orchestrator/t109-evidence/` desde el checkout original.
+El [PR #112](https://github.com/MatiasNicolasAcevedo/devnotes/pull/112) pasa a revisión independiente. Candidato técnico `35a5044d589d75f252408973cc9d47cd48f44a56`, árbol `774a5d945fcf9590a57693af4cc38e2b546ecf25`. Logs locales en `.orchestrator/t109-evidence/` desde el checkout original.
 
 | Etapa | Exit y evidencia |
 |---|---|
 | Backend completo en la copia D, `tooling.log` | Sobre `5ccff5b`, con las mismas fuentes del servidor que el candidato. Maven `./mvnw -B -ntp spotless:check clean verify`, exit 0, Surefire 657/657, Failsafe 260/260 con PostgreSQL 18.6 y JaCoCo conforme. La repetición directa anterior registró timeouts de HTTP bajo carga; se detuvo su runner y limpió el proyecto. De las dos corridas directas quedaron 0 de 46 IDs de Testcontainers registrados. |
 | Cliente de aplicación | `client-header.log` salió 0 en typecheck, ESLint, Prettier, 795/795 con cobertura y build. Se usó un worker para reducir la contención y se conservaron los plazos y umbrales. Después de separar las aserciones de lectura lateral, `client-tail-directed.log` pasó 21/21 sobre el candidato. |
-| Cliente de la copia D | La copia inicial construyó sobre `5ccff5b` y su cliente falló. La repetición en copia limpia con un worker pasó 794/795 y agotó el plazo de un escenario largo. El cliente de la copia final `35a5044` se está verificando en `tooling-d-final.log`, con esos controles separados en tres escenarios y el mismo plazo por escenario. |
+| Cliente de la copia D | La copia inicial construyó sobre `5ccff5b` y su cliente falló. La repetición en copia limpia con un worker pasó 794/795 y agotó el plazo de un escenario largo. El cliente de la copia final `35a5044` pasó en `tooling-d-final.log`. Exit 0, 58 archivos y 797/797 casos con cobertura, typecheck, lint, Prettier y build. Un worker y el mismo plazo por escenario. Cleanup exit 0. |
 | Tooling | Sonda, inicializador, guardias, fallos y señales, copia local y proxies de autenticación exit 0 en `tooling.log` y `tooling-rest.log`. Retomas nginx y Vite sobre `2b37110`, exit 0 cada una en `tooling-nginx-fixed.log` y `tooling-vite-fixed.log`. Ambas comprobaron sesión persistente tras reinicio, reconstrucción y reapertura del volumen. Vite comprobó HMR y restauró la fuente. |
-| Playwright completo | `e2e-full.log` exit 1 en 6217 s, sobre `5ccff5b`, árbol `1e372b88dd2f01158b3d2ca5b46e165a15ee8f2f` verificado antes y después. 139 resultados: 78 verdes, 49 rojos y 12 omitidos por proyecto. Las retomas ya acreditan 47 de esos 49 rojos. Pendientes dos casos móviles en `e2e-mobile-last.log`. |
+| Playwright completo | `e2e-full.log` exit 1 en 6217 s, sobre `5ccff5b`, árbol `1e372b88dd2f01158b3d2ca5b46e165a15ee8f2f` verificado antes y después. 139 resultados: 78 verdes, 49 rojos y 12 omitidos por proyecto. Los 49 rojos tienen retoma verde en el mismo proyecto, cotejados en `e2e-coverage.txt`. Los últimos dos móviles, portabilidad y lectura lateral, pasaron 2/2 en `e2e-mobile-last.log`, exit 0. |
 | Playwright de retoma | Colecciones de logs `e2e-desktop-*.log`, `e2e-mobile-*.log`, `e2e-ready-width-*.log` y `e2e-ai-header.log`. El tour, reinicio/revocación, recuperación de BD y respaldo v5 tuvieron verde en ambos proyectos. Pasaron la tanda de cabecera a 320, 360 y 375 px, y las sondas de layout por ancho en ambos proyectos. |
 
 Recorrido Chromium con PostgreSQL/OIDC ficticios, `starter-e2e-t109-visual`, exit 0 en `visual-final.log` sobre `dcbb7ac` con las mismas fuentes de aplicación que el candidato. A 1280 px se cotejó la tira y el panel con la maqueta 01 y la vista de Historial en dos columnas con la 02. A 375 px se cotejaron la tira y el panel inferior, el teclado simulado y la confirmación de borrado con 03 a 06. Historial mostró lista, retención y detalle a pantalla completa al cotejar con 07. Exportar no tiene maqueta propia: a ambos anchos se cotejó AC-14, el alcance en Datos de la cuenta y la descarga exitosa `.xlsx`, sin desborde horizontal. Las capturas ficticias están en `.orchestrator/t109-evidence/visual/`. El recorrido visual usa emulación de teclado y el ensayo Android físico SP-06 corresponde al dueño.
@@ -76,7 +76,7 @@ Recorrido Chromium con PostgreSQL/OIDC ficticios, `starter-e2e-t109-visual`, exi
 | Playwright móvil | La cabecera de IA medía 380 px a 360 px por la suma de mínimos del selector y sus controles | Extender el selector de espacio compacto a las vistas angostas | `e2e-ai-header.log` 4/4, exit 0. Recaptura visual exit 0 |
 | Tooling B1 | El navegador de nginx y Vite esperaba 401 tras reiniciar Spring, aunque V10 conserva la sesión en PostgreSQL | Exigir 200 con la sesión guardada, manteniendo el cotejo de identidad y la comprobación de recuperación | `tooling-nginx-fixed.exit` y `tooling-vite-fixed.exit`, ambos 0 |
 | Playwright de layout | Una sola solicitud retenida durante seis tamaños podía agotar el plazo normal y perder el estado Conectando | Usar una solicitud real por ancho, liberarla al terminar y verificar conexión | `e2e-ready-width-desktop.exit` y `e2e-ready-width-mobile.exit`, ambos 0 |
-| Portabilidad y lectura lateral | El caso móvil de portabilidad trataba la barra desplazable como fija. El E2E de lectura lateral buscaba el selector retirado. El test de componente largo alcanzaba su plazo en la copia | Verificar cada control desplazable con el helper propio de Notas, comprobar el menú vigente y separar ancho, foco y guarda del borrador en tres escenarios | Rojo en Playwright completo y copia. Componente dirigido 21/21; dos casos móviles y copia final en ejecución |
+| Portabilidad y lectura lateral | El caso móvil de portabilidad trataba la barra desplazable como fija. El E2E de lectura lateral buscaba el selector retirado. El test de componente largo alcanzaba su plazo en la copia | Verificar cada control desplazable con el helper propio de Notas, comprobar el menú vigente y separar ancho, foco y guarda del borrador en tres escenarios | Rojo en Playwright completo y copia. Componente dirigido 21/21, E2E móvil 2/2 y copia final 797/797 |
 
 ## Prompts de salida
 
@@ -84,4 +84,4 @@ El prompt vigente se registra en [STATUS](../STATUS.md#prompt-de-la-siguiente-se
 
 ## Cierre y siguiente tarea
 
-Pendientes la comprobación de las etapas corregidas o que STARTER no alcanzó, el cierre del gate diario y la revisión independiente.
+Cierre técnico del 2026-12-01. El gate diario documental pasó con `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main`, todos exit 0 y clasificación `policy=FULL`, `profile=STARTER`. El corte acumulado clasifica igual. Los proyectos Compose del cierre quedaron 0/0/0 por label exacto. El gate del corte queda documentado por etapas con el exit original y las retomas sobre los SHA indicados. La revisión y el squash corresponden a la sesión independiente.
