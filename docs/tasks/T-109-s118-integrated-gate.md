@@ -1,6 +1,6 @@
 ---
 id: T-109
-status: mergeable
+status: done
 priority: P1
 size: M
 milestone: M10
@@ -99,5 +99,7 @@ Recorrido Chromium con PostgreSQL/OIDC ficticios, `starter-e2e-t109-visual`, exi
 El prompt vigente se registra en [STATUS](../STATUS.md#prompt-de-la-siguiente-sesión). Tras aprobación y merge, el reviewer confirma el SHA del squash y pasa al dueño la recreación de la base vacía conforme a [AUTONOMY](../AUTONOMY.md#modo-y-decisiones-vigentes).
 
 ## Cierre y siguiente tarea
+
+Conciliación del 2026-12-01. `gh pr view 112 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` exit 0: MERGED el 2026-12-01 a las 13:56:22 UTC, squash `113380b8f0bd154c23b0a53f2e971d6bce30721a` en `origin/main`. El dueño ya puede recrear la base vacía. [T-110](T-110-refresh-product-videos.md) prepara los dos vídeos con un stack local independiente.
 
 Cierre técnico del 2026-12-01. El gate diario documental pasó con `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main`, todos exit 0 y clasificación `policy=FULL`, `profile=STARTER`. El corte acumulado clasifica igual. Los proyectos Compose del cierre quedaron 0/0/0 por label exacto. El gate del corte queda documentado por etapas con el exit original y las retomas sobre los SHA indicados. La revisión y el squash corresponden a la sesión independiente.

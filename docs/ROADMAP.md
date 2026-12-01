@@ -101,7 +101,7 @@ Plan del dueño del 2026-11-28 en [S-118](specs/S-118-notes-tabs.md), con la [re
 | Consulta | Historial general; lectura lateral e IA sobre notas; retiro del Diario | [T-105](tasks/T-105-general-history.md) → [T-106](tasks/T-106-retire-daily.md) |
 | Teléfono y respaldo | Diseño final en el teléfono, XLSX v5 sin historial y tablas del Diario eliminadas | [T-107](tasks/T-107-mobile-notes.md) → [T-108](tasks/T-108-xlsx-v5.md) |
 
-Al mergear T-108, una sesión de frontera corre el integrado STARTER/FULL por orden del dueño y corrige sus fallos (T-109). Después, el dueño crea la base vacía de Render y empieza el uso productivo.
+El integrado de [T-109](tasks/T-109-s118-integrated-gate.md) se cerró por etapas y el PR #112 quedó MERGED. El dueño ya puede crear la base vacía de Render y empezar el uso productivo. [T-110](tasks/T-110-refresh-product-videos.md) cierra los materiales con un tráiler compacto para redes y una demo narrada sobre la interfaz aprobada.
 
 ## Objetivos futuros sin contrato de ejecución
 
