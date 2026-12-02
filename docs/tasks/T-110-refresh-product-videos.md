@@ -1,6 +1,6 @@
 ---
 id: T-110
-status: in_progress
+status: in_review
 priority: P2
 size: L
 milestone: M10
@@ -9,7 +9,7 @@ depends_on: [T-109]
 branch: codex/t-110-refresh-product-videos
 role: implementer
 executor: frontier
-pr: null
+pr: 114
 ---
 # T-110 · Renovar el tráiler compacto y la demo narrada
 
@@ -52,7 +52,54 @@ La captura y el render son producción de los entregables. El gate diario usa el
 
 ## Checkpoint vigente
 
-Frontera planner, Codex desktop (GPT-6, variante y esfuerzo no expuestos), PowerShell y GitHub CLI. `git fetch origin main` y `gh pr view 112 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` salieron 0: MERGED el 2026-12-01 a las 13:56:22 UTC, squash `113380b8f0bd154c23b0a53f2e971d6bce30721a`. Contrato documental completo, sin cambios en comportamiento, API, permisos, datos o UI. Pendientes del implementer: guiones, capturas, render y revisión de ambos cortes. La aprobación del plan documental se rige por el protocolo planner.
+**Implementación, 2026-12-02.** Frontera implementer en Claude Code desktop (Claude Opus 5.5, `claude-opus-5-5`), Git Bash, PowerShell, Git, gh, Docker Desktop 28.5.1, Node 24.21.0 y ffmpeg/ffprobe 9.0.2. Listo para revisión en el [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114). Precondición: `gh pr view 113` devolvió MERGED (2026-12-02T17:49:53Z, squash `9ef8006`); conciliado en `8822ff2`. Commits técnicos `9a2ad12` y `fbe25f0`. Impacto: `media/demo/`, `e2e/tests/demo-tour.spec.ts` y documentos. Sin cambios de comportamiento, API, permisos, datos ni UI del producto. `trailer/` sigue fuera del índice.
+
+**Aplicación congelada.** `main` `9ef8006`, cuyo último cambio de código es `113380b` (cierre de S-118). Las dos grabaciones corren sobre esa aplicación, en el stack E2E propio con `.env.example`, con OIDC y proveedores de prueba. Cuentas ficticias distintas por corte: Ana y Bruno Ejemplo en la demo, Carla Ejemplo en el tráiler.
+
+**Guiones.** Demo: [`script.json`](../../media/demo/script.json) y [`GUION.md`](../../media/demo/GUION.md), 44 escenas en 10 capítulos. Matriz y exclusiones en [`MATRIZ.md`](../../media/demo/MATRIZ.md). Tráiler: [`trailer.json`](../../media/demo/trailer.json) y [`STORYBOARD-REDES.md`](../../media/demo/STORYBOARD-REDES.md), 7 escenas. Cada escena registra ruta, gesto, diálogo, resultado visible, pausa e inicio final. La demo cubre las pestañas y los espacios, la escritura y el formato en el editor único, Control S, el Historial con comparación, la pestaña de solo lectura y la restauración, Referencias con lectura al lado, Voz, Imagen e IA. También explica el XLSX v5: lleva el contenido actual, las versiones quedan en la cuenta y la última de cada nota se conserva. Muestra además el Historial vacío tras importar y el teléfono con panel de notas e Historial a pantalla completa.
+
+**Voz.** Sofía (`h60rOzgfLmYsntfqgGu2`, `eleven_turbo_v2_5`, ajustes de T-096). `voice.mjs check` confirmó `matchesSofia: true`. Se consumieron 1.217 créditos del plan Starter: el modelo turbo cobra medio crédito por carácter. Quedan 31.098. La clave se leyó solo del `.env` ignorado y no se imprimió.
+
+**Entregables locales** (`media/demo/build/`, ignorado):
+
+| Archivo | Formato | Duración | SHA-256 |
+|---|---|---|---|
+| `trailer-redes.mp4` | H.264 1080 × 1920, 30 fps, AAC, subtítulos quemados | 38,70 s | `ffdace03c9b43544de94d704b481c5ee3b771467d62dee2918c03d2277900597` |
+| `demo.mp4` | H.264 1920 × 1080, 30 fps, AAC y pista `mov_text` en español | 7:15,83 | `d203b547447fb094659f237301aa4802baa51592cc2ed51154e0b4748547482e` |
+| `trailer-redes.es.srt` | 13 subtítulos | — | `d3e41e50c4c04057b9c15cd732b4c51820a252cfc3fe9b4102aa085147947184` |
+| `demo.es.srt` | 102 subtítulos | — | `cd1b00d04341309d68c48e2f2e8560bcb95778925fcc111905accea325f7435b` |
+
+Copias de revisión: `demo-subtitulado.mp4`, con subtítulos quemados, y `trailer-redes-limpio.mp4`, sin quemar y con pista `mov_text`. Sonoridad integrada: −15,8 LUFS en el tráiler y −15,6 LUFS en la demo. Las fuentes no cambian; los MP4 cambian de huella en cada captura.
+
+**Comandos y resultados**
+
+| Comando | Exit | Resultado |
+|---|---|---|
+| `COMPOSE_ENV_FILES=.env.example STARTER_E2E_PROJECT=starter-e2e-t110-tour bash scripts/e2e.sh --grep "demo tour" --project desktop` sobre `fbe25f0` | 0 | Pasan los 2 tests: la demo y el tráiler. Cleanup por etiquetas, sin contenedores ni volúmenes `t110` restantes |
+| `bash media/demo/scripts/capture.sh trailer` | 0 | 319 cuadros de 1080 × 1920 |
+| `node media/demo/scripts/montage.mjs --cut trailer` | 0 | 38,70 s, 7 escenas con voz, 13 subtítulos |
+| `bash media/demo/scripts/capture.sh demo` | 0 | 7.957 cuadros |
+| `node media/demo/scripts/montage.mjs --burn` | 0 | 435,81 s, 44 escenas con voz, 102 subtítulos |
+| `ffprobe … stream=codec_type,width,height:format=duration` sobre los dos MP4 | 0 | Tráiler: video 1080 × 1920 y audio. Demo: video 1920 × 1080, audio y subtítulos |
+| `ffprobe -show_packets …` sobre los dos SRT, más una verificación de intervalos | 0 | 13 y 102 paquetes, sin solapamientos ni intervalos fuera de la duración |
+| `sha256sum` de los cuatro entregables | 0 | Huellas de la tabla |
+| `node scripts/docs-check.mjs` en un worktree limpio de HEAD | 0 | OK. En la copia de trabajo falla solo por `trailer/CLAUDE.md`, el material local sin versionar que la tarea deja fuera |
+| `git diff --check origin/main...HEAD` | 0 | Sin errores |
+| `bash scripts/verify.sh --policy origin/main` | 0 | `policy=FULL`, `profile=STARTER`, 15 rutas. FULL/STARTER: DIFERIDO POR EL DUEÑO |
+
+**Revisión propia.** Revisé cuadro por cuadro el final de la voz de cada escena de los dos cortes y las tarjetas del tráiler. La escucha humana completa, con y sin sonido, queda para el reviewer y el dueño, como pide la aceptación. Siete escenas de la demo y dos del tráiler duran más que su clip porque la acción es más larga. La voz arranca al inicio de cada escena y no se solapa.
+
+**Límites.** El tráiler se captura a unos 9 cuadros por segundo: la escritura avanza por tramos. La demo conserva la captura de T-096: 1280 × 720 CSS escalado a 1920 × 1080, y la vista de teléfono queda como columna angosta. `YOUTUBE.md`, las miniaturas, la publicación y los enlaces de `/demo` quedan para el dueño.
+
+**Correcciones significativas**
+
+| Causa | Arreglo | Prueba / SHA |
+|---|---|---|
+| `test.use({ trace })` dentro de un `describe` es una opción de worker y rompía la carga del spec al grabar | Traza apagada al nivel del archivo cuando hay ritmo | Captura del tráiler exit 0 · `fbe25f0` |
+| La preparación del tráiler marcaba cortes antes de crear la carpeta de captura | Las marcas se escriben solo con la grabación iniciada | Captura del tráiler exit 0 · `fbe25f0` |
+| `page.screencast` y `Page.startScreencast` entregan cuadros del tamaño CSS: 432 × 768 | Capturas `Page.captureScreenshot` con el clip escalado a 2,5 desde una sesión CDP propia | Cuadros de 1080 × 1920 · `fbe25f0` |
+| En S39 la voz anunciaba el Historial vacío con Imagen todavía en pantalla | Escena S40 propia y renumeración de las escenas del teléfono | Revisión de cuadros · `fbe25f0` |
+| Observaciones de T-096 en «Título 2» y «Copiar código» | Selección reintentada dentro del `poll` y portapapeles vaciado antes de copiar | Gate exit 0 · `9a2ad12` |
 
 ## Prompts de salida
 
