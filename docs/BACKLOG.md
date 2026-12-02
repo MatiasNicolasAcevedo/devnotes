@@ -22,7 +22,8 @@ Plan del 2026-11-28 sobre `bfd76c2`, aprobado por el dueño en la sesión. [Spec
 | 6 | [T-106](tasks/T-106-retire-daily.md) · Lectura lateral e IA sobre notas; retiro del Diario | T-105 |
 | 7 | [T-107](tasks/T-107-mobile-notes.md) · Notas e Historial en el teléfono | T-106 |
 | 8 | [T-108](tasks/T-108-xlsx-v5.md) · XLSX v5 sin historial y tablas del Diario eliminadas | T-107 |
-| 9 | [T-109](tasks/T-109-s118-integrated-gate.md) · Integrado final y ajustes | T-108 |
+| 9 | [T-109](tasks/T-109-s118-integrated-gate.md) · Integrado final y ajustes (MERGED) | T-108 |
+| 10 | [T-110](tasks/T-110-refresh-product-videos.md) · Tráiler compacto para redes y demo narrada | T-109 |
 
 ## Planificación I5 autorizada el 2026-11-12
 

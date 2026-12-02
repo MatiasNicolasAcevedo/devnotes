@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Tarea y contrato | [T-109](tasks/T-109-s118-integrated-gate.md) · integrado final de [S-118](specs/S-118-notes-tabs.md) |
-| Estado | `mergeable` |
-| Siguiente acción | Frontera reviewer verifica la CI de la transición y hace squash ligado al HEAD. Tras MERGED, el dueño recrea la base vacía |
-| Rama / PR | `codex/t-109-s118-integrated-gate` desde `main` · [PR #112](https://github.com/MatiasNicolasAcevedo/devnotes/pull/112) |
+| Tarea y contrato | [T-110](tasks/T-110-refresh-product-videos.md) · tráiler compacto y demo narrada |
+| Estado | `ready` |
+| Siguiente acción | Frontera implementer produce los dos vídeos desde la UI posterior a S-118 |
+| Rama / PR | `codex/t-110-refresh-product-videos` desde `main` · PR de implementación pendiente |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -15,7 +15,7 @@ Piloto aprobado con cinco destinos: Groq 20B/120B, Workers AI 20B/120B y Gemini 
 
 | Tema | Qué falta |
 |---|---|
-| Base productiva en Render | La base actual no tiene datos productivos y se descarta ([decisión del 2026-11-28](AUTONOMY.md#modo-y-decisiones-vigentes)). Al cerrar S-118, después del integrado final de T-109, el dueño borra la base de Render, crea una PostgreSQL 18 Free vacía en Virginia y actualiza `SPRING_DATASOURCE_*`. Luego registra el vencimiento del panel (30 días), readiness `UP` y login. Desde ahí rige el [procedimiento de respaldo y reemplazo](DEPLOYMENT.md#respaldo-y-reemplazo-de-postgresql-free). Si la base Free actual vence antes (alrededor del 2026-12-23), se recrea vacía sin respaldo |
+| Base productiva en Render | La base actual no tiene datos productivos y se descarta ([decisión del 2026-11-28](AUTONOMY.md#modo-y-decisiones-vigentes)). [T-109 MERGED](tasks/T-109-s118-integrated-gate.md#cierre-y-siguiente-tarea). El dueño ya puede recrear PostgreSQL 18 Free vacío en Virginia y actualizar `SPRING_DATASOURCE_*`. Después registra el SHA desplegado, el vencimiento del panel, readiness `UP` y login. Desde ahí rige el [procedimiento de respaldo y reemplazo](DEPLOYMENT.md#respaldo-y-reemplazo-de-postgresql-free) |
 | Sonda interna en Render | Ensayo pendiente de autorización expresa sobre SHA y ventana. [Receta](DEPLOYMENT.md#ensayo-de-la-sonda-interna-en-render-free) |
 | Sesión persistente (T-099) | Verificar en sus dispositivos, con Google real, que la sesión se conserva tras cerrar el navegador y tras un despliegue |
 | SP-06 | Prueba en Android físico con teclado real y zoom nativo; en S-118 incluye la barra pegada al teclado de T-107 |
@@ -36,10 +36,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Dueño de DevNotes, cierre productivo de S-118/T-109 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
+Frontera implementer de T-110 en MatiasNicolasAcevedo/devnotes, sesión nueva.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/tasks/T-109-s118-integrated-gate.md, la decisión de base vacía en docs/AUTONOMY.md y «Respaldo y reemplazo de PostgreSQL Free» en docs/DEPLOYMENT.md.
-PRECONDICIÓN: gh pr view 112 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED, con mergedAt y mergeCommit.oid válidos.
-ACCIÓN: en Render, el dueño recrea la base autorizada como PostgreSQL 18 Free vacía en Virginia, configura la conexión interna del servicio mediante las tres variables SPRING_DATASOURCE_* y verifica que el despliegue corresponda al squash. Confirmá en el panel el vencimiento, la respuesta HTTP 200 con UP en readiness y el inicio de sesión. Conciliá T-109 como done en el próximo commit autorizado y aplicá el procedimiento de respaldos desde el inicio productivo.
-SALIDA: SHA desplegado, vencimiento confirmado y resultado de readiness e inicio de sesión, sin valores de conexión ni credenciales.
+LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md y docs/tasks/T-110-refresh-product-videos.md con sus referencias.
+PRECONDICIÓN: gh pr view 112 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED con squash 113380b8f0bd154c23b0a53f2e971d6bce30721a. Tras git fetch origin main, git cat-file -e origin/main:docs/tasks/T-110-refresh-product-videos.md sale 0 y la tarea figura ready. Si el PR documental sigue abierto, corresponde primero la conformidad del dueño y su integración.
+ACCIÓN: desde main creá codex/t-110-refresh-product-videos. Congelá el SHA de la app, escribí los dos guiones, capturá la UI actual con el stack ficticio propio y regenerá locuciones, subtítulos, audio y montaje. Entregá el tráiler compacto vertical para redes y la demo narrada horizontal. Validá ambos de punta a punta con el gate dirigido de la tarea.
+SALIDA: dos MP4 para revisión local, subtítulos y fuentes reproducibles, PR de implementación y prompt del reviewer independiente. La grabación es local y puede avanzar en paralelo con la recreación de PostgreSQL por el dueño.
 ```

@@ -1,0 +1,73 @@
+---
+id: T-110
+status: ready
+priority: P2
+size: L
+milestone: M10
+spec: null
+depends_on: [T-109]
+branch: codex/t-110-refresh-product-videos
+role: implementer
+executor: frontier
+pr: null
+---
+# T-110 · Renovar el tráiler compacto y la demo narrada
+
+## Objetivo
+
+Entregar dos vídeos nuevos basados en la interfaz de DevNotes posterior a S-118. El tráiler presenta el producto en redes y la demo enseña el flujo completo. Ambos se revisan localmente antes de cualquier publicación.
+
+## Alcance y decisiones resueltas
+
+- **Tráiler compacto para redes.** MP4 vertical 9:16 (1080 × 1920), de 30 a 45 segundos. Abrir con Notas en pestañas y mostrar la secuencia escribir, guardar una versión y consultarla en Historial. Usar tomas reales legibles en teléfono, voz breve en español, música y subtítulos visibles. Este es el corte compacto pedido para redes.
+- **Demo narrada.** MP4 horizontal 16:9 (1920 × 1080). El guion debe recorrer escritura y formato en el editor único, pestañas y espacios, guardado y consulta de versiones, Historial y restauración, vista móvil y respaldo XLSX v5. Conservar cobertura de Referencias, Voz, Imagen, lectura lateral e IA allí donde estén habilitadas en el entorno ficticio. Explicar que el respaldo lleva contenido actual y que la última versión de cada nota se conserva. Actualizar la matriz de escenas y justificar cualquier exclusión por entorno o permiso.
+- Ambos entregan diálogos, locución y tomas nuevas, mezcla y subtítulos en español sincronizados. Conservar la identidad visual y, si está disponible, la voz de Sofía que aprobó el dueño en T-096. Usar solo un mecanismo de voz ya autorizado y credenciales inyectadas en el proceso. Si falta acceso a esa voz, avanzar con los guiones y un montaje en silencio para revisión. Acordar con el dueño la voz final si requiere un nuevo proveedor, permisos o consumo pago.
+- Usar el stack real local con datos e identidad ficticios y proveedores de prueba. La recreación de Render y la grabación son independientes. La entrega es local, con YouTube, redes y sustitución de enlaces en `/demo` reservados para el paso posterior que decida el dueño. El material en `trailer/` se conserva y queda fuera del PR.
+
+## Leer antes
+
+- [S-118](../specs/S-118-notes-tabs.md), aceptación y secciones de frontend e historial.
+- [Flujo del tráiler anterior](../../media/trailer-v2/README.md) y su storyboard enlazado.
+- [Pipeline de la demo](../../media/demo/README.md), con guion, matriz y captura enlazados.
+- [T-096](T-096-narrated-demo.md#confirmación-del-dueño-al-reviewer), aprobación de voz y sincronía.
+- [Gate diario](../TESTING.md#gate-diario).
+
+## Archivos y pasos
+
+1. Congelar el SHA de aplicación y escribir el storyboard del tráiler y el guion editable de la demo. Asociar cada escena con ruta, gesto, diálogo, resultado visible y duración. Mantener las notas, fechas y cuentas de ejemplo independientes por grabación.
+2. Reusar el stack de captura y `e2e/tests/demo-tour.spec.ts` para las tomas reales. Ajustar el tour solo si el guion exige acciones observables adicionales. Capturar vídeo horizontal y tomas verticales aptas para el montaje, conservar los negativos y plazos vigentes del tour.
+3. Producir locución, música, subtítulos y montaje desde las fuentes. Guardar los dos masters y los dos SRT en `media/demo/build/`. Versionar guiones, storyboard, fuentes de captura y montaje y las instrucciones de reproducción.
+4. Ver y escuchar los dos másteres completos. Revisar la sincronía frase a frase, la legibilidad en el teléfono y los resultados visibles. Entregar previsualización local, rutas, duración y huellas. Conservar binarios generados, cachés y archivos privados fuera del índice.
+
+## Aceptación y pruebas
+
+| Criterio observable | Comando exacto (desde la raíz en Git Bash) | Resultado esperado |
+|---|---|---|
+| El tour usa la aplicación y el proxy reales, con sesión y datos ficticios | `COMPOSE_ENV_FILES=.env.example STARTER_E2E_PROJECT=starter-e2e-t110-tour bash scripts/e2e.sh --grep "demo tour" --project desktop` | Exit 0; gestos y resultados corresponden a la interfaz actual. Cleanup por etiquetas propias |
+| Tráiler compacto y demo narrada reproducibles | `bash media/demo/scripts/capture.sh` y `node media/demo/scripts/montage.mjs --burn` para la demo. Registrar en el README el comando de render reproducible del tráiler | Masters locales `media/demo/build/trailer-redes.mp4` y `media/demo/build/demo.mp4`, con voz nueva, mezcla y subtítulos |
+| Especificación y duración de los dos másteres, y SRT español sin solapamientos ni intervalos fuera de duración | `for f in media/demo/build/trailer-redes.mp4 media/demo/build/demo.mp4; do ffprobe -v error -show_entries stream=codec_type,width,height:format=duration -of json "$f" || exit; done`. `for f in media/demo/build/trailer-redes.es.srt media/demo/build/demo.es.srt; do ffprobe -v error -show_packets -select_streams s -show_entries packet=pts_time,duration_time -of csv "$f" || exit; done` | Tráiler 1080 × 1920, 30–45 s. Demo 1920 × 1080. Ambas pistas de audio y ambos SRT válidos. Reproducción humana completa con y sin sonido |
+| Entrega de fuentes y evidencia | `sha256sum media/demo/build/trailer-redes.mp4 media/demo/build/demo.mp4 media/demo/build/trailer-redes.es.srt media/demo/build/demo.es.srt`, `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD` y CI `verify-required` del HEAD publicado | Huellas, SHA de aplicación y fuentes, resultados y rutas en este checkpoint. FULL/STARTER: DIFERIDO POR EL DUEÑO |
+
+La captura y el render son producción de los entregables. El gate diario usa el E2E dirigido del tour y los checks de documentación y CI.
+
+## Checkpoint vigente
+
+Frontera planner, Codex desktop (GPT-6, variante y esfuerzo no expuestos), PowerShell y GitHub CLI. `git fetch origin main` y `gh pr view 112 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` salieron 0: MERGED el 2026-12-01 a las 13:56:22 UTC, squash `113380b8f0bd154c23b0a53f2e971d6bce30721a`. Contrato documental completo, sin cambios en comportamiento, API, permisos, datos o UI. Pendientes del implementer: guiones, capturas, render y revisión de ambos cortes. La aprobación del plan documental se rige por el protocolo planner.
+
+## Prompts de salida
+
+Al publicar la implementación:
+
+```text
+Frontera reviewer independiente de T-110 en MatiasNicolasAcevedo/devnotes, sesión nueva. Leé AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/tasks/T-110-refresh-product-videos.md y los guiones y comandos que registra la tarea. PRECONDICIÓN: consultá el PR de implementación indicado en STATUS con gh pr view y --repo MatiasNicolasAcevedo/devnotes. Confirmá OPEN, listo, base main, HEAD publicado y verify-required verde. ACCIÓN: comprobá fuentes y gate dirigido, reproducí los dos cortes completos con y sin sonido y cotejá guion, UI real, voz, subtítulos, dimensiones, duración y datos ficticios. Verificá el índice y hacé squash ligado al HEAD si aprobás. SALIDA: veredicto, confirmación explícita de MERGED en GitHub si corresponde y prompt del dueño.
+```
+
+Al confirmar MERGED:
+
+```text
+Dueño de DevNotes, revisión final de los vídeos de T-110 en MatiasNicolasAcevedo/devnotes. Leé docs/STATUS.md, docs/tasks/T-110-refresh-product-videos.md y el README de media/demo. PRECONDICIÓN: gh pr view con el PR de implementación registrado en T-110 y --repo MatiasNicolasAcevedo/devnotes confirma MERGED, con mergedAt y mergeCommit.oid. ACCIÓN: revisá el tráiler compacto y la demo narrada en las rutas locales de la tarea y decidí su publicación. Si querés actualizar los vídeos de /demo, compartí los enlaces definitivos para esa actualización. SALIDA: estado de aceptación y, si publicaste, destinos y enlaces.
+```
+
+## Cierre y siguiente tarea
+
+Última tarea del corte. El implementer entrega los dos masters y las fuentes para revisión independiente. El dueño decide el paso público después de revisar la entrega.
