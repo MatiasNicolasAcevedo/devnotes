@@ -1,0 +1,82 @@
+{
+ "title": "DevNotes · tráiler para redes",
+ "language": "es",
+ "voice": {
+  "name": "Sofía",
+  "id": "h60rOzgfLmYsntfqgGu2",
+  "provider": "ElevenLabs",
+  "model": "eleven_turbo_v2_5",
+  "note": "Misma voz aprobada en T-096"
+ },
+ "app": "Aplicación congelada en main 9ef8006 (último cambio de código 113380b, S-118 cerrada)",
+ "format": "MP4 vertical 1080 × 1920, 30 fps, 30 a 45 s, subtítulos quemados y SRT aparte",
+ "lead": 0.5,
+ "chapters": [
+  { "id": "R1", "title": "Tráiler", "description": "Pestañas, escritura, versión e Historial en el teléfono" }
+ ],
+ "scenes": [
+  {
+   "id": "R01-gancho",
+   "chapter": "R1",
+   "route": "Tarjeta sobre /notes en 432 × 768",
+   "gesture": "Tarjeta de apertura con la marca sobre la app ya abierta",
+   "dialogue": "Tus notas técnicas merecen algo mejor.",
+   "result": "«Tus notas técnicas merecen algo mejor.» y DevNotes en ámbar",
+   "pause": 0.4
+  },
+  {
+   "id": "R02-pestanas",
+   "chapter": "R1",
+   "route": "/notes en 432 × 768 con tres pestañas",
+   "gesture": "Sale la tarjeta; toca «Comandos útiles» y después «Incidente 4812»",
+   "dialogue": "DevNotes abre tus notas en pestañas, como tu editor de código.",
+   "result": "Fila de pestañas deslizable y la activa con borde ámbar",
+   "pause": 0.4
+  },
+  {
+   "id": "R03-escribir",
+   "chapter": "R1",
+   "route": "/notes/:id",
+   "gesture": "Escribe tres líneas en «Incidente 4812»",
+   "dialogue": "Escribís con líneas numeradas, y todo se guarda solo.",
+   "result": "Tres líneas numeradas y «Guardado»",
+   "pause": 0.3
+  },
+  {
+   "id": "R04-formato",
+   "chapter": "R1",
+   "route": "/notes/:id",
+   "gesture": "Selecciona dos líneas, «Casillas» y tilda la primera",
+   "dialogue": "Títulos, listas, casillas y código, en un solo editor.",
+   "result": "Dos casillas, la primera tildada",
+   "pause": 0.3
+  },
+  {
+   "id": "R05-version",
+   "chapter": "R1",
+   "route": "/notes/:id",
+   "gesture": "Toca el ícono «Guardar versión» y agrega una línea",
+   "dialogue": "Con un toque guardás una versión, y seguís escribiendo.",
+   "result": "Aviso «Versión guardada» y una línea nueva",
+   "pause": 0.3
+  },
+  {
+   "id": "R06-historial",
+   "chapter": "R1",
+   "route": "/history en 432 × 768",
+   "gesture": "Toca «Historial» y abre la versión a pantalla completa",
+   "dialogue": "En Historial la abrís, ves qué cambió y, si hace falta, la restaurás.",
+   "result": "Detalle de la versión con «Cambios», Restaurar, Abrir en pestaña y Copiar",
+   "pause": 0.8
+  },
+  {
+   "id": "R07-cierre",
+   "chapter": "R1",
+   "route": "Tarjeta final",
+   "gesture": "Tarjeta de cierre con la marca",
+   "dialogue": "DevNotes. Notas a velocidad de código.",
+   "result": "DevNotes, «Notas a velocidad de código.» y «Datos y cuentas de prueba»",
+   "pause": 1.6
+  }
+ ]
+}

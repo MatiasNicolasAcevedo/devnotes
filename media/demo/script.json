@@ -1,394 +1,414 @@
 {
-  "title": "DevNotes · recorrido completo",
-  "language": "es",
-  "voice": {
-    "name": "Sofía",
-    "id": "h60rOzgfLmYsntfqgGu2",
-    "provider": "ElevenLabs",
-    "model": "eleven_turbo_v2_5",
-    "note": "Nombre público en la biblioteca: Sofía; en el espacio del dueño figura como Delfina"
+ "title": "DevNotes · recorrido completo",
+ "language": "es",
+ "voice": {
+  "name": "Sofía",
+  "id": "h60rOzgfLmYsntfqgGu2",
+  "provider": "ElevenLabs",
+  "model": "eleven_turbo_v2_5",
+  "note": "Nombre público en la biblioteca: Sofía; en el espacio del dueño figura como Delfina"
+ },
+ "app": "Aplicación congelada en main 9ef8006 (último cambio de código 113380b, S-118 cerrada)",
+ "lead": 0.6,
+ "chapters": [
+  { "id": "C1", "title": "Ingreso", "description": "Cuenta ficticia y espacios" },
+  { "id": "C2", "title": "Notas en pestañas", "description": "Crear, escribir, enlazar y separar" },
+  { "id": "C3", "title": "Versiones e Historial", "description": "Guardar, comparar y restaurar" },
+  { "id": "C4", "title": "Referencias", "description": "Elementos propios y lectura al lado" },
+  { "id": "C5", "title": "Un solo editor", "description": "Títulos, listas, negrita y código" },
+  { "id": "C6", "title": "Voz", "description": "Grabar, revisar y guardar" },
+  { "id": "C7", "title": "Imagen", "description": "De una captura a texto" },
+  { "id": "C8", "title": "IA", "description": "Proveedor, fragmento y respuesta" },
+  { "id": "C9", "title": "Respaldo", "description": "Excel v5 con el contenido actual" },
+  { "id": "C10", "title": "En el teléfono", "description": "Pestañas, panel de notas e historial" }
+ ],
+ "scenes": [
+  {
+   "id": "S01-bienvenida",
+   "chapter": "C1",
+   "route": "/login sin sesión",
+   "gesture": "Pantalla de ingreso quieta; el cursor llega a «Continuar con Google»",
+   "dialogue": "Esto es DevNotes, un cuaderno de trabajo para quien programa. En esta demostración usamos una cuenta ficticia, con datos y proveedores de prueba.",
+   "result": "Título «Ingresar a DevNotes» y botón «Continuar con Google»",
+   "pause": 0.6
   },
-  "lead": 0.6,
-  "chapters": [
-    {
-      "id": "C1",
-      "title": "Ingreso",
-      "description": "Cuenta ficticia y espacios"
-    },
-    {
-      "id": "C2",
-      "title": "Diario",
-      "description": "Escribir, enlazar, separar y versionar"
-    },
-    {
-      "id": "C3",
-      "title": "Referencias",
-      "description": "Elementos propios y lectura al lado"
-    },
-    {
-      "id": "C4",
-      "title": "Libres",
-      "description": "Listas, títulos, negrita y código"
-    },
-    {
-      "id": "C5",
-      "title": "Voz",
-      "description": "Grabar, revisar y guardar"
-    },
-    {
-      "id": "C6",
-      "title": "Imagen",
-      "description": "De una captura a texto"
-    },
-    {
-      "id": "C7",
-      "title": "IA",
-      "description": "Proveedor, fragmento y respuesta"
-    },
-    {
-      "id": "C8",
-      "title": "Respaldo",
-      "description": "Exportar e importar en una cuenta vacía"
-    },
-    {
-      "id": "C9",
-      "title": "En el teléfono",
-      "description": "La misma nota en pantalla angosta"
-    }
-  ],
-  "scenes": [
-    {
-      "id": "S01-bienvenida",
-      "chapter": "C1",
-      "route": "/login sin sesión",
-      "gesture": "Pantalla de ingreso quieta",
-      "dialogue": "Esto es DevNotes, un cuaderno de trabajo diario para quien programa. En esta demostración usamos una cuenta ficticia, con datos y proveedores de prueba.",
-      "result": "Título «Ingresar a DevNotes» y botón «Continuar con Google»",
-      "pause": 0.6
-    },
-    {
-      "id": "S02-ingreso",
-      "chapter": "C1",
-      "route": "/login",
-      "gesture": "Clic en «Continuar con Google»; el formulario del proveedor de prueba se corta del montaje",
-      "dialogue": "Tocás «Continuar con Google» y entrás. DevNotes no recibe tu contraseña y abre directo en Notas, en el día de hoy.",
-      "result": "Notas diarias de hoy, vacía, con «Guardado» en la barra",
-      "pause": 0.5
-    },
-    {
-      "id": "S03-navegacion",
-      "chapter": "C1",
-      "route": "/notes de hoy",
-      "gesture": "El cursor recorre Voz, Notas, Referencias, Imagen, Historial, el estado del servidor, IA y la cuenta",
-      "dialogue": "Arriba están los destinos: Voz, Notas, Referencias, Imagen e Historial. A la derecha, el estado del servidor, la IA y tu cuenta.",
-      "result": "Cada destino resaltado al pasar",
-      "pause": 0.4
-    },
-    {
-      "id": "S04-espacios",
-      "chapter": "C1",
-      "route": "/notes de hoy en Trabajo",
-      "gesture": "Abre «Espacio: Trabajo», elige Personal y vuelve a Trabajo",
-      "dialogue": "Todo vive en dos espacios: Trabajo y Personal. Cambiás con este selector, y cada espacio guarda sus propias notas.",
-      "result": "El selector muestra Personal y luego Trabajo",
-      "pause": 0.6
-    },
-    {
-      "id": "S05-fecha",
-      "chapter": "C2",
-      "route": "/notes de hoy",
-      "gesture": "Clic en el calendario y elección del día anterior",
-      "dialogue": "Empecemos por ayer. Con el calendario elegís cualquier día, y cada fecha tiene su propia nota diaria.",
-      "result": "La barra muestra la fecha de ayer y el editor vacío",
-      "pause": 0.4
-    },
-    {
-      "id": "S06-escribir",
-      "chapter": "C2",
-      "route": "/notes de ayer",
-      "gesture": "Escribe tres líneas",
-      "dialogue": "Escribís como en un editor de código: cada línea lleva su número, y el texto se guarda solo. Mirá el indicador: «Guardado».",
-      "result": "Tres líneas numeradas y «Guardado»",
-      "pause": 0.5
-    },
-    {
-      "id": "S07-enlace",
-      "chapter": "C2",
-      "route": "/notes de ayer",
-      "gesture": "Selecciona «1279», clic en «Enlace», escribe la URL y guarda",
-      "dialogue": "Para enlazar, seleccionás el texto y tocás «Enlace», o Control K. Pegás la dirección, y queda un enlace que se abre aparte.",
-      "result": "«1279» subrayado como enlace",
-      "pause": 0.5
-    },
-    {
-      "id": "S08-separador",
-      "chapter": "C2",
-      "route": "/notes de ayer",
-      "gesture": "Escribe --50 y Enter, luego --- y Enter",
-      "dialogue": "Para separar bloques, escribís dos guiones y un ancho, por ejemplo cincuenta, y al dar Enter aparece un separador. Con tres guiones ocupa todo el ancho.",
-      "result": "Separador al 50 % y separador completo",
-      "pause": 0.5
-    },
-    {
-      "id": "S09-version",
-      "chapter": "C2",
-      "route": "/notes de ayer",
-      "gesture": "Clic en «Guardar versión»",
-      "dialogue": "Al cerrar el día, «Guardar versión» deja una copia fija de la nota en el historial.",
-      "result": "Aviso «Versión guardada correctamente.»",
-      "pause": 0.6
-    },
-    {
-      "id": "S10-copiar-anterior",
-      "chapter": "C2",
-      "route": "/notes de ayer",
-      "gesture": "Clic en «Hoy» y luego en «Copiar nota anterior»",
-      "dialogue": "Volvés a hoy con «Hoy». La nota está vacía, y DevNotes ofrece copiar la nota anterior: un toque y tenés la base del día.",
-      "result": "La nota de hoy con el contenido de ayer y «Guardado»",
-      "pause": 0.5
-    },
-    {
-      "id": "S11-ajustar",
-      "chapter": "C2",
-      "route": "/notes de hoy",
-      "gesture": "Agrega una línea nueva y clic en «Copiar nota»",
-      "dialogue": "Ajustás lo que cambió, y con el botón de copiar llevás la nota entera al portapapeles, para pegarla en el chat del equipo.",
-      "result": "Línea nueva numerada y aviso de copia",
-      "pause": 0.5
-    },
-    {
-      "id": "S12-historial",
-      "chapter": "C2",
-      "route": "/history",
-      "gesture": "Clic en «Historial» y en la versión de ayer",
-      "dialogue": "En Historial están las versiones guardadas. Abrís una y la leés en modo de solo lectura, sin riesgo de cambiarla.",
-      "result": "«Versión de solo lectura» con las líneas de ayer",
-      "pause": 0.6
-    },
-    {
-      "id": "S13-referencia-crear",
-      "chapter": "C3",
-      "route": "/reference",
-      "gesture": "Clic en «Referencias», «Crear elemento», completa Título y Descripción y guarda",
-      "dialogue": "En Referencias guardás lo que consultás seguido: runbooks, comandos o enlaces. Creás un elemento con título y descripción.",
-      "result": "El elemento aparece en la lista",
-      "pause": 0.5
-    },
-    {
-      "id": "S14-referencia-acciones",
-      "chapter": "C3",
-      "route": "/reference",
-      "gesture": "El cursor recorre copiar título, copiar descripción, editar y eliminar; copia la descripción",
-      "dialogue": "Cada elemento se copia con un toque, y desde acá también lo editás o lo eliminás.",
-      "result": "Aviso de copia",
-      "pause": 0.4
-    },
-    {
-      "id": "S15-referencia-insertar",
-      "chapter": "C3",
-      "route": "/notes de hoy",
-      "gesture": "Escribe @, busca «Runbook», lo inserta y abre su vista previa",
-      "dialogue": "Desde la nota, escribís arroba y buscás la referencia. Queda insertada, y al tocarla ves su contenido sin salir de la nota.",
-      "result": "Chip de la referencia y vista previa abierta",
-      "pause": 0.5
-    },
-    {
-      "id": "S16-lectura-al-lado",
-      "chapter": "C3",
-      "route": "/notes de hoy",
-      "gesture": "«Herramientas», «Abrir al lado» y elige la versión de ayer",
-      "dialogue": "Y si necesitás leer otra nota mientras escribís, «Abrir al lado» la muestra junto al editor, en solo lectura.",
-      "result": "La versión de ayer a la derecha y el editor de hoy a la izquierda",
-      "pause": 0.6
-    },
-    {
-      "id": "S17-libres-crear",
-      "chapter": "C4",
-      "route": "/notes de hoy",
-      "gesture": "Cierra la consulta, clic en «Libres» y «Nueva nota»; escribe título y líneas",
-      "dialogue": "Para lo que no pertenece a un día en particular están las notas Libres. Creás una nueva con título y contenido.",
-      "result": "Editor de nota libre con título y tres líneas",
-      "pause": 0.4
-    },
-    {
-      "id": "S18-libres-listas",
-      "chapter": "C4",
-      "route": "/free-notes/new",
-      "gesture": "Selecciona las líneas, «Lista», «Casillas» y tilda la primera",
-      "dialogue": "Con «Lista» convertís líneas en viñetas, en una lista numerada o en casillas que podés tildar.",
-      "result": "Tres casillas, la primera tildada",
-      "pause": 0.4
-    },
-    {
-      "id": "S19-libres-formato",
-      "chapter": "C4",
-      "route": "/free-notes/new",
-      "gesture": "Escribe un encabezado, «Formato», «Título 2» y negrita",
-      "dialogue": "«Formato» suma tres niveles de título y negrita, para ordenar las notas largas.",
-      "result": "Título de nivel 2 con una palabra en negrita",
-      "pause": 0.4
-    },
-    {
-      "id": "S20-libres-codigo",
-      "chapter": "C4",
-      "route": "/free-notes/new",
-      "gesture": "«Herramientas», «Bloque de código», «SQL», pega una consulta y clic en «Copiar código»",
-      "dialogue": "En «Herramientas» insertás bloques de código, con colores según el lenguaje, y los copiás con un solo botón.",
-      "result": "Bloque SQL resaltado y aviso de copia",
-      "pause": 0.5
-    },
-    {
-      "id": "S21-libres-guardar",
-      "chapter": "C4",
-      "route": "/free-notes/new",
-      "gesture": "«Guardar», vuelve a «Libres», abre el borrado y cancela",
-      "dialogue": "Guardás, y la nota aparece en la lista de Libres. Desde ahí la abrís, la editás o la borrás, siempre con confirmación.",
-      "result": "Lista con la nota y diálogo «¿Borrar la nota libre?» cancelado",
-      "pause": 0.5
-    },
-    {
-      "id": "S22-voz-grabar",
-      "chapter": "C5",
-      "route": "/voice",
-      "gesture": "Clic en «Voz», «Grabar», espera el contador y «Detener»",
-      "dialogue": "En Voz grabás una idea al vuelo. Tocás «Grabar», hablás, y al detener el audio se transcribe.",
-      "result": "Contador, barras de nivel y luego el texto transcripto",
-      "pause": 0.4
-    },
-    {
-      "id": "S23-voz-guardar",
-      "chapter": "C5",
-      "route": "/voice",
-      "gesture": "Agrega una línea al texto, «Copiar» y «Guardar»",
-      "dialogue": "El texto queda editable antes de guardarlo. Lo corregís, lo copiás si lo necesitás en otro lado, y con «Guardar» queda en tus notas de voz.",
-      "result": "La nota aparece en «Notas guardadas»",
-      "pause": 0.5
-    },
-    {
-      "id": "S24-imagen-extraer",
-      "chapter": "C6",
-      "route": "/image",
-      "gesture": "Clic en «Imagen», pega una captura y clic en «Extraer texto»",
-      "dialogue": "Con Imagen pasás una captura a texto. Pegás la imagen con Control V, revisás la vista previa y tocás «Extraer texto».",
-      "result": "Vista previa y texto extraído",
-      "pause": 0.4
-    },
-    {
-      "id": "S25-imagen-guardar",
-      "chapter": "C6",
-      "route": "/image",
-      "gesture": "Corrige el texto, «Copiar texto» y «Guardar»",
-      "dialogue": "El resultado se puede corregir, copiar y guardar. Los textos guardados quedan debajo, listos para copiar o borrar.",
-      "result": "«Texto copiado» y el texto en «Textos guardados»",
-      "pause": 0.5
-    },
-    {
-      "id": "S26-ia-selector",
-      "chapter": "C7",
-      "route": "/image",
-      "gesture": "Abre «Elegir proveedor y modelo», elige Cloudflare Workers AI y GPT OSS 120B y aplica",
-      "dialogue": "La IA usa proveedores gratuitos. En este selector elegís proveedor y modelo, ves el estado de cada uno y aplicás tu elección.",
-      "result": "Diálogo «Proveedor y modelo» con el estado por modelo",
-      "pause": 0.4
-    },
-    {
-      "id": "S27-ia-fragmento",
-      "chapter": "C7",
-      "route": "/notes de hoy",
-      "gesture": "Selecciona una línea de la nota y clic en «Consultar con IA»",
-      "dialogue": "Desde una nota, seleccionás un fragmento y tocás «Consultar con IA». Antes de enviar, ves exactamente qué vas a compartir.",
-      "result": "Página IA con «Fragmento a compartir»",
-      "pause": 0.4
-    },
-    {
-      "id": "S28-ia-enviar",
-      "chapter": "C7",
-      "route": "/ai",
-      "gesture": "Escribe el pedido, «Enviar» y «Copiar texto» sobre la respuesta",
-      "dialogue": "Escribís tu pedido, tocás «Enviar», y la respuesta aparece debajo, lista para copiar. Nada sale sin que lo confirmes.",
-      "result": "Respuesta del proveedor de prueba y aviso de copia",
-      "pause": 0.4
-    },
-    {
-      "id": "S29-ia-anadir",
-      "chapter": "C7",
-      "route": "/ai",
-      "gesture": "«Añadir fragmento», origen Libres, elige la nota y añade la selección",
-      "dialogue": "Con «Añadir fragmento» también traés texto de una nota guardada, del diario o de Libres.",
-      "result": "El fragmento de la nota libre listo para compartir",
-      "pause": 0.6
-    },
-    {
-      "id": "S30-exportar",
-      "chapter": "C8",
-      "route": "/ai",
-      "gesture": "Menú de la cuenta, «Datos de la cuenta» y «Descargar Excel»",
-      "dialogue": "Tus datos son tuyos. En el menú de la cuenta, «Datos de la cuenta» descarga un respaldo en Excel con los dos espacios.",
-      "result": "«Descarga lista» con el nombre del archivo",
-      "pause": 0.5
-    },
-    {
-      "id": "S31-otra-cuenta",
-      "chapter": "C8",
-      "route": "/data",
-      "gesture": "«Cerrar sesión» y entra otra cuenta ficticia vacía; el proveedor de prueba se corta del montaje",
-      "dialogue": "Ahora cerramos la sesión y entramos con otra cuenta ficticia, todavía vacía.",
-      "result": "Notas de hoy vacía con la otra cuenta",
-      "pause": 0.4
-    },
-    {
-      "id": "S32-importar-vista",
-      "chapter": "C8",
-      "route": "/data de la cuenta vacía",
-      "gesture": "«Datos de la cuenta» y elige el archivo descargado",
-      "dialogue": "En la cuenta nueva elegís el archivo, y DevNotes muestra qué contiene antes de escribir nada.",
-      "result": "Región «Contenido del archivo» con totales por espacio",
-      "pause": 0.5
-    },
-    {
-      "id": "S33-importar",
-      "chapter": "C8",
-      "route": "/data",
-      "gesture": "«Importar» y «Confirmar importación»",
-      "dialogue": "Confirmás, y se importa todo o nada: si algo falla, no queda nada a medias.",
-      "result": "Importación terminada",
-      "pause": 0.5
-    },
-    {
-      "id": "S34-recuperado",
-      "chapter": "C8",
-      "route": "/notes de hoy",
-      "gesture": "Recorre Notas, Libres, Voz, Imagen y Referencias",
-      "dialogue": "Y ahí está todo lo que creamos: la nota del día, la nota libre, la voz, el texto de la imagen y la referencia.",
-      "result": "Cada pantalla con el contenido restaurado",
-      "pause": 0.6
-    },
-    {
-      "id": "S35-movil",
-      "chapter": "C9",
-      "route": "/notes de hoy",
-      "gesture": "La ventana pasa a 390 px; la navegación baja a cinco destinos",
-      "dialogue": "DevNotes también funciona en el teléfono. La navegación pasa abajo, con cinco destinos al alcance del pulgar.",
-      "result": "La misma nota en vista angosta con la barra inferior",
-      "pause": 0.4
-    },
-    {
-      "id": "S36-movil-herramientas",
-      "chapter": "C9",
-      "route": "/notes de hoy en 390 px",
-      "gesture": "Clic en «Herramientas» y luego en «Voz» desde la barra inferior",
-      "dialogue": "Las herramientas del editor se agrupan en un menú, y la IA y tu cuenta siguen arriba, siempre a mano.",
-      "result": "Diálogo «Herramientas» y luego Voz en móvil",
-      "pause": 0.5
-    },
-    {
-      "id": "S37-creditos",
-      "chapter": "C9",
-      "route": "/voice en 390 px",
-      "gesture": "Tarjeta final de créditos",
-      "dialogue": "Esto fue DevNotes. Voz de Sofía, generada con ElevenLabs. Música original sintetizada para este recorrido. Gracias por mirar.",
-      "result": "Tarjeta final con logo y créditos",
-      "pause": 1.5
-    }
-  ]
+  {
+   "id": "S02-ingreso",
+   "chapter": "C1",
+   "route": "/login → /notes",
+   "gesture": "«Continuar con Google»; el formulario del proveedor OIDC de prueba se corta del montaje",
+   "dialogue": "Tocás «Continuar con Google» y entrás. DevNotes no recibe tu contraseña, y como la cuenta es nueva, todavía no hay notas.",
+   "result": "Notas vacío con «Todavía no hay notas» y la cuenta Ana Ejemplo",
+   "pause": 0.4
+  },
+  {
+   "id": "S03-navegacion",
+   "chapter": "C1",
+   "route": "/notes",
+   "gesture": "El cursor recorre Notas, Referencias, Voz, Imagen e Historial; luego estado, IA y cuenta",
+   "dialogue": "Arriba están los destinos: Notas, Referencias, Voz, Imagen e Historial. A la derecha, el estado del servidor, la inteligencia artificial y tu cuenta.",
+   "result": "Barra superior sin logo, en el orden de D-05",
+   "pause": 0.4
+  },
+  {
+   "id": "S04-espacios",
+   "chapter": "C1",
+   "route": "/notes?space=work",
+   "gesture": "Selector «Espacio» → Personal → Trabajo",
+   "dialogue": "Todo vive en dos espacios: Trabajo y Personal. Cambiás con este selector, y cada espacio guarda sus propias notas y pestañas.",
+   "result": "La URL y el selector cambian de espacio",
+   "pause": 0.4
+  },
+  {
+   "id": "S05-nota-nueva",
+   "chapter": "C2",
+   "route": "/notes?space=work",
+   "gesture": "«Nueva nota», escribe el título «Seguimiento del despliegue» y Enter",
+   "dialogue": "Cada nota se abre en una pestaña, como en tu editor. Tocás «Nueva nota», le ponés un título, y queda lista para escribir.",
+   "result": "Pestaña activa con borde ámbar y editor vacío",
+   "pause": 0.4
+  },
+  {
+   "id": "S06-escribir",
+   "chapter": "C2",
+   "route": "/notes/:id",
+   "gesture": "Escribe tres líneas y el cursor se detiene en el estado de guardado",
+   "dialogue": "Escribís con cada línea numerada, y la nota se guarda sola mientras escribís. El estado lo ves acá: «Guardado».",
+   "result": "Tres líneas numeradas y «Guardado»",
+   "pause": 0.4
+  },
+  {
+   "id": "S07-enlace",
+   "chapter": "C2",
+   "route": "/notes/:id",
+   "gesture": "Selecciona «1279», «Enlace», pega la URL y «Guardar»",
+   "dialogue": "Para enlazar, seleccionás el texto y tocás «Enlace», o Control K. Pegás la dirección, y queda el mismo texto, ahora enlazado.",
+   "result": "«1279» subrayado como enlace",
+   "pause": 0.4
+  },
+  {
+   "id": "S08-separador",
+   "chapter": "C2",
+   "route": "/notes/:id",
+   "gesture": "Escribe «--50» y Enter, una línea, «---» y Enter",
+   "dialogue": "Para separar bloques, escribís dos guiones y un ancho, por ejemplo cincuenta, y al dar Enter aparece el separador. Con tres guiones, uno completo.",
+   "result": "Separador al 50 % y separador completo",
+   "pause": 0.4
+  },
+  {
+   "id": "S09-version",
+   "chapter": "C2",
+   "route": "/notes/:id",
+   "gesture": "Clic en «Guardar versión»",
+   "dialogue": "Cuando querés conservar este punto, «Guardar versión», o Control S, deja una copia fija de la nota en el historial.",
+   "result": "Aviso «Versión guardada»",
+   "pause": 0.4
+  },
+  {
+   "id": "S10-pestanas",
+   "chapter": "C2",
+   "route": "/notes",
+   "gesture": "× de la pestaña; «Todas las notas» y elige la nota",
+   "dialogue": "La cruz cierra la pestaña, pero no borra la nota. En «Todas las notas» buscás cualquiera y la volvés a abrir.",
+   "result": "La pestaña desaparece y vuelve con el mismo contenido",
+   "pause": 0.4
+  },
+  {
+   "id": "S11-copiar",
+   "chapter": "C2",
+   "route": "/notes/:id",
+   "gesture": "Escribe una línea al final y clic en «Copiar nota»",
+   "dialogue": "Seguís escribiendo donde quedaste, y con «Copiar nota» llevás la nota entera al portapapeles, para pegarla en un chat o en un ticket.",
+   "result": "Línea nueva y portapapeles con la nota",
+   "pause": 0.4
+  },
+  {
+   "id": "S12-otra-version",
+   "chapter": "C3",
+   "route": "/notes/:id",
+   "gesture": "Control S guarda otra versión; escribe una línea de prueba",
+   "dialogue": "Guardás otra versión con Control S. Y ahora agregamos una línea que después vamos a descartar.",
+   "result": "«Versión guardada» y la línea «Probar: subir el timeout a 90 s»",
+   "pause": 0.4
+  },
+  {
+   "id": "S13-historial",
+   "chapter": "C3",
+   "route": "/history?space=work",
+   "gesture": "Clic en «Historial»; el cursor pasa por el aviso de retención y la lista por día",
+   "dialogue": "En Historial están las versiones de todas tus notas, agrupadas por día. Duran quince días y se borran solas, pero la última de cada nota se conserva siempre.",
+   "result": "Aviso de 15 días y lista de «Hoy» con la etiqueta «Actual»",
+   "pause": 0.4
+  },
+  {
+   "id": "S14-cambios",
+   "chapter": "C3",
+   "route": "/history?space=work",
+   "gesture": "Abre la versión más reciente; queda la vista «Cambios»",
+   "dialogue": "Al abrir una versión, «Cambios» la compara con la nota actual: la línea que agregamos después aparece marcada como nueva.",
+   "result": "Comparación con la línea de prueba agregada",
+   "pause": 0.4
+  },
+  {
+   "id": "S15-abrir-pestana",
+   "chapter": "C3",
+   "route": "/history → /notes",
+   "gesture": "«Solo esta versión» y «Abrir en pestaña»",
+   "dialogue": "También podés leerla sola, copiarla, o abrirla en una pestaña de solo lectura, sin tocar la nota.",
+   "result": "Pestaña «… · versión del …» en solo lectura",
+   "pause": 0.4
+  },
+  {
+   "id": "S16-restaurar",
+   "chapter": "C3",
+   "route": "/notes",
+   "gesture": "«Restaurar como actual», confirma y vuelve a la pestaña de la nota",
+   "dialogue": "Y si te arrepentiste, «Restaurar como actual». Antes de reemplazarla, DevNotes guarda lo que tenías como otra versión, así no perdés nada.",
+   "result": "«Versión restaurada» y la nota sin la línea de prueba",
+   "pause": 0.5
+  },
+  {
+   "id": "S17-referencia-crear",
+   "chapter": "C4",
+   "route": "/reference",
+   "gesture": "Clic en «Referencias», «Crear elemento», completa Título y Descripción y guarda",
+   "dialogue": "En Referencias guardás lo que consultás seguido: runbooks, comandos o enlaces. Creás un elemento con título y descripción.",
+   "result": "El elemento aparece en la lista",
+   "pause": 0.5
+  },
+  {
+   "id": "S18-referencia-acciones",
+   "chapter": "C4",
+   "route": "/reference",
+   "gesture": "El cursor recorre copiar título, editar y eliminar; copia la descripción",
+   "dialogue": "Cada elemento se copia con un toque, y desde acá también lo editás o lo eliminás.",
+   "result": "Descripción copiada al portapapeles",
+   "pause": 0.4
+  },
+  {
+   "id": "S19-referencia-insertar",
+   "chapter": "C4",
+   "route": "/notes/:id",
+   "gesture": "Escribe @, busca «Runbook», lo inserta y abre su vista previa",
+   "dialogue": "Desde la nota, escribís arroba y buscás la referencia. Queda insertada, y al tocarla ves su contenido sin salir de la nota.",
+   "result": "Chip de la referencia y vista previa abierta",
+   "pause": 0.5
+  },
+  {
+   "id": "S20-lectura-al-lado",
+   "chapter": "C4",
+   "route": "/notes/:id",
+   "gesture": "«Más herramientas», «Abrir al lado» y elige una versión guardada",
+   "dialogue": "Y si necesitás consultar una versión mientras escribís, «Abrir al lado» la muestra junto al editor, en solo lectura.",
+   "result": "La versión a la derecha y el editor a la izquierda",
+   "pause": 0.6
+  },
+  {
+   "id": "S21-formato-nota",
+   "chapter": "C5",
+   "route": "/notes",
+   "gesture": "Cierra la consulta, «Nueva nota» «Checklist de despliegue» y escribe cuatro líneas",
+   "dialogue": "Todas las notas comparten el mismo editor. Abrimos otra pestaña para una lista de pasos.",
+   "result": "Segunda pestaña con cuatro líneas",
+   "pause": 0.4
+  },
+  {
+   "id": "S22-listas",
+   "chapter": "C5",
+   "route": "/notes/:id",
+   "gesture": "Selecciona tres líneas, «Casillas» y tilda la primera",
+   "dialogue": "Con la barra de íconos convertís líneas en viñetas, en una lista numerada o en casillas que podés tildar.",
+   "result": "Casillas con la primera tildada",
+   "pause": 0.4
+  },
+  {
+   "id": "S23-titulos",
+   "chapter": "C5",
+   "route": "/notes/:id",
+   "gesture": "«Título 2» en la primera línea y «Negrita» sobre «desplegar»",
+   "dialogue": "Hay tres niveles de título, y la negrita resalta una palabra. Cada formato tiene también su atajo de teclado.",
+   "result": "Encabezado con «desplegar» en negrita",
+   "pause": 0.4
+  },
+  {
+   "id": "S24-codigo",
+   "chapter": "C5",
+   "route": "/notes/:id",
+   "gesture": "«Bloque de código», lenguaje SQL, pega la consulta y «Copiar código»",
+   "dialogue": "El bloque de código colorea según el lenguaje, y lo copiás con un toque.",
+   "result": "SQL resaltado y copiado",
+   "pause": 0.5
+  },
+  {
+   "id": "S25-eliminar",
+   "chapter": "C5",
+   "route": "/notes",
+   "gesture": "Cierra y reabre la pestaña; «Todas las notas», papelera y «Cancelar»",
+   "dialogue": "Borrar es otra acción, aparte de cerrar: se pide desde «Todas las notas» y siempre con confirmación. Esta vez, cancelamos.",
+   "result": "Diálogo «¿Eliminar «Checklist de despliegue»?» y la nota intacta",
+   "pause": 0.5
+  },
+  {
+   "id": "S26-voz-grabar",
+   "chapter": "C6",
+   "route": "/voice",
+   "gesture": "Clic en «Voz», «Grabar», espera el contador y «Detener»",
+   "dialogue": "En Voz grabás una idea al vuelo. Tocás «Grabar», hablás, y al detener el audio se transcribe.",
+   "result": "Contador, barras de nivel y luego el texto transcripto",
+   "pause": 0.4
+  },
+  {
+   "id": "S27-voz-guardar",
+   "chapter": "C6",
+   "route": "/voice",
+   "gesture": "Agrega una línea al texto, «Copiar» y «Guardar»",
+   "dialogue": "El texto queda editable antes de guardarlo. Lo corregís, lo copiás si lo necesitás en otro lado, y con «Guardar» queda en tus notas de voz.",
+   "result": "La nota aparece en «Notas guardadas»",
+   "pause": 0.5
+  },
+  {
+   "id": "S28-imagen-extraer",
+   "chapter": "C7",
+   "route": "/image",
+   "gesture": "Clic en «Imagen», pega una captura y clic en «Extraer texto»",
+   "dialogue": "Con Imagen pasás una captura a texto. Pegás la imagen con Control V, revisás la vista previa y tocás «Extraer texto».",
+   "result": "Vista previa y texto extraído",
+   "pause": 0.4
+  },
+  {
+   "id": "S29-imagen-guardar",
+   "chapter": "C7",
+   "route": "/image",
+   "gesture": "Corrige el texto, «Copiar texto» y «Guardar»",
+   "dialogue": "El resultado se puede corregir, copiar y guardar. Los textos guardados quedan debajo, listos para copiar o borrar.",
+   "result": "«Texto copiado» y el texto en «Textos guardados»",
+   "pause": 0.5
+  },
+  {
+   "id": "S30-ia-selector",
+   "chapter": "C8",
+   "route": "/image",
+   "gesture": "Abre «Elegir proveedor y modelo», elige Cloudflare Workers AI y GPT OSS 120B y aplica",
+   "dialogue": "La IA usa proveedores gratuitos. En este selector elegís proveedor y modelo, ves el estado de cada uno y aplicás tu elección.",
+   "result": "Diálogo «Proveedor y modelo» con el estado por modelo",
+   "pause": 0.4
+  },
+  {
+   "id": "S31-ia-fragmento",
+   "chapter": "C8",
+   "route": "/notes/:id",
+   "gesture": "Selecciona una línea de la nota y clic en «Consultar con IA»",
+   "dialogue": "Desde una nota, seleccionás un fragmento y tocás «Consultar con IA». Antes de enviar, ves exactamente qué vas a compartir.",
+   "result": "Página IA con «Fragmento a compartir»",
+   "pause": 0.4
+  },
+  {
+   "id": "S32-ia-enviar",
+   "chapter": "C8",
+   "route": "/ai",
+   "gesture": "Escribe el pedido, «Enviar» y «Copiar texto» sobre la respuesta",
+   "dialogue": "Escribís tu pedido, tocás «Enviar», y la respuesta aparece debajo, lista para copiar. Nada sale sin que lo confirmes.",
+   "result": "Respuesta del proveedor de prueba y aviso de copia",
+   "pause": 0.4
+  },
+  {
+   "id": "S33-ia-anadir",
+   "chapter": "C8",
+   "route": "/ai",
+   "gesture": "«Añadir fragmento», elige la nota «Checklist de despliegue» y añade la selección",
+   "dialogue": "Con «Añadir fragmento» también traés texto de otra nota guardada, sin copiarlo a mano.",
+   "result": "El fragmento de la otra nota listo para compartir",
+   "pause": 0.6
+  },
+  {
+   "id": "S34-datos",
+   "chapter": "C9",
+   "route": "/data",
+   "gesture": "Menú de la cuenta, «Datos de la cuenta»; el cursor se detiene en la ayuda de exportar",
+   "dialogue": "Tus datos son tuyos. En el menú de la cuenta, «Datos de la cuenta» explica qué lleva el respaldo: el contenido actual de cada nota, sin el historial de versiones.",
+   "result": "Pantalla «Datos de la cuenta» con la ayuda de exportar",
+   "pause": 0.4
+  },
+  {
+   "id": "S35-exportar",
+   "chapter": "C9",
+   "route": "/data",
+   "gesture": "Clic en «Descargar Excel»",
+   "dialogue": "«Descargar Excel» genera el archivo, en el formato cinco. Las versiones quedan en tu cuenta, y la última de cada nota se conserva siempre.",
+   "result": "«Descarga lista» con el nombre del archivo",
+   "pause": 0.5
+  },
+  {
+   "id": "S36-otra-cuenta",
+   "chapter": "C9",
+   "route": "/data → /login → /notes",
+   "gesture": "«Cerrar sesión» y entra otra cuenta ficticia vacía; el proveedor de prueba se corta del montaje",
+   "dialogue": "Ahora cerramos la sesión y entramos con otra cuenta ficticia, todavía vacía.",
+   "result": "Notas vacío con la cuenta Bruno Ejemplo",
+   "pause": 0.4
+  },
+  {
+   "id": "S37-importar-vista",
+   "chapter": "C9",
+   "route": "/data de la cuenta vacía",
+   "gesture": "«Datos de la cuenta» y elige el archivo descargado",
+   "dialogue": "En la cuenta nueva elegís el archivo, y DevNotes muestra qué contiene antes de escribir nada.",
+   "result": "Región «Contenido del archivo» con totales por espacio",
+   "pause": 0.5
+  },
+  {
+   "id": "S38-importar",
+   "chapter": "C9",
+   "route": "/data",
+   "gesture": "«Importar» y «Confirmar importación»",
+   "dialogue": "Confirmás, y se importa todo o nada: si algo falla, no queda nada a medias.",
+   "result": "Importación completa",
+   "pause": 0.5
+  },
+  {
+   "id": "S39-recuperado",
+   "chapter": "C9",
+   "route": "/notes, /voice, /image, /reference, /history",
+   "gesture": "Recorre las dos notas, Voz, Imagen, Referencias e Historial",
+   "dialogue": "Y ahí está todo lo que creamos: las dos notas, la voz, el texto de la imagen y la referencia. El Historial empieza vacío, porque el respaldo no lleva versiones.",
+   "result": "Contenido recuperado e Historial con «Todavía no hay versiones guardadas.»",
+   "pause": 0.6
+  },
+  {
+   "id": "S40-movil",
+   "chapter": "C10",
+   "route": "/notes/:id en 390 px",
+   "gesture": "La ventana pasa a 390 × 844",
+   "dialogue": "DevNotes también funciona en el teléfono. Las pestañas se deslizan de costado, la barra de herramientas pasa abajo y la navegación queda al pie.",
+   "result": "Fila de pestañas, barra de 44 px y cinco destinos abajo",
+   "pause": 0.4
+  },
+  {
+   "id": "S41-movil-notas",
+   "chapter": "C10",
+   "route": "/notes/:id en 390 px",
+   "gesture": "Botón «Todas las notas» y ⋮ de una nota; cierra el panel",
+   "dialogue": "Con este botón abrís todas las notas en un panel inferior, para buscar, crear, renombrar o eliminar.",
+   "result": "Panel «Todas las notas» con buscador, «Nueva» y acciones por nota",
+   "pause": 0.4
+  },
+  {
+   "id": "S42-movil-historial",
+   "chapter": "C10",
+   "route": "/notes → /history en 390 px",
+   "gesture": "Ícono «Guardar versión»; Historial y la versión a pantalla completa; «Volver»",
+   "dialogue": "«Guardar versión» queda arriba, como ícono, y el Historial abre cada versión a pantalla completa, con las mismas acciones.",
+   "result": "Detalle de la versión a pantalla completa con Restaurar, Abrir en pestaña y Copiar",
+   "pause": 0.5
+  },
+  {
+   "id": "S43-creditos",
+   "chapter": "C10",
+   "route": "Tarjeta final",
+   "gesture": "Tarjeta final de créditos",
+   "dialogue": "Esto fue DevNotes. Voz de Sofía, generada con ElevenLabs. Música original sintetizada para este recorrido. Gracias por mirar.",
+   "result": "Tarjeta final con logo y créditos",
+   "pause": 1.5
+  }
+ ]
 }

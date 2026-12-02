@@ -1,17 +1,16 @@
-// Voz de Sofía para la demo narrada (T-096) con ElevenLabs.
+// Voz de Sofía para la demo narrada y el tráiler para redes (T-096, T-110) con ElevenLabs.
 // La clave llega solo por la variable de entorno ELEVENLABS_API_KEY del proceso local; nunca se imprime ni se escribe.
-// Uso (desde media/demo):
-//   node scripts/voice.mjs check    → nombre de la voz, plan y saldo de caracteres (sin consumir caracteres)
-//   node scripts/voice.mjs sample   → muestra corta en build/voice/sample.mp3
-//   node scripts/voice.mjs clips    → un clip por escena de script.json, con caché por texto, voz y ajustes
-//   node scripts/voice.mjs plan     → caracteres pendientes según la caché, sin red
+// Uso (desde media/demo); «--cut trailer» toma trailer.json en lugar de script.json:
+//   node scripts/voice.mjs check [--cut trailer]  → nombre de la voz, plan y saldo de caracteres (sin consumir caracteres)
+//   node scripts/voice.mjs sample                 → muestra corta en build/voice/sample.mp3
+//   node scripts/voice.mjs clips [--cut trailer]  → un clip por escena, con caché por texto, voz y ajustes
+//   node scripts/voice.mjs plan [--cut trailer]   → caracteres pendientes según la caché, sin red
 // Cada clip guarda el MP3 y la alineación por carácter (JSON) que usa el montaje para los subtítulos.
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { cut, ROOT } from './cuts.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const VOICE_ID = 'h60rOzgfLmYsntfqgGu2'
 // En la biblioteca pública la voz se publica como «Sofía» (sharing.name); en el espacio del dueño figura como «Delfina…».
 const EXPECTED_NAME = /sof[ií]a/i
@@ -24,7 +23,8 @@ const OUT = path.join(ROOT, 'build', 'voice')
 const SAMPLE = 'Hola, soy Sofía. Te muestro DevNotes en un recorrido completo.'
 
 const command = process.argv[2]
-const script = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'script.json'), 'utf8'))
+const selected = cut()
+const script = () => selected.scriptData
 // Si el entorno no trae la clave, toma solo ELEVENLABS_API_KEY del .env de la raíz (ignorado por Git).
 // No carga otras variables y nunca imprime el valor.
 function keyFromDotenv() {
@@ -123,7 +123,7 @@ async function clips() {
     } else console.log(`reusado ${scene.id}`)
     manifest.push({ id: scene.id, file: path.relative(ROOT, base + '.mp3').split(path.sep).join('/') })
   }
-  fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({ voiceId: VOICE_ID, model: MODEL, clips: manifest }, null, 1))
+  fs.writeFileSync(path.join(OUT, selected.manifest), JSON.stringify({ voiceId: VOICE_ID, model: MODEL, clips: manifest }, null, 1))
   console.log(`ok ${manifest.length} clips`)
 }
 
