@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { Locator, Page, TestInfo } from '@playwright/test';
+import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test';
 import { control, expect, keyboardActivate, notesUrl, readiness, savedIndicator, test } from './fixtures';
 import { createTab, notesResource } from './notes-tabs-helpers';
 import { fakeMicrophone, prepareVoiceContext } from '../fixtures/voice-fixture';
@@ -17,7 +17,9 @@ const readPacing = (file: string): Pacing | null => (existsSync(file) ? JSON.par
 const demoPacing = readPacing('/artifacts/control/demo-pacing.json');
 const trailerPacing = readPacing('/artifacts/control/trailer-pacing.json');
 
-test.use({ launchOptions: fakeMicrophone });
+// Al grabar, la traza queda apagada: abriría el screencast antes y fijaría su tamaño por defecto (800×450). Es una
+// opción del worker: va al nivel del archivo, no dentro de un describe.
+test.use({ launchOptions: fakeMicrophone, ...(demoPacing || trailerPacing ? { trace: 'off' as const } : {}) });
 // Una acción trabada falla en un minuto en vez de agotar el tiempo de toda la grabación.
 test.use({ actionTimeout: 60_000 });
 
@@ -98,18 +100,46 @@ class Timeline {
   readonly capture: boolean;
   /** Tarjeta de apertura del tráiler, que se quita al empezar la escena siguiente. */
   closeHook?: () => Promise<void>;
+  private cdp: CDPSession | null = null;
+  private shooting: Promise<void> = Promise.resolve();
+  /**
+   * `touch` = tráiler vertical: cursor de toque y capturas CDP sucesivas a la resolución real del dispositivo
+   * (432 × 768 a 2,5 = 1080 × 1920). page.screencast y Page.startScreencast entregan cuadros del tamaño CSS.
+   */
   constructor(private page: Page, info: TestInfo, private pacing: Pacing | null,
     private size: { width: number; height: number }, private touch = false) {
     this.dir = info.outputPath('demo-capture');
     this.capture = pacing !== null;
   }
+  private started = false;
+  /** Solo escribe con la grabación iniciada: la preparación del tráiler (ingreso incluido) queda fuera de cámara. */
   private mark(entry: object) {
-    if (this.capture) appendFileSync(`${this.dir}/markers.jsonl`, JSON.stringify({ t: Date.now(), ...entry }) + '\n');
+    if (this.capture && this.started) appendFileSync(`${this.dir}/markers.jsonl`, JSON.stringify({ t: Date.now(), ...entry }) + '\n');
   }
   async start() {
     if (!this.capture) return;
     mkdirSync(`${this.dir}/frames`, { recursive: true });
-    await this.page.screencast.start({
+    if (this.touch) {
+      // Capturas sucesivas: honran el DPR y llegan a 1080 × 1920. Cada cuadro lleva la hora de su pedido.
+      const cdp = await this.page.context().newCDPSession(this.page);
+      const viewport = this.page.viewportSize()!;
+      const scale = this.size.width / viewport.width;
+      this.cdp = cdp;
+      this.shooting = (async () => {
+        while (this.cdp) {
+          const t = Date.now();
+          // La sesión CDP propia no hereda el DPR emulado de Playwright: la escala va en el clip (1080 / 432 = 2,5).
+          const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 90, optimizeForSpeed: true,
+            clip: { x: 0, y: 0, width: viewport.width, height: viewport.height, scale } }).catch(() => null);
+          if (!shot) continue;
+          const n = ++this.frames;
+          const name = `f${String(n).padStart(6, '0')}.jpg`;
+          writeFileSync(`${this.dir}/frames/${name}`, Buffer.from(shot.data, 'base64'));
+          appendFileSync(`${this.dir}/frames.jsonl`, JSON.stringify({ n, t, file: name,
+            viewportWidth: this.size.width, viewportHeight: this.size.height }) + '\n');
+        }
+      })();
+    } else await this.page.screencast.start({
       size: this.size,
       quality: 92,
       onFrame: ({ data, viewportWidth, viewportHeight }) => {
@@ -122,12 +152,16 @@ class Timeline {
     });
     await this.page.context().addInitScript(cursorScript(this.touch));
     await this.page.evaluate(cursorScript(this.touch));
+    this.started = true;
     this.mark({ type: 'start' });
   }
   async stop() {
     if (!this.capture) return;
     this.mark({ type: 'end' });
-    await this.page.screencast.stop();
+    if (this.cdp) {
+      this.cdp = null;
+      await this.shooting;
+    } else await this.page.screencast.stop();
   }
   /**
    * Al grabar, anima solo el cursor dibujado hasta el centro del elemento; el mouse real salta al hacer clic.
@@ -195,6 +229,19 @@ class Timeline {
   /** Tarjeta HTML a pantalla completa, solo al grabar. Devuelve cómo quitarla. */
   async overlay(html: string): Promise<() => Promise<void>> {
     if (!this.capture) return async () => {};
+    if (this.cdp) {
+      // Con CDP la tarjeta va en el DOM, por encima de la app y del punto de toque.
+      const id = `demo-card-${Date.now()}`;
+      await this.page.evaluate(([cardId, content]) => {
+        const card = document.createElement('div');
+        card.id = cardId;
+        card.setAttribute('aria-hidden', 'true');
+        card.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none';
+        card.innerHTML = content;
+        document.documentElement.appendChild(card);
+      }, [id, html] as const);
+      return async () => { await this.page.evaluate((cardId) => document.getElementById(cardId)?.remove(), id); };
+    }
     const card = await this.page.screencast.showOverlay(html);
     return () => card.dispose();
   }
@@ -271,8 +318,7 @@ async function selectParagraph(editor: Locator, index: number) {
 }
 
 test.describe(() => {
-// Al grabar, la traza queda apagada: abriría el screencast antes y fijaría su tamaño por defecto (800×450).
-test.use({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5, ...(demoPacing ? { trace: 'off' as const } : {}) });
+test.use({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
 test.describe.configure({ timeout: demoPacing ? 1_500_000 : 300_000 });
 test('demo tour: every delivered feature from an empty account to the restored backup', async ({ page, context, identity }, info) => {
   await prepareVoiceContext(context);
@@ -809,7 +855,8 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.beat(1200);
     await tl.click(nav.getByRole('link', { name: 'Referencias', exact: true }));
     await expect(page.getByRole('heading', { name: reference.title, exact: true })).toBeVisible();
-    await tl.beat(1100);
+  });
+  await tl.scene('S40-sin-versiones', async () => {
     // XLSX v5 lleva solo el contenido actual: la cuenta nueva no recibe versiones.
     await tl.click(nav.getByRole('link', { name: 'Historial', exact: true }));
     await expect(page.getByText('Todavía no hay versiones guardadas.', { exact: true })).toBeVisible();
@@ -817,7 +864,7 @@ test('demo tour: every delivered feature from an empty account to the restored b
 
   // ---------- C10 · En el teléfono ----------
   await tl.chapter('C10');
-  await tl.scene('S40-movil', async () => {
+  await tl.scene('S41-movil', async () => {
     await tl.click(nav.getByRole('link', { name: 'Notas', exact: true }));
     await expect(editor).toContainText(todayLine);
     await tl.beat(500);
@@ -828,7 +875,7 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await expect(page.getByRole('tablist', { name: 'Notas abiertas' })).toBeVisible();
     await expect(page.getByRole('toolbar', { name: 'Herramientas del editor' })).toBeVisible();
   });
-  await tl.scene('S41-movil-notas', async () => {
+  await tl.scene('S42-movil-notas', async () => {
     await tl.click(page.getByRole('button', { name: /^Todas las notas/ }));
     const panel = page.getByRole('dialog', { name: 'Todas las notas' });
     await expect(panel.getByRole('textbox', { name: 'Buscar o crear nota…' })).toBeVisible();
@@ -841,7 +888,7 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.click(panel.getByRole('button', { name: 'Cerrar', exact: true }));
     await expect(panel).toHaveCount(0);
   });
-  await tl.scene('S42-movil-historial', async () => {
+  await tl.scene('S43-movil-historial', async () => {
     await expect(tab(mainTitle)).toHaveAttribute('aria-selected', 'true');
     // Tras abrir la nota desde el panel, la URL del teléfono puede quedar en /notes sin id.
     const saved = page.waitForResponse(r => r.request().method() === 'POST' && /\/free-notes\/[^/]+\/versions$/.test(new URL(r.url()).pathname));
@@ -855,11 +902,9 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await expect(detail.getByRole('button', { name: 'Volver' })).toBeFocused();
     await expect(detail.getByRole('button', { name: 'Restaurar', exact: true })).toBeInViewport({ ratio: 1 });
     await expect(detail.getByRole('button', { name: 'Abrir en pestaña', exact: true })).toBeInViewport({ ratio: 1 });
-    await tl.beat(1800);
-    await tl.click(detail.getByRole('button', { name: 'Volver' }));
-    await expect(row).toBeVisible();
+    // El detalle queda en pantalla hasta los créditos; el regreso con «Volver» lo cubre note-history.spec.ts.
   });
-  await tl.scene('S43-creditos', async () => {
+  await tl.scene('S44-creditos', async () => {
     if (!capture) return;
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.screencast.showOverlay(`
@@ -889,7 +934,7 @@ const brandCard = (top: string, bottom: string) => `
 
 test.describe(() => {
 // 432 × 768 CSS a 2,5 = cuadros 1080 × 1920 (9:16). Por debajo de 600 px la app usa su diseño de teléfono.
-test.use({ viewport: { width: 432, height: 768 }, deviceScaleFactor: 2.5, ...(trailerPacing ? { trace: 'off' as const } : {}) });
+test.use({ viewport: { width: 432, height: 768 }, deviceScaleFactor: 2.5 });
 test.describe.configure({ timeout: trailerPacing ? 600_000 : 180_000 });
 test('demo tour: compact vertical trailer with tabs, a saved version and its history', async ({ page, identity }, info) => {
   await control('reference-login');
@@ -915,6 +960,9 @@ test('demo tour: compact vertical trailer with tabs, a saved version and its his
   await tab('Retro del sprint').click();
   await expect(editor).toContainText('pipeline');
   await settle(page);
+  // Sin tooltip de la pestaña en el primer cuadro.
+  await page.mouse.move(216, 420);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await tl.start();
 
   await tl.scene('R01-gancho', async () => {

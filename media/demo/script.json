@@ -11,16 +11,56 @@
  "app": "Aplicación congelada en main 9ef8006 (último cambio de código 113380b, S-118 cerrada)",
  "lead": 0.6,
  "chapters": [
-  { "id": "C1", "title": "Ingreso", "description": "Cuenta ficticia y espacios" },
-  { "id": "C2", "title": "Notas en pestañas", "description": "Crear, escribir, enlazar y separar" },
-  { "id": "C3", "title": "Versiones e Historial", "description": "Guardar, comparar y restaurar" },
-  { "id": "C4", "title": "Referencias", "description": "Elementos propios y lectura al lado" },
-  { "id": "C5", "title": "Un solo editor", "description": "Títulos, listas, negrita y código" },
-  { "id": "C6", "title": "Voz", "description": "Grabar, revisar y guardar" },
-  { "id": "C7", "title": "Imagen", "description": "De una captura a texto" },
-  { "id": "C8", "title": "IA", "description": "Proveedor, fragmento y respuesta" },
-  { "id": "C9", "title": "Respaldo", "description": "Excel v5 con el contenido actual" },
-  { "id": "C10", "title": "En el teléfono", "description": "Pestañas, panel de notas e historial" }
+  {
+   "id": "C1",
+   "title": "Ingreso",
+   "description": "Cuenta ficticia y espacios"
+  },
+  {
+   "id": "C2",
+   "title": "Notas en pestañas",
+   "description": "Crear, escribir, enlazar y separar"
+  },
+  {
+   "id": "C3",
+   "title": "Versiones e Historial",
+   "description": "Guardar, comparar y restaurar"
+  },
+  {
+   "id": "C4",
+   "title": "Referencias",
+   "description": "Elementos propios y lectura al lado"
+  },
+  {
+   "id": "C5",
+   "title": "Un solo editor",
+   "description": "Títulos, listas, negrita y código"
+  },
+  {
+   "id": "C6",
+   "title": "Voz",
+   "description": "Grabar, revisar y guardar"
+  },
+  {
+   "id": "C7",
+   "title": "Imagen",
+   "description": "De una captura a texto"
+  },
+  {
+   "id": "C8",
+   "title": "IA",
+   "description": "Proveedor, fragmento y respuesta"
+  },
+  {
+   "id": "C9",
+   "title": "Respaldo",
+   "description": "Excel v5 con el contenido actual"
+  },
+  {
+   "id": "C10",
+   "title": "En el teléfono",
+   "description": "Pestañas, panel de notas e historial"
+  }
  ],
  "scenes": [
   {
@@ -368,14 +408,23 @@
   {
    "id": "S39-recuperado",
    "chapter": "C9",
-   "route": "/notes, /voice, /image, /reference, /history",
-   "gesture": "Recorre las dos notas, Voz, Imagen, Referencias e Historial",
-   "dialogue": "Y ahí está todo lo que creamos: las dos notas, la voz, el texto de la imagen y la referencia. El Historial empieza vacío, porque el respaldo no lleva versiones.",
-   "result": "Contenido recuperado e Historial con «Todavía no hay versiones guardadas.»",
+   "route": "/notes, /voice, /image, /reference",
+   "gesture": "Recorre las dos notas, Voz, Imagen y Referencias",
+   "dialogue": "Y ahí está todo lo que creamos: las dos notas, la voz, el texto de la imagen y la referencia.",
+   "result": "Cada pantalla con el contenido recuperado",
    "pause": 0.6
   },
   {
-   "id": "S40-movil",
+   "id": "S40-sin-versiones",
+   "chapter": "C9",
+   "route": "/history",
+   "gesture": "Clic en «Historial»",
+   "dialogue": "El Historial de esta cuenta empieza vacío, porque el respaldo no lleva versiones.",
+   "result": "«Todavía no hay versiones guardadas.»",
+   "pause": 0.6
+  },
+  {
+   "id": "S41-movil",
    "chapter": "C10",
    "route": "/notes/:id en 390 px",
    "gesture": "La ventana pasa a 390 × 844",
@@ -384,7 +433,7 @@
    "pause": 0.4
   },
   {
-   "id": "S41-movil-notas",
+   "id": "S42-movil-notas",
    "chapter": "C10",
    "route": "/notes/:id en 390 px",
    "gesture": "Botón «Todas las notas» y ⋮ de una nota; cierra el panel",
@@ -393,16 +442,16 @@
    "pause": 0.4
   },
   {
-   "id": "S42-movil-historial",
+   "id": "S43-movil-historial",
    "chapter": "C10",
    "route": "/notes → /history en 390 px",
-   "gesture": "Ícono «Guardar versión»; Historial y la versión a pantalla completa; «Volver»",
+   "gesture": "Ícono «Guardar versión»; Historial y la versión a pantalla completa",
    "dialogue": "«Guardar versión» queda arriba, como ícono, y el Historial abre cada versión a pantalla completa, con las mismas acciones.",
    "result": "Detalle de la versión a pantalla completa con Restaurar, Abrir en pestaña y Copiar",
    "pause": 0.5
   },
   {
-   "id": "S43-creditos",
+   "id": "S44-creditos",
    "chapter": "C10",
    "route": "Tarjeta final",
    "gesture": "Tarjeta final de créditos",
