@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-110](tasks/T-110-refresh-product-videos.md) · tráiler compacto y demo narrada |
-| Estado | `ready` |
-| Siguiente acción | Frontera implementer produce los dos vídeos desde la UI posterior a S-118 |
-| Rama / PR | `codex/t-110-refresh-product-videos` desde `main` · PR de implementación pendiente |
+| Estado | `in_progress` |
+| Siguiente acción | Frontera implementer produce los dos vídeos desde la UI posterior a S-118 ([PR #113](https://github.com/MatiasNicolasAcevedo/devnotes/pull/113) MERGED, squash `9ef8006`) |
+| Rama / PR | `codex/t-110-refresh-product-videos` desde `main` `9ef8006` · PR de implementación pendiente |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
 
@@ -39,7 +39,7 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 Frontera implementer de T-110 en MatiasNicolasAcevedo/devnotes, sesión nueva.
 
 LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md y docs/tasks/T-110-refresh-product-videos.md con sus referencias.
-PRECONDICIÓN: gh pr view 112 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED con squash 113380b8f0bd154c23b0a53f2e971d6bce30721a. Tras git fetch origin main, git cat-file -e origin/main:docs/tasks/T-110-refresh-product-videos.md sale 0 y la tarea figura ready. Si el PR documental sigue abierto, corresponde primero la conformidad del dueño y su integración.
+PRECONDICIÓN: gh pr view 113 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED (2026-12-02T17:49:53Z) con squash 9ef80065833871ab02793630515f591969305a3e. git ls-remote origin codex/t-110-refresh-product-videos muestra la rama publicada; retomala desde su HEAD y el checkpoint de la tarea.
 ACCIÓN: desde main creá codex/t-110-refresh-product-videos. Congelá el SHA de la app, escribí los dos guiones, capturá la UI actual con el stack ficticio propio y regenerá locuciones, subtítulos, audio y montaje. Entregá el tráiler compacto vertical para redes y la demo narrada horizontal. Validá ambos de punta a punta con el gate dirigido de la tarea.
 SALIDA: dos MP4 para revisión local, subtítulos y fuentes reproducibles, PR de implementación y prompt del reviewer independiente. La grabación es local y puede avanzar en paralelo con la recreación de PostgreSQL por el dueño.
 ```
