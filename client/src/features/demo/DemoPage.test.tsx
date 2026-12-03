@@ -19,7 +19,7 @@ describe('DemoPage', () => {
     expect(buttons[0]).toHaveAttribute('aria-current', 'true')
     expect(buttons[1]).not.toHaveAttribute('aria-current')
     expect(buttons[0]).toHaveTextContent('0:46')
-    expect(buttons[1]).toHaveTextContent('5:53')
+    expect(buttons[1]).toHaveTextContent('7:20')
     expect(buttons[1]).toHaveTextContent(
       'Todas las funciones paso a paso, narrada y con subtítulos.',
     )
@@ -40,7 +40,7 @@ describe('DemoPage', () => {
     expect(trailer.tagName).toBe('IFRAME')
     expect(trailer).toHaveAttribute(
       'src',
-      'https://www.youtube-nocookie.com/embed/-xhokMtK-Hw?autoplay=1&rel=0',
+      'https://www.youtube-nocookie.com/embed/R4tetK-o4qU?autoplay=1&rel=0',
     )
     expect(trailer).toHaveAttribute(
       'allow',
@@ -60,13 +60,13 @@ describe('DemoPage', () => {
     expect(frames[0]).toHaveAttribute('title', 'Demo completa de DevNotes')
     expect(frames[0]).toHaveAttribute(
       'src',
-      'https://www.youtube-nocookie.com/embed/XAIHdmHAhA0?autoplay=1&rel=0',
+      'https://www.youtube-nocookie.com/embed/vudm1yDf_rY?autoplay=1&rel=0',
     )
     expect(item(/^Demo completa/)).toHaveAttribute('aria-current', 'true')
     expect(item(/^Tráiler/)).not.toHaveAttribute('aria-current')
     expect(screen.getByRole('heading', { level: 2, name: 'Demo completa' })).toBeVisible()
     const watch = screen.getByRole('link', { name: 'Ver en YouTube' })
-    expect(watch).toHaveAttribute('href', 'https://youtu.be/XAIHdmHAhA0')
+    expect(watch).toHaveAttribute('href', 'https://youtu.be/vudm1yDf_rY')
     expect(watch).toHaveAttribute('target', '_blank')
     expect(watch).toHaveAttribute('rel', 'noopener noreferrer')
   })
@@ -78,7 +78,7 @@ describe('DemoPage', () => {
 
     expect(screen.getByTitle('Demo completa de DevNotes')).toHaveAttribute(
       'src',
-      'https://www.youtube-nocookie.com/embed/XAIHdmHAhA0?autoplay=1&rel=0',
+      'https://www.youtube-nocookie.com/embed/vudm1yDf_rY?autoplay=1&rel=0',
     )
     expect(screen.queryByRole('button', { name: /^Reproducir/ })).not.toBeInTheDocument()
   })

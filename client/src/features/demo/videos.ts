@@ -18,22 +18,22 @@ export interface DemoVideo {
 /** Videos publicados en YouTube por el dueño (media/demo/YOUTUBE.md). El primero se muestra al abrir la página. */
 export const DEMO_VIDEOS: readonly DemoVideo[] = [
   {
-    id: '-xhokMtK-Hw',
+    id: 'R4tetK-o4qU',
     title: 'Tráiler',
     iframeTitle: 'Tráiler de DevNotes',
     duration: '0:46',
     summary: 'DevNotes en menos de un minuto.',
     poster: trailerPoster,
-    watchUrl: 'https://youtu.be/-xhokMtK-Hw',
+    watchUrl: 'https://youtu.be/R4tetK-o4qU',
   },
   {
-    id: 'XAIHdmHAhA0',
+    id: 'vudm1yDf_rY',
     title: 'Demo completa',
     iframeTitle: 'Demo completa de DevNotes',
-    duration: '5:53',
+    duration: '7:20',
     summary: 'Todas las funciones paso a paso, narrada y con subtítulos.',
     poster: demoPoster,
-    watchUrl: 'https://youtu.be/XAIHdmHAhA0',
+    watchUrl: 'https://youtu.be/vudm1yDf_rY',
   },
 ]
 
