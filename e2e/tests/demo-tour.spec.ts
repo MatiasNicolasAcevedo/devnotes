@@ -227,19 +227,21 @@ class Timeline {
     this.mark({ type: 'scene-end', id });
   }
   /** Tarjeta HTML a pantalla completa, solo al grabar. Devuelve cómo quitarla. */
-  async overlay(html: string): Promise<() => Promise<void>> {
+  async overlay(html: string, dom = false): Promise<() => Promise<void>> {
     if (!this.capture) return async () => {};
-    if (this.cdp) {
+    if (this.cdp || dom) {
       // Con CDP la tarjeta va en el DOM, por encima de la app y del punto de toque.
       const id = `demo-card-${Date.now()}`;
-      await this.page.evaluate(([cardId, content]) => {
+      await this.page.evaluate(([cardId, content, clickable]) => {
         const card = document.createElement('div');
         card.id = cardId;
         card.setAttribute('aria-hidden', 'true');
-        card.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none';
+        // El selector del respaldo recibe clics y queda debajo del cursor dibujado; las tarjetas, encima de todo.
+        card.style.cssText = clickable ? 'position:fixed;inset:0;z-index:2147483600'
+          : 'position:fixed;inset:0;z-index:2147483647;pointer-events:none';
         card.innerHTML = content;
         document.documentElement.appendChild(card);
-      }, [id, html] as const);
+      }, [id, html, dom] as const);
       return async () => { await this.page.evaluate((cardId) => document.getElementById(cardId)?.remove(), id); };
     }
     const card = await this.page.screencast.showOverlay(html);
@@ -790,6 +792,7 @@ test('demo tour: every delivered feature from an empty account to the restored b
   // ---------- C9 · Respaldo ----------
   await tl.chapter('C9');
   const backup = info.outputPath('respaldo.xlsx');
+  let backupName = 'respaldo.xlsx';
   await tl.scene('S34-datos', async () => {
     await tl.click(page.getByRole('button', { name: 'Cuenta de Ana Ejemplo', exact: true }));
     await tl.beat(700);
@@ -805,6 +808,7 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.click(page.getByRole('button', { name: 'Descargar Excel', exact: true }));
     const download = await downloading;
     await download.saveAs(backup);
+    backupName = download.suggestedFilename();
     await expect(page.getByText(`Descarga lista: ${download.suggestedFilename()}`)).toBeVisible();
   });
   await tl.scene('S36-otra-cuenta', async () => {
@@ -823,14 +827,32 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.beat(500);
     await tl.click(page.getByRole('menuitem', { name: 'Datos de la cuenta', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Datos de la cuenta' })).toBeVisible();
-    await tl.beat(800);
-    await page.getByLabel('Archivo de respaldo (.xlsx)', { exact: true }).setInputFiles(backup);
+    await tl.beat(600);
+    await tl.hover(page.getByText(/^Elegí un archivo \.xlsx exportado desde DevNotes\./));
+    await tl.beat(500);
+    // El clic real abre el selector de archivos; Playwright lo intercepta y entrega el Excel descargado. Al grabar,
+    // un selector dibujado en el DOM (genérico, no del sistema) muestra el archivo elegido y el clic en «Abrir».
+    const choosing = page.waitForEvent('filechooser');
+    await tl.click(page.getByLabel('Archivo de respaldo (.xlsx)', { exact: true }));
+    const chooser = await choosing;
+    if (tl.capture) {
+      const close = await tl.overlay(filePicker(backupName), true);
+      await tl.beat(700);
+      await tl.move(page.locator('#demo-picker-file'));
+      await tl.beat(600);
+      await tl.click(page.locator('#demo-picker-open'));
+      await close();
+    }
+    await chooser.setFiles(backup);
     const region = page.getByRole('region', { name: 'Contenido del archivo' });
     await expect(region).toBeVisible();
     await region.scrollIntoViewIfNeeded();
   });
   await tl.scene('S38-importar', async () => {
-    await tl.click(page.getByRole('button', { name: 'Importar', exact: true }));
+    const importButton = page.getByRole('button', { name: 'Importar', exact: true });
+    await tl.hover(importButton);
+    await tl.beat(500);
+    await tl.click(importButton);
     const confirm = page.getByRole('dialog', { name: '¿Importar este archivo?' });
     await expect(confirm).toBeVisible();
     await tl.beat(1200);
@@ -921,6 +943,33 @@ test('demo tour: every delivered feature from an empty account to the restored b
   await tl.stop();
 });
 });
+
+/** Selector de archivos genérico dibujado para la grabación de la demo (S37); no imita un sistema operativo concreto. */
+const filePicker = (name: string) => `
+  <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);
+    font-family:system-ui,'Segoe UI',Roboto,sans-serif;color:#e8eaed">
+    <div style="width:600px;background:#202124;border:1px solid #3c4043;border-radius:10px;overflow:hidden;
+      box-shadow:0 16px 48px rgba(0,0,0,.6)">
+      <div style="padding:14px 18px;border-bottom:1px solid #3c4043;font-size:16px;font-weight:600">Elegir el respaldo</div>
+      <div style="display:flex;min-height:190px">
+        <div style="width:150px;padding:12px 0;border-right:1px solid #3c4043;font-size:14px;color:#bdc1c6">
+          <div style="padding:7px 18px">Escritorio</div><div style="padding:7px 18px">Documentos</div>
+          <div style="padding:7px 18px;background:#2d3036;color:#fff;border-left:3px solid #ffb74d">Descargas</div>
+        </div>
+        <div style="flex:1;padding:12px">
+          <div id="demo-picker-file" style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:6px;
+            background:#394457;font-size:14px"><span style="display:inline-block;width:22px;height:26px;border-radius:3px;
+            background:#1e7e45;color:#fff;font-size:10px;font-weight:700;text-align:center;line-height:26px">XLSX</span>
+            <span>${name}</span></div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;padding:12px 18px;border-top:1px solid #3c4043">
+        <div style="padding:8px 16px;border:1px solid #5f6368;border-radius:6px;font-size:14px">Cancelar</div>
+        <div id="demo-picker-open" style="padding:8px 20px;border-radius:6px;background:#8ab4f8;color:#202124;
+          font-size:14px;font-weight:600;cursor:pointer">Abrir</div>
+      </div>
+    </div>
+  </div>`;
 
 /** Tarjeta de marca a pantalla completa del tráiler vertical (tema oscuro y ámbar de DevNotes). */
 const brandCard = (top: string, bottom: string) => `

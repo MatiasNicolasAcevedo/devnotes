@@ -68,7 +68,7 @@
    "chapter": "C1",
    "route": "/login sin sesión",
    "gesture": "Pantalla de ingreso quieta; el cursor llega a «Continuar con Google»",
-   "dialogue": "Esto es DevNotes, un cuaderno de trabajo para quien programa. En esta demostración usamos una cuenta ficticia, con datos y proveedores de prueba.",
+   "dialogue": "Esto es DevNotes: tus notas, tus ideas y tu trabajo de cada día, todo en un mismo lugar. En esta demostración usamos una cuenta ficticia, con datos y proveedores de prueba.",
    "result": "Título «Ingresar a DevNotes» y botón «Continuar con Google»",
    "pause": 0.6
   },
@@ -391,17 +391,17 @@
    "id": "S37-importar-vista",
    "chapter": "C9",
    "route": "/data de la cuenta vacía",
-   "gesture": "«Datos de la cuenta» y elige el archivo descargado",
-   "dialogue": "En la cuenta nueva elegís el archivo, y DevNotes muestra qué contiene antes de escribir nada.",
-   "result": "Región «Contenido del archivo» con totales por espacio",
+   "gesture": "«Datos de la cuenta», clic en el botón del archivo, el selector muestra el Excel descargado y «Abrir»",
+   "dialogue": "En la cuenta nueva tocás el botón para elegir el archivo y buscás el Excel que descargaste. DevNotes muestra qué contiene antes de escribir nada.",
+   "result": "Selector con el Excel descargado y luego la región «Contenido del archivo» con totales",
    "pause": 0.5
   },
   {
    "id": "S38-importar",
    "chapter": "C9",
    "route": "/data",
-   "gesture": "«Importar» y «Confirmar importación»",
-   "dialogue": "Confirmás, y se importa todo o nada: si algo falla, no queda nada a medias.",
+   "gesture": "El cursor se detiene en «Importar», clic y «Confirmar importación»",
+   "dialogue": "Tocás «Importar», confirmás, y se importa todo o nada: si algo falla, no queda nada a medias.",
    "result": "Importación completa",
    "pause": 0.5
   },
