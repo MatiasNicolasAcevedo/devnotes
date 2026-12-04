@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-110](tasks/T-110-refresh-product-videos.md) · tráiler compacto y demo narrada |
-| Estado | `changes_requested` (ronda 1 de 2) |
-| Siguiente acción | Frontera implementer de corrección resuelve H1 (`npm run check` del tráiler v3 termina en exit 1 por una superposición en `#adwin`) y H2 (conteo de SRT y README desactualizados) en el mismo PR. [Hallazgos](tasks/T-110-refresh-product-videos.md#checkpoint-vigente) |
+| Estado | `changes_requested` |
+| Siguiente acción | Ronda 1 de 2. Frontera implementer de corrección resuelve H1 (`npm run check` del tráiler v3 termina en exit 1 por una superposición en `#adwin`) y H2 (conteo de SRT y README desactualizados) en el mismo PR. [Hallazgos](tasks/T-110-refresh-product-videos.md#checkpoint-vigente) |
 | Rama / PR | `codex/t-110-refresh-product-videos` desde `main` `9ef8006` · [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114), técnicos `4580078` (videos) y `1b76730` (enlaces de `/demo`) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
