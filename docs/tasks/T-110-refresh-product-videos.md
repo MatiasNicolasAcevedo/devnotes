@@ -1,6 +1,6 @@
 ---
 id: T-110
-status: in_review
+status: changes_requested
 priority: P2
 size: L
 milestone: M10
@@ -55,6 +55,27 @@ Entregar dos vídeos nuevos basados en la interfaz de DevNotes posterior a S-118
 La captura y el render son producción de los entregables. El gate diario usa el E2E dirigido del tour y los checks de documentación y CI.
 
 ## Checkpoint vigente
+
+**Revisión independiente, ronda 1, 2026-12-03: CAMBIOS REQUERIDOS.** Frontera reviewer en Claude Code desktop (Claude Opus 5.5, `claude-opus-5-5`), sesión distinta de la autora. HEAD revisado `d4c19d3`, base `main` `9ef8006`. [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114) OPEN, no draft, `verify-required` verde.
+
+Hallazgos (lista cerrada):
+
+| ID | Evidencia | Corrección suficiente | Condición de cierre observable |
+|---|---|---|---|
+| H1 | `cd media/trailer-v3 && npm run check` sobre `d4c19d3`, dos veces: exit 1, «Check failed». Lint, runtime, motion, contraste y audio quedan en `ok`, pero layout da `ok: false` con 1 error `content_overlap` en `#adwin > div:nth-of-type(2) > span:nth-of-type(2)` («Comandos» bajo «☰ 3», t = 36,75 a 37,78 s). Contradice la aceptación («Check sin errores») y las filas del checkpoint que registran «Check passed» | La superposición imita la barra real y puede quedar. Marcar el contenedor `.ntabs` de `#adwin` con `data-layout-allow-overlap`, como ya hacen `.tbar` y `.lines` en el mismo archivo. Copiar el render anterior fuera de `renders/` y correr `npm run check && npm run render` | `npm run check` exit 0 con «Check passed» y 0 errores. `ffprobe` del render nuevo: 1920 × 1080, 46,00 s, con audio. `ffmpeg -i <render anterior> -i renders/devnotes-trailer-v3-16x9.mp4 -lavfi ssim -f null -` con `All` ≥ 0,99, para que el video ya publicado siga siendo válido. Nueva huella en la tabla de entregables. `media/trailer-v2` sin cambios |
+| H2 | El checkpoint registra «13 y 102 paquetes», pero `ffprobe -show_packets` de `demo.es.srt` da 104. [`media/demo/README.md`](../../media/demo/README.md) sigue diciendo que `YOUTUBE.md` es de T-096 y que la publicación de T-110 la decide el dueño, aunque [`YOUTUBE.md`](../../media/demo/YOUTUBE.md) ya registra la de T-110 | Corregir el conteo y las filas de `YOUTUBE.md`, `scripts/thumbs.mjs` y `youtube/` del README: publicación de T-110 con las miniaturas de T-096 reutilizadas | `rg -n "102 paquetes\|publicación de T-096" docs/tasks/T-110-refresh-product-videos.md media/demo/README.md` sin resultados. `node scripts/docs-check.mjs` OK en un worktree limpio |
+
+Verificado sin hallazgos: diff de `demo-tour.spec.ts`, `media/demo/`, `media/trailer-v3/`, `client/src/features/demo/` y `demo-page.spec.ts`. Índice sin `trailer/`, `build/`, `renders/` ni `plantilla/`, y `media/trailer-v2` sin cambios. `https://youtu.be/R4tetK-o4qU` es el tráiler v3 (46 s según YouTube) y `https://youtu.be/vudm1yDf_rY` es la demo (441 s), con los títulos de `YOUTUBE.md`. Huellas SHA-256 de los cinco entregables iguales a la tabla. Formatos: 1080 × 1920 de 38,70 s, 1920 × 1080 de 440,63 s con `mov_text`, y 1920 × 1080 de 46,00 s. Los dos SRT no se solapan ni pasan la duración. Los 51 clips de voz usados coinciden con el diálogo del guion, con la voz `h60rOzgfLmYsntfqgGu2` de T-096. Ningún clip se pisa con el siguiente, y el primer subtítulo de cada escena arranca con su voz. Sonoridad −15,9, −15,8 y −14,8 LUFS. Por cuadros: apertura S01 con la frase elegida, S37 con el selector genérico, `devnotes-2026-12-03.xlsx` en «Descargas» y el clic en «Abrir», y S38 con el cursor en «Importar» y «Confirmar importación». Cuentas Ana, Bruno y Carla Ejemplo y URLs `.test`. No hay un modelo local de transcripción: la escucha se cubrió con el cotejo de clips, tiempos y mezcla, más la escucha del dueño antes de publicar.
+
+| Comando (reviewer) | Exit | Resultado |
+|---|---|---|
+| `COMPOSE_ENV_FILES=.env.example STARTER_E2E_PROJECT=starter-e2e-t110-review bash scripts/e2e.sh --grep "demo tour\|demo page" --project desktop` | 1 | 3/4. `demo page: layout` falló una vez: «No horizontal overflow in document at 320 px», justo después de `setViewportSize`. La captura no muestra desborde |
+| Mismo comando con `--grep "demo page"` y proyecto `starter-e2e-t110-review2` | 0 | 2/2. El fallo anterior fue intermitente y el diff no toca la disposición. Cleanup por etiquetas sin restos |
+| `npx vitest --run src/features/demo/DemoPage.test.tsx` y `npm run typecheck` en `client/` | 0 | 3 pruebas; sin errores |
+| `npm run check` en `media/trailer-v3` (dos veces) | 1 | H1 |
+| `node scripts/docs-check.mjs` y `git diff --check origin/main...HEAD` en un worktree limpio de `d4c19d3` | 0 | OK |
+
+Observaciones para el dueño, que no bloquean: las portadas de `/demo` y las miniaturas publicadas son las de T-096, con «6 min» y la interfaz anterior a S-118. `/demo` muestra 7:20 y YouTube informa 441 s. Conviene revisar más adelante la carrera intermitente de `demo page: layout` a 320 px.
 
 **Implementación, 2026-12-02.** Frontera implementer en Claude Code desktop (Claude Opus 5.5, `claude-opus-5-5`), Git Bash, PowerShell, Git, gh, Docker Desktop 28.5.1, Node 24.21.0 y ffmpeg/ffprobe 9.0.2. Listo para revisión en el [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114). Precondición: `gh pr view 113` devolvió MERGED (2026-12-02T17:49:53Z, squash `9ef8006`); conciliado en `8822ff2`. Commits técnicos `9a2ad12` y `fbe25f0`. Impacto: `media/demo/`, `e2e/tests/demo-tour.spec.ts` y documentos. Sin cambios de comportamiento, API, permisos, datos ni UI del producto. `trailer/` sigue fuera del índice.
 

@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-110](tasks/T-110-refresh-product-videos.md) · tráiler compacto y demo narrada |
-| Estado | `in_review` |
-| Siguiente acción | Frontera reviewer independiente revisa el tráiler vertical (38,7 s), la demo narrada (7:21) con los ajustes del dueño del 2026-12-03 y el tráiler v3 de escritorio (46 s), ya publicados por el dueño, más los enlaces nuevos de `/demo`. [Checkpoint](tasks/T-110-refresh-product-videos.md#checkpoint-vigente) |
+| Estado | `changes_requested` (ronda 1 de 2) |
+| Siguiente acción | Frontera implementer de corrección resuelve H1 (`npm run check` del tráiler v3 termina en exit 1 por una superposición en `#adwin`) y H2 (conteo de SRT y README desactualizados) en el mismo PR. [Hallazgos](tasks/T-110-refresh-product-videos.md#checkpoint-vigente) |
 | Rama / PR | `codex/t-110-refresh-product-videos` desde `main` `9ef8006` · [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114), técnicos `4580078` (videos) y `1b76730` (enlaces de `/demo`) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -36,10 +36,11 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera reviewer independiente de T-110 en MatiasNicolasAcevedo/devnotes, sesión nueva.
+Frontera implementer de corrección de T-110 en MatiasNicolasAcevedo/devnotes, sesión nueva, ronda 1 de 2.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/tasks/T-110-refresh-product-videos.md (checkpoint y aceptación) media/demo/README.md con sus guiones (script.json, trailer.json, GUION.md, STORYBOARD-REDES.md, MATRIZ.md) y media/trailer-v3/README.md con su STORYBOARD.md.
-PRECONDICIÓN: gh pr view 114 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,headRefOid,statusCheckRollup confirma OPEN, no draft, base main, HEAD igual a git ls-remote origin codex/t-110-refresh-product-videos y verify-required verde. Los técnicos revisables son 4580078 (videos) y 1b76730 (enlaces de /demo), más los commits documentales posteriores.
-ACCIÓN: 1) Revisá el diff (e2e/tests/demo-tour.spec.ts, media/demo/, media/trailer-v3/, client/src/features/demo/ y e2e/tests/demo-page.spec.ts) y el índice sin trailer/ ni build/. 2) Corré los gates dirigidos: COMPOSE_ENV_FILES=.env.example STARTER_E2E_PROJECT=starter-e2e-t110-review bash scripts/e2e.sh --grep "demo tour|demo page" --project desktop, y desde client/ npx vitest --run src/features/demo/DemoPage.test.tsx más npm run typecheck. Comprobá que https://youtu.be/R4tetK-o4qU y https://youtu.be/vudm1yDf_rY son el tráiler v3 y la demo nueva. 3) Mirá y escuchá completos, con y sin sonido, media/demo/build/trailer-redes.mp4, demo.mp4 y media/trailer-v3/renders/devnotes-trailer-v3-16x9.mp4; si faltan, regeneralos con los comandos de cada README (el v3 con npm run check y npm run render). Confirmá en la demo la apertura elegida por el dueño y el paso de importar visible (S37 y S38). 4) Cotejá guion y storyboard, UI real, voz de Sofía, sincronía de subtítulos, dimensiones, duraciones, huellas y datos ficticios con el checkpoint, y que media/trailer-v2 siga sin cambios. 5) Si aprobás, squash ligado al HEAD revisado y confirmá MERGED con gh pr view.
-SALIDA: veredicto con hallazgos o aprobación, confirmación explícita de MERGED en GitHub si corresponde y el prompt del dueño de la tarea.
+LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/tasks/T-110-refresh-product-videos.md (revisión independiente y aceptación) y media/trailer-v3/README.md.
+PRECONDICIÓN: gh pr view 114 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid confirma OPEN, no draft y HEAD igual a git ls-remote origin codex/t-110-refresh-product-videos (el commit de revisión que sigue a d4c19d3).
+ACCIÓN: 1) H1: en media/trailer-v3/index.html marcá el contenedor .ntabs de #adwin con data-layout-allow-overlap, sin cambiar lo que se ve. Copiá el render anterior fuera de renders/ y corré npm run check && npm run render en media/trailer-v3. 2) Registrá el check con exit 0 y 0 errores, el ffprobe 1920 × 1080 de 46 s con audio, el SSIM All ≥ 0,99 contra el render anterior y la huella nueva. Comprobá que media/trailer-v2 no cambió. 3) H2: corregí «102 paquetes» por 104 en el checkpoint. En media/demo/README.md, describí YOUTUBE.md, thumbs.mjs y youtube/ como la publicación de T-110 con las miniaturas de T-096 reutilizadas. 4) Commits en inglés con footer Refs T-110, staging explícito, sin trailer/ ni build/. Push y verify-required verde.
+GATE: diario (npm run check del v3, docs-check en un worktree limpio, git diff --check origin/main...HEAD y CI). FULL y STARTER están diferidos: no ejecutarlos sin orden expresa del dueño.
+SALIDA: H1 y H2 cerrados con sus condiciones observables en el checkpoint, tarea y STATUS en in_review, y en STATUS el prompt del reviewer de la ronda 2 con el SHA nuevo. Terminar con ese prompt completo.
 ```
