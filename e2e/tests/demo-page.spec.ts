@@ -44,20 +44,20 @@ test('demo page: visitor opens Demo from the bar and plays each video only after
   await layout(page);
   expect(requests, 'No third-party video requests before the first click').toEqual([]);
 
-  const trailerEmbed = page.waitForRequest(request => request.url().startsWith('https://www.youtube-nocookie.com/embed/-xhokMtK-Hw?'));
+  const trailerEmbed = page.waitForRequest(request => request.url().startsWith('https://www.youtube-nocookie.com/embed/R4tetK-o4qU?'));
   await page.getByRole('button', { name: 'Reproducir Tráiler', exact: true }).click();
   expect(new URL((await trailerEmbed).url()).search).toBe('?autoplay=1&rel=0');
   const trailer = page.locator('iframe[title="Tráiler de DevNotes"]');
   await expect(trailer).toBeVisible();
   await expect(page.frameLocator('iframe[title="Tráiler de DevNotes"]').getByText('Reproductor de prueba')).toBeVisible();
 
-  const demoEmbed = page.waitForRequest(request => request.url().startsWith('https://www.youtube-nocookie.com/embed/XAIHdmHAhA0?'));
+  const demoEmbed = page.waitForRequest(request => request.url().startsWith('https://www.youtube-nocookie.com/embed/vudm1yDf_rY?'));
   await videos.nth(1).click();
   await demoEmbed;
   await expect(page.locator('iframe')).toHaveCount(1);
   await expect(page.locator('iframe[title="Demo completa de DevNotes"]')).toBeVisible();
   await expect(videos.nth(1)).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByRole('link', { name: 'Ver en YouTube', exact: true })).toHaveAttribute('href', 'https://youtu.be/XAIHdmHAhA0');
+  await expect(page.getByRole('link', { name: 'Ver en YouTube', exact: true })).toHaveAttribute('href', 'https://youtu.be/vudm1yDf_rY');
   expect(requests.every(url => new URL(url).hostname === 'www.youtube-nocookie.com'), 'Only the cookieless embed host is contacted').toBe(true);
 });
 

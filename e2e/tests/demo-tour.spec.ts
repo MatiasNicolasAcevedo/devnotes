@@ -1,38 +1,40 @@
-// T-096 · Recorrido completo de la demo narrada (media/demo/script.json).
-// Sin archivo de ritmo es un E2E funcional del recorrido: API, OIDC, DB y dobles externos reales del stack propio,
-// sin page.route ni API fabricada. Con /artifacts/control/demo-pacing.json (lo copia media/demo/scripts/capture.sh)
-// graba cuadros JPEG con page.screencast, marca escenas, capítulos y cortes, y espera la duración real de cada clip.
-// Cuenta y datos ficticios. El formulario del proveedor OIDC de prueba queda dentro de un corte del montaje.
+// T-096 y T-110 · Recorridos de la demo narrada (media/demo/script.json) y del tráiler vertical para redes
+// (media/demo/trailer.json). Sin archivo de ritmo son E2E funcionales: API, OIDC, DB y dobles externos reales del
+// stack propio, sin page.route ni API fabricada. Con /artifacts/control/demo-pacing.json o trailer-pacing.json
+// (los copia media/demo/scripts/capture.sh) graban cuadros JPEG con page.screencast, marcan escenas, capítulos y
+// cortes, y esperan la duración real de cada clip. Cuentas y datos ficticios, independientes por grabación. El
+// formulario del proveedor OIDC de prueba queda dentro de un corte del montaje.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { Locator, Page, TestInfo } from '@playwright/test';
+import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test';
 import { control, expect, keyboardActivate, notesUrl, readiness, savedIndicator, test } from './fixtures';
-import { notesResource } from './notes-tabs-helpers';
+import { createTab, notesResource } from './notes-tabs-helpers';
 import { fakeMicrophone, prepareVoiceContext } from '../fixtures/voice-fixture';
 
-const PACING = '/artifacts/control/demo-pacing.json';
 type Pacing = { lead: number; scenes: Record<string, { voice: number; pause: number }> };
-const pacing: Pacing | null = existsSync(PACING) ? JSON.parse(readFileSync(PACING, 'utf8')) : null;
-const capture = pacing !== null;
+const readPacing = (file: string): Pacing | null => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null);
+const demoPacing = readPacing('/artifacts/control/demo-pacing.json');
+const trailerPacing = readPacing('/artifacts/control/trailer-pacing.json');
 
-// Al grabar, la traza queda apagada: abriría el screencast antes y fijaría su tamaño por defecto (800×450).
-test.use({ launchOptions: fakeMicrophone, viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5,
-  ...(capture ? { trace: 'off' as const } : {}) });
-test.describe.configure({ timeout: capture ? 1_500_000 : 300_000 });
+// Al grabar, la traza queda apagada: abriría el screencast antes y fijaría su tamaño por defecto (800×450). Es una
+// opción del worker: va al nivel del archivo, no dentro de un describe.
+test.use({ launchOptions: fakeMicrophone, ...(demoPacing || trailerPacing ? { trace: 'off' as const } : {}) });
 // Una acción trabada falla en un minuto en vez de agotar el tiempo de toda la grabación.
 test.use({ actionTimeout: 60_000 });
 
+// Mismos capítulos que media/demo/script.json (el contenedor de Playwright no monta media/).
 const CHAPTERS: Record<string, [string, string]> = {
   C1: ['Ingreso', 'Cuenta ficticia y espacios'],
-  C2: ['Notas', 'Escribir, enlazar, separar y versionar'],
-  C3: ['Referencias', 'Elementos propios y lectura al lado'],
-  C4: ['Formato de notas', 'Listas, títulos, negrita y código'],
-  C5: ['Voz', 'Grabar, revisar y guardar'],
-  C6: ['Imagen', 'De una captura a texto'],
-  C7: ['IA', 'Proveedor, fragmento y respuesta'],
-  C8: ['Respaldo', 'Exportar e importar en una cuenta vacía'],
-  C9: ['En el teléfono', 'La misma nota en pantalla angosta'],
+  C2: ['Notas en pestañas', 'Crear, escribir, enlazar y separar'],
+  C3: ['Versiones e Historial', 'Guardar, comparar y restaurar'],
+  C4: ['Referencias', 'Elementos propios y lectura al lado'],
+  C5: ['Un solo editor', 'Títulos, listas, negrita y código'],
+  C6: ['Voz', 'Grabar, revisar y guardar'],
+  C7: ['Imagen', 'De una captura a texto'],
+  C8: ['IA', 'Proveedor, fragmento y respuesta'],
+  C9: ['Respaldo', 'Excel v5 con el contenido actual'],
+  C10: ['En el teléfono', 'Pestañas, panel de notas e historial'],
 };
 const yesterdayLines = [
   'Daily: revisar el despliegue del ticket 1279',
@@ -41,6 +43,7 @@ const yesterdayLines = [
 ];
 const tomorrow = 'Mañana: retomar la prueba de carga';
 const todayLine = 'Hoy: desplegado en staging, falta la prueba de humo';
+const draftLine = 'Probar: subir el timeout a 90 s';
 const reference = { title: 'Runbook de despliegue', description: 'kubectl rollout status deploy/api -n staging' };
 const mainTitle = 'Seguimiento del despliegue';
 const freeTitle = 'Checklist de despliegue';
@@ -48,9 +51,11 @@ const sql = "SELECT id, estado\nFROM despliegues\nWHERE entorno = 'staging';";
 
 /**
  * Cursor visible solo al grabar: sigue los eventos reales del mouse y marca cada clic. No intercepta eventos.
- * Reemplaza screencast.showActions, que en Playwright 1.64 pierde teclas al escribir con demora.
+ * Reemplaza screencast.showActions, que en Playwright 1.64 pierde teclas al escribir con demora. En el tráiler
+ * vertical (touch) es un punto de toque en lugar de la flecha.
  */
-const CURSOR = `(() => {
+const cursorScript = (touch: boolean) => `(() => {
+  const touch = ${touch};
   if (window.__demoCursor) return;
   window.__demoCursor = true;
   const install = () => {
@@ -58,10 +63,12 @@ const CURSOR = `(() => {
     cursor.setAttribute('aria-hidden', 'true');
     cursor.style.cssText = 'position:fixed;left:0;top:0;width:26px;height:26px;pointer-events:none;z-index:2147483647;'
       + 'transform:translate(-100px,-100px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))';
-    cursor.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24"><path d="M4 2l15 11-6.5 1.2 3.8 7.2-2.6 1.4-3.8-7.3L4 20z" '
+    if (touch) cursor.style.cssText += ';border-radius:50%;background:rgba(255,255,255,.38);border:2px solid rgba(255,255,255,.85)';
+    else cursor.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24"><path d="M4 2l15 11-6.5 1.2 3.8 7.2-2.6 1.4-3.8-7.3L4 20z" '
       + 'fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/></svg>';
     document.documentElement.appendChild(cursor);
-    const place = (x, y) => { cursor.style.transform = 'translate(' + (x - 4) + 'px,' + (y - 2) + 'px)'; };
+    const place = (x, y) => { cursor.style.transform = touch
+      ? 'translate(' + (x - 13) + 'px,' + (y - 13) + 'px)' : 'translate(' + (x - 4) + 'px,' + (y - 2) + 'px)'; };
     window.__demoCursorTo = (x, y) => {
       cursor.style.transition = 'transform 520ms cubic-bezier(.4, 0, .2, 1)';
       place(x, y);
@@ -90,17 +97,50 @@ class Timeline {
   private sceneStart = 0;
   private sceneCut = 0;
   private dir: string;
-  constructor(private page: Page, info: TestInfo) {
+  readonly capture: boolean;
+  /** Tarjeta de apertura del tráiler, que se quita al empezar la escena siguiente. */
+  closeHook?: () => Promise<void>;
+  private cdp: CDPSession | null = null;
+  private shooting: Promise<void> = Promise.resolve();
+  /**
+   * `touch` = tráiler vertical: cursor de toque y capturas CDP sucesivas a la resolución real del dispositivo
+   * (432 × 768 a 2,5 = 1080 × 1920). page.screencast y Page.startScreencast entregan cuadros del tamaño CSS.
+   */
+  constructor(private page: Page, info: TestInfo, private pacing: Pacing | null,
+    private size: { width: number; height: number }, private touch = false) {
     this.dir = info.outputPath('demo-capture');
+    this.capture = pacing !== null;
   }
+  private started = false;
+  /** Solo escribe con la grabación iniciada: la preparación del tráiler (ingreso incluido) queda fuera de cámara. */
   private mark(entry: object) {
-    if (capture) appendFileSync(`${this.dir}/markers.jsonl`, JSON.stringify({ t: Date.now(), ...entry }) + '\n');
+    if (this.capture && this.started) appendFileSync(`${this.dir}/markers.jsonl`, JSON.stringify({ t: Date.now(), ...entry }) + '\n');
   }
   async start() {
-    if (!capture) return;
+    if (!this.capture) return;
     mkdirSync(`${this.dir}/frames`, { recursive: true });
-    await this.page.screencast.start({
-      size: { width: 1920, height: 1080 },
+    if (this.touch) {
+      // Capturas sucesivas: honran el DPR y llegan a 1080 × 1920. Cada cuadro lleva la hora de su pedido.
+      const cdp = await this.page.context().newCDPSession(this.page);
+      const viewport = this.page.viewportSize()!;
+      const scale = this.size.width / viewport.width;
+      this.cdp = cdp;
+      this.shooting = (async () => {
+        while (this.cdp) {
+          const t = Date.now();
+          // La sesión CDP propia no hereda el DPR emulado de Playwright: la escala va en el clip (1080 / 432 = 2,5).
+          const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 90, optimizeForSpeed: true,
+            clip: { x: 0, y: 0, width: viewport.width, height: viewport.height, scale } }).catch(() => null);
+          if (!shot) continue;
+          const n = ++this.frames;
+          const name = `f${String(n).padStart(6, '0')}.jpg`;
+          writeFileSync(`${this.dir}/frames/${name}`, Buffer.from(shot.data, 'base64'));
+          appendFileSync(`${this.dir}/frames.jsonl`, JSON.stringify({ n, t, file: name,
+            viewportWidth: this.size.width, viewportHeight: this.size.height }) + '\n');
+        }
+      })();
+    } else await this.page.screencast.start({
+      size: this.size,
       quality: 92,
       onFrame: ({ data, viewportWidth, viewportHeight }) => {
         const n = ++this.frames;
@@ -110,14 +150,18 @@ class Timeline {
           JSON.stringify({ n, t: Date.now(), file: name, viewportWidth, viewportHeight }) + '\n');
       },
     });
-    await this.page.context().addInitScript(CURSOR);
-    await this.page.evaluate(CURSOR);
+    await this.page.context().addInitScript(cursorScript(this.touch));
+    await this.page.evaluate(cursorScript(this.touch));
+    this.started = true;
     this.mark({ type: 'start' });
   }
   async stop() {
-    if (!capture) return;
+    if (!this.capture) return;
     this.mark({ type: 'end' });
-    await this.page.screencast.stop();
+    if (this.cdp) {
+      this.cdp = null;
+      await this.shooting;
+    } else await this.page.screencast.stop();
   }
   /**
    * Al grabar, anima solo el cursor dibujado hasta el centro del elemento; el mouse real salta al hacer clic.
@@ -125,7 +169,7 @@ class Timeline {
    * en Chromium de Playwright (ensayo aislado de T-096), así que el gesto real se mantiene directo.
    */
   async move(target: Locator) {
-    if (!capture) return;
+    if (!this.capture) return;
     await target.scrollIntoViewIfNeeded();
     const box = await target.boundingBox();
     if (!box) return;
@@ -143,10 +187,10 @@ class Timeline {
   }
   /** Pausa visible solo al grabar. */
   async beat(ms: number) {
-    if (capture) await this.page.waitForTimeout(ms);
+    if (this.capture) await this.page.waitForTimeout(ms);
   }
   cut(on: boolean) {
-    if (!capture) return;
+    if (!this.capture) return;
     const now = Date.now();
     if (on) this.cutStart = now;
     else if (this.cutStart !== null) {
@@ -159,7 +203,7 @@ class Timeline {
   async chapter(id: string) {
     const [title, description] = CHAPTERS[id];
     this.mark({ type: 'chapter', id, title });
-    if (!capture) return;
+    if (!this.capture) return;
     await this.page.screencast.showChapter(title, { description, duration: 2200 });
     await this.page.waitForTimeout(2600);
   }
@@ -167,6 +211,7 @@ class Timeline {
     this.sceneStart = Date.now();
     this.sceneCut = 0;
     this.mark({ type: 'scene', id });
+    const pacing = this.pacing;
     if (pacing) {
       expect(pacing.scenes[id], `Pacing for ${id}`).toBeDefined();
       await this.page.waitForTimeout(pacing.lead * 1000);
@@ -181,10 +226,30 @@ class Timeline {
     }
     this.mark({ type: 'scene-end', id });
   }
-}
-
-async function typeSlow(page: Page, text: string) {
-  await page.keyboard.type(text, { delay: capture ? 38 : 0 });
+  /** Tarjeta HTML a pantalla completa, solo al grabar. Devuelve cómo quitarla. */
+  async overlay(html: string, dom = false): Promise<() => Promise<void>> {
+    if (!this.capture) return async () => {};
+    if (this.cdp || dom) {
+      // Con CDP la tarjeta va en el DOM, por encima de la app y del punto de toque.
+      const id = `demo-card-${Date.now()}`;
+      await this.page.evaluate(([cardId, content, clickable]) => {
+        const card = document.createElement('div');
+        card.id = cardId;
+        card.setAttribute('aria-hidden', 'true');
+        // El selector del respaldo recibe clics y queda debajo del cursor dibujado; las tarjetas, encima de todo.
+        card.style.cssText = clickable ? 'position:fixed;inset:0;z-index:2147483600'
+          : 'position:fixed;inset:0;z-index:2147483647;pointer-events:none';
+        card.innerHTML = content;
+        document.documentElement.appendChild(card);
+      }, [id, html, dom] as const);
+      return async () => { await this.page.evaluate((cardId) => document.getElementById(cardId)?.remove(), id); };
+    }
+    const card = await this.page.screencast.showOverlay(html);
+    return () => card.dispose();
+  }
+  async typeSlow(text: string) {
+    await this.page.keyboard.type(text, { delay: this.capture ? 38 : 0 });
+  }
 }
 
 async function providerLogin(page: Page, tl: Timeline, subject: string, name: string) {
@@ -198,7 +263,7 @@ async function providerLogin(page: Page, tl: Timeline, subject: string, name: st
   await expect(page).toHaveURL(notesUrl);
   await expect(page.getByRole('button', { name: `Cuenta de ${name}`, exact: true })).toBeVisible();
   await expect(page.getByText('Todavía no hay notas', { exact: true })).toBeVisible();
-  await page.waitForTimeout(capture ? 600 : 0);
+  await page.waitForTimeout(tl.capture ? 600 : 0);
   tl.cut(false);
 }
 
@@ -254,11 +319,15 @@ async function selectParagraph(editor: Locator, index: number) {
   }, index);
 }
 
+test.describe(() => {
+test.use({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
+test.describe.configure({ timeout: demoPacing ? 1_500_000 : 300_000 });
 test('demo tour: every delivered feature from an empty account to the restored backup', async ({ page, context, identity }, info) => {
   await prepareVoiceContext(context);
   await control('reference-login');
   await readiness(page);
-  const tl = new Timeline(page, info);
+  const tl = new Timeline(page, info, demoPacing, { width: 1920, height: 1080 });
+  const capture = tl.capture;
   const nav = page.getByRole('navigation', { name: 'Navegación principal' });
   const editor = page.getByRole('textbox', { name: 'Contenido' });
   const tab = (title: string) => page.getByRole('tab', { name: title, exact: true });
@@ -276,7 +345,7 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.click(page.getByRole('button', { name: 'Nueva nota', exact: true }));
     const input = page.getByRole('textbox', { name: 'Título', exact: true });
     await expect(input).toBeFocused();
-    await typeSlow(page, title);
+    await tl.typeSlow(title);
     await input.press('Enter');
     await expect(tab(title)).toHaveAttribute('aria-selected', 'true');
     await expect(editor).toHaveAttribute('contenteditable', 'true');
@@ -324,14 +393,14 @@ test('demo tour: every delivered feature from an empty account to the restored b
 
   // ---------- C2 · Notas ----------
   await tl.chapter('C2');
-  await tl.scene('S05-fecha', async () => {
+  await tl.scene('S05-nota-nueva', async () => {
     await createNote(mainTitle);
   });
   await tl.scene('S06-escribir', async () => {
     await tl.click(editor);
     for (const [index, line] of yesterdayLines.entries()) {
       if (index) await page.keyboard.press('Enter');
-      await typeSlow(page, line);
+      await tl.typeSlow(line);
     }
     await expect(savedIndicator(page)).toBeVisible();
     await tl.beat(600);
@@ -349,7 +418,7 @@ test('demo tour: every delivered feature from an empty account to the restored b
     const dialog = page.getByRole('dialog');
     await tl.beat(500);
     await tl.click(dialog.getByRole('textbox', { name: 'URL', exact: true }));
-    await typeSlow(page, 'https://example.test/tickets/1279');
+    await tl.typeSlow('https://example.test/tickets/1279');
     await tl.beat(400);
     await tl.click(dialog.getByRole('button', { name: 'Guardar', exact: true }));
     await expect(dialog).toBeHidden();
@@ -361,13 +430,13 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.move(editor.locator('p').nth(2));
     await caretAtEnd(editor, 2);
     await page.keyboard.press('Enter');
-    await typeSlow(page, '--50');
+    await tl.typeSlow('--50');
     await tl.beat(500);
     await page.keyboard.press('Enter');
     await expect(editor.locator('hr[data-type="separator"][data-width="50"]')).toBeVisible();
-    await typeSlow(page, tomorrow);
+    await tl.typeSlow(tomorrow);
     await page.keyboard.press('Enter');
-    await typeSlow(page, '---');
+    await tl.typeSlow('---');
     await tl.beat(400);
     await page.keyboard.press('Enter');
     await expect(editor.locator('hr[data-type="separator"][data-width="100"]')).toBeVisible();
@@ -381,48 +450,99 @@ test('demo tour: every delivered feature from an empty account to the restored b
     expect((await saved).status()).toBe(201);
     await expect(page.getByText(/^Versión guardada/)).toBeVisible();
   });
-  await tl.scene('S10-copiar-anterior', async () => {
+  await tl.scene('S10-pestanas', async () => {
     await tl.click(page.getByRole('button', { name: 'Cerrar pestaña ' + mainTitle, exact: true }));
     await expect(tab(mainTitle)).toHaveCount(0);
     await openNote(mainTitle);
     await expect(editor).toContainText(yesterdayLines[0]);
     await expect(savedIndicator(page)).toBeVisible();
   });
-  await tl.scene('S11-ajustar', async () => {
+  await tl.scene('S11-copiar', async () => {
     await settle(page);
     await tl.move(editor.locator('p').last());
     await caretAtEnd(editor, -1);
-    await typeSlow(page, todayLine);
+    await tl.typeSlow(todayLine);
     await settle(page);
     await tl.click(page.getByRole('button', { name: 'Copiar nota', exact: true }));
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(todayLine);
   });
-  await tl.scene('S12-historial', async () => {
+
+  // ---------- C3 · Versiones e Historial ----------
+  await tl.chapter('C3');
+  const versions = page.getByRole('region', { name: 'Versiones guardadas' });
+  const detail = page.getByRole('region', { name: 'Detalle de versión' });
+  await tl.scene('S12-otra-version', async () => {
+    const path = notesResource(page) + '/versions';
+    await tl.move(editor.locator('p').last());
+    await caretAtEnd(editor, -1);
+    const saved = page.waitForResponse(r => new URL(r.url()).pathname === path && r.request().method() === 'POST');
+    await page.keyboard.press('Control+s');
+    expect((await saved).status()).toBe(201);
+    await expect(page.getByText(/^Versión guardada/)).toBeVisible();
+    await tl.beat(500);
+    await page.keyboard.press('Enter');
+    await tl.typeSlow(draftLine);
+    await settle(page);
+  });
+  await tl.scene('S13-historial', async () => {
     await tl.click(nav.getByRole('link', { name: 'Historial', exact: true }));
     await expect(page).toHaveURL('http://localhost/history?space=work');
+    const notice = page.getByText('Las versiones se guardan 15 días y después se borran solas.');
+    await expect(notice).toBeVisible();
+    await tl.hover(notice);
+    await tl.beat(1600);
+    await tl.hover(versions.getByRole('button', { name: new RegExp(`${mainTitle}.*Actual`) }));
+  });
+  await tl.scene('S14-cambios', async () => {
+    await tl.click(versions.getByRole('button', { name: new RegExp(`${mainTitle}.*Actual`) }));
+    await expect(detail.getByRole('button', { name: 'Cambios', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const added = detail.getByText(draftLine, { exact: true });
+    await expect(added).toBeVisible();
+    await tl.beat(600);
+    await tl.hover(added);
+  });
+  await tl.scene('S15-abrir-pestana', async () => {
+    await tl.click(detail.getByRole('button', { name: 'Solo esta versión', exact: true }));
+    const readOnly = detail.getByRole('textbox', { name: 'Versión de solo lectura' });
+    await expect(readOnly).toContainText(todayLine);
+    await expect(readOnly).not.toContainText(draftLine);
+    await tl.beat(900);
+    await tl.click(detail.getByRole('button', { name: 'Abrir en pestaña', exact: true }));
+    const snapshot = page.getByRole('tab', { name: new RegExp(`^${mainTitle} · versión del`) });
+    await expect(snapshot).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tabpanel').getByRole('textbox', { name: 'Versión de solo lectura' }))
+      .toHaveAttribute('aria-readonly', 'true');
+  });
+  await tl.scene('S16-restaurar', async () => {
+    await tl.click(page.getByRole('button', { name: 'Restaurar como actual', exact: true }));
+    const confirm = page.getByRole('alertdialog', { name: '¿Restaurar esta versión?' });
+    await expect(confirm).toBeVisible();
     await tl.beat(1200);
-    await tl.click(page.getByRole('region', { name: 'Versiones guardadas' })
-      .getByRole('button', { name: new RegExp(mainTitle) }));
-    await tl.click(page.getByRole('button', { name: 'Solo esta versión', exact: true }));
-    const readOnly = page.getByRole('textbox', { name: 'Versión de solo lectura' });
-    await expect(readOnly).toContainText(yesterdayLines[1]);
-    await expect(readOnly).toHaveAttribute('contenteditable', 'false');
+    await tl.click(confirm.getByRole('button', { name: 'Restaurar', exact: true }));
+    await expect(page.getByRole('status').filter({ hasText: 'Versión restaurada' })).toBeVisible();
+    await tl.beat(700);
+    await tl.click(tab(mainTitle));
+    await expect(editor).toContainText(todayLine);
+    await expect(editor).not.toContainText(draftLine);
+    await tl.beat(600);
+    await tl.click(page.getByRole('button', { name: new RegExp(`^Cerrar pestaña ${mainTitle} · versión del`) }));
+    await expect(tab(mainTitle)).toHaveAttribute('aria-selected', 'true');
   });
 
-  // ---------- C3 · Referencias ----------
-  await tl.chapter('C3');
-  await tl.scene('S13-referencia-crear', async () => {
+  // ---------- C4 · Referencias ----------
+  await tl.chapter('C4');
+  await tl.scene('S17-referencia-crear', async () => {
     await tl.click(nav.getByRole('link', { name: 'Referencias', exact: true }));
     await tl.beat(900);
     await tl.click(page.getByRole('button', { name: 'Crear elemento', exact: true }));
     await tl.click(page.getByRole('textbox', { name: 'Título' }));
-    await typeSlow(page, reference.title);
+    await tl.typeSlow(reference.title);
     await tl.click(page.getByRole('textbox', { name: 'Descripción', exact: true }));
-    await typeSlow(page, reference.description);
+    await tl.typeSlow(reference.description);
     await tl.click(page.getByRole('button', { name: 'Guardar', exact: true }));
     await expect(page.getByRole('heading', { name: reference.title, exact: true })).toBeVisible();
   });
-  await tl.scene('S14-referencia-acciones', async () => {
+  await tl.scene('S18-referencia-acciones', async () => {
     for (const name of [`Copiar título ${reference.title}`, `Editar ${reference.title}`, `Eliminar ${reference.title}`]) {
       await tl.hover(page.getByRole('button', { name, exact: true }));
       await tl.beat(600);
@@ -430,14 +550,14 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.click(page.getByRole('button', { name: `Copiar descripción ${reference.title}`, exact: true }));
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(reference.description);
   });
-  await tl.scene('S15-referencia-insertar', async () => {
+  await tl.scene('S19-referencia-insertar', async () => {
     await tl.click(nav.getByRole('link', { name: 'Notas', exact: true }));
     await expect(editor).toContainText(todayLine);
     await settle(page);
     await tl.move(editor.locator('p').last());
     await caretAtEnd(editor, -1);
     await page.keyboard.press('Enter');
-    await typeSlow(page, 'Ver ');
+    await tl.typeSlow('Ver ');
     await page.keyboard.type('@');
     const picker = page.locator('[data-reference-picker]');
     await expect(picker).toBeVisible();
@@ -453,7 +573,7 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.beat(2200);
     await page.keyboard.press('Escape');
   });
-  await tl.scene('S16-lectura-al-lado', async () => {
+  await tl.scene('S20-lectura-al-lado', async () => {
     await tl.click(page.getByRole('button', { name: 'Más herramientas', exact: true }));
     const choices = page.getByRole('menu', { name: 'Más herramientas' });
     await tl.beat(500);
@@ -466,9 +586,9 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await expect(editor).toContainText(todayLine);
   });
 
-  // ---------- C4 · Formato de notas ----------
-  await tl.chapter('C4');
-  await tl.scene('S17-libres-crear', async () => {
+  // ---------- C5 · Un solo editor ----------
+  await tl.chapter('C5');
+  await tl.scene('S21-formato-nota', async () => {
     await tl.click(page.getByRole('button', { name: 'Cerrar consulta' }));
     await tl.click(page.getByRole('link', { name: 'Notas', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Notas' })).toBeVisible();
@@ -477,11 +597,11 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.click(page.getByRole('textbox', { name: 'Contenido' }));
     for (const [index, line] of ['Antes de desplegar', 'Congelar merges', 'Correr migraciones', 'Prueba de humo'].entries()) {
       if (index) await page.keyboard.press('Enter');
-      await typeSlow(page, line);
+      await tl.typeSlow(line);
     }
   });
   const body = page.getByRole('textbox', { name: 'Contenido' });
-  await tl.scene('S18-libres-listas', async () => {
+  await tl.scene('S22-listas', async () => {
     await tl.click(body.locator('p').nth(1));
     await page.keyboard.press('Home');
     await page.keyboard.press('Shift+Control+End');
@@ -493,7 +613,7 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.click(first);
     await expect(first).toBeChecked();
   });
-  await tl.scene('S19-libres-formato', async () => {
+  await tl.scene('S23-titulos', async () => {
     await tl.click(body.locator('p').first());
     await page.keyboard.press('Home');
     await page.keyboard.press('Shift+End');
@@ -501,17 +621,21 @@ test('demo tour: every delivered feature from an empty account to the restored b
     const heading = body.getByRole('heading', { level: 2 });
     await expect(heading).toHaveText('Antes de desplegar');
     await expect(body).toBeFocused();
-    await heading.evaluate((element) => {
-      const text = element.firstChild!;
-      const start = text.textContent!.indexOf('desplegar');
-      window.getSelection()!.setBaseAndExtent(text, start, text, start + 'desplegar'.length);
-    });
-    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('desplegar');
+    // El editor puede pisar la primera selección con la línea entera tras «Título 2» (T-096): se reintenta.
+    await expect.poll(async () => {
+      await heading.evaluate((element) => {
+        const text = element.firstChild!;
+        const start = text.textContent!.indexOf('desplegar');
+        window.getSelection()!.setBaseAndExtent(text, start, text, start + 'desplegar'.length);
+      });
+      await page.waitForTimeout(150);
+      return page.evaluate(() => window.getSelection()?.toString());
+    }).toBe('desplegar');
     await tl.beat(600);
     await tl.click(page.getByRole('button', { name: 'Negrita', exact: true }));
     await expect(body.getByRole('heading', { level: 2 }).locator('strong')).toHaveText('desplegar');
   });
-  await tl.scene('S20-libres-codigo', async () => {
+  await tl.scene('S24-codigo', async () => {
     // Tras elegir un formato, un clic en otra línea no mueve el caret en este Chromium; se ubica como en el diario.
     await tl.move(body.getByText('Prueba de humo'));
     await caretAtEnd(body, -1);
@@ -526,11 +650,12 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await expect(card.locator('.code-keyword').first()).toHaveText('SELECT');
     await expect(body.getByRole('heading', { level: 2 })).toHaveText('Antes de desplegar');
     await expect(body.locator('li').last()).toHaveText('Prueba de humo');
+    await page.evaluate(() => navigator.clipboard.writeText(''));
     await tl.beat(700);
     await tl.click(card.getByRole('button', { name: 'Copiar código' }));
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(sql);
   });
-  await tl.scene('S21-libres-guardar', async () => {
+  await tl.scene('S25-eliminar', async () => {
     await settle(page);
     await tl.click(page.getByRole('button', { name: 'Cerrar pestaña ' + freeTitle, exact: true }));
     await expect(tab(freeTitle)).toHaveCount(0);
@@ -548,10 +673,10 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await expect(tab(freeTitle)).toBeVisible();
   });
 
-  // ---------- C5 · Voz ----------
-  await tl.chapter('C5');
+  // ---------- C6 · Voz ----------
+  await tl.chapter('C6');
   const voiceText = page.getByRole('textbox', { name: 'Texto de la nota' });
-  await tl.scene('S22-voz-grabar', async () => {
+  await tl.scene('S26-voz-grabar', async () => {
     await tl.click(nav.getByRole('link', { name: 'Voz', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Notas de voz' })).toBeVisible();
     await tl.beat(600);
@@ -562,10 +687,10 @@ test('demo tour: every delivered feature from an empty account to the restored b
     expect((await transcribed).status()).toBe(200);
     await expect(voiceText).toHaveValue(/transcripción de prueba/);
   });
-  await tl.scene('S23-voz-guardar', async () => {
+  await tl.scene('S27-voz-guardar', async () => {
     await voiceText.press('Control+End');
     await page.keyboard.press('Enter');
-    await typeSlow(page, 'Recordar: revisar los logs del job nocturno.');
+    await tl.typeSlow('Recordar: revisar los logs del job nocturno.');
     await tl.beat(400);
     await tl.click(page.getByRole('button', { name: 'Copiar', exact: true }));
     await expect(page.getByText('Texto copiado al portapapeles.', { exact: true })).toBeVisible();
@@ -576,11 +701,11 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await expect(page.getByRole('region', { name: 'Notas guardadas' })).toContainText('job nocturno');
   });
 
-  // ---------- C6 · Imagen ----------
-  await tl.chapter('C6');
+  // ---------- C7 · Imagen ----------
+  await tl.chapter('C7');
   const image = page.getByRole('main');
   const extracted = image.getByRole('textbox', { name: 'Texto extraído' });
-  await tl.scene('S24-imagen-extraer', async () => {
+  await tl.scene('S28-imagen-extraer', async () => {
     await tl.click(nav.getByRole('link', { name: 'Imagen', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Imagen a texto' })).toBeVisible();
     const zone = image.getByRole('group', { name: 'Zona para pegar una captura' });
@@ -597,9 +722,9 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.click(image.getByRole('button', { name: 'Extraer texto', exact: true }));
     await expect(extracted).toHaveValue(/ERR_CONNECTION_RESET/);
   });
-  await tl.scene('S25-imagen-guardar', async () => {
+  await tl.scene('S29-imagen-guardar', async () => {
     await extracted.press('Control+End');
-    await typeSlow(page, ' (reintentar)');
+    await tl.typeSlow(' (reintentar)');
     await tl.beat(400);
     await tl.click(image.getByRole('button', { name: 'Copiar texto', exact: true }));
     await expect(image.getByRole('status').filter({ hasText: 'Texto copiado' })).toBeVisible();
@@ -608,9 +733,9 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await expect(image.getByRole('region', { name: 'Textos guardados' })).toContainText('ERR_CONNECTION_RESET');
   });
 
-  // ---------- C7 · IA ----------
-  await tl.chapter('C7');
-  await tl.scene('S26-ia-selector', async () => {
+  // ---------- C8 · IA ----------
+  await tl.chapter('C8');
+  await tl.scene('S30-ia-selector', async () => {
     await tl.click(page.getByRole('button', { name: 'Elegir proveedor y modelo', exact: true }).first());
     const dialog = page.getByRole('dialog', { name: 'Proveedor y modelo' });
     await expect(dialog.getByRole('list', { name: 'Estado por modelo' })).toBeVisible();
@@ -623,7 +748,7 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.click(dialog.getByRole('button', { name: 'Aplicar' }));
     await expect(dialog).toBeHidden();
   });
-  await tl.scene('S27-ia-fragmento', async () => {
+  await tl.scene('S31-ia-fragmento', async () => {
     await tl.click(nav.getByRole('link', { name: 'Notas', exact: true }));
     await tl.click(tab(mainTitle));
     await expect(editor).toContainText(yesterdayLines[1]);
@@ -635,9 +760,9 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await expect(page.getByRole('textbox', { name: 'Fragmento a compartir' })).toHaveValue(yesterdayLines[1]);
     await expect(page.getByText('Se enviará a Cloudflare Workers AI · GPT OSS 120B')).toBeVisible();
   });
-  await tl.scene('S28-ia-enviar', async () => {
+  await tl.scene('S32-ia-enviar', async () => {
     await tl.click(page.getByRole('textbox', { name: 'Mensaje' }));
-    await typeSlow(page, 'Proponé el próximo paso en una frase.');
+    await tl.typeSlow('Proponé el próximo paso en una frase.');
     await tl.beat(400);
     await tl.click(page.getByRole('button', { name: 'Enviar', exact: true }));
     const answer = page.getByText(/Resultado ficticio @cf\/openai\/gpt-oss-120b/);
@@ -646,7 +771,7 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.click(page.getByRole('button', { name: 'Copiar texto', exact: true }).last());
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('Resultado ficticio');
   });
-  await tl.scene('S29-ia-anadir', async () => {
+  await tl.scene('S33-ia-anadir', async () => {
     const remove = page.getByRole('button', { name: 'Quitar fragmento' });
     if (await remove.isVisible()) await remove.click();
     await expect(page.getByRole('textbox', { name: 'Fragmento a compartir' })).toHaveCount(0);
@@ -664,22 +789,29 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await expect(page.getByRole('textbox', { name: 'Fragmento a compartir' })).toHaveValue(/Congelar merges/);
   });
 
-  // ---------- C8 · Respaldo ----------
-  await tl.chapter('C8');
+  // ---------- C9 · Respaldo ----------
+  await tl.chapter('C9');
   const backup = info.outputPath('respaldo.xlsx');
-  await tl.scene('S30-exportar', async () => {
+  let backupName = 'respaldo.xlsx';
+  await tl.scene('S34-datos', async () => {
     await tl.click(page.getByRole('button', { name: 'Cuenta de Ana Ejemplo', exact: true }));
     await tl.beat(700);
     await tl.click(page.getByRole('menuitem', { name: 'Datos de la cuenta', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Datos de la cuenta' })).toBeVisible();
-    await tl.beat(1200);
+    const help = page.getByText(/^Incluye el contenido actual de cada nota; el historial de versiones no se exporta\./);
+    await expect(help).toBeVisible();
+    await tl.beat(800);
+    await tl.hover(help);
+  });
+  await tl.scene('S35-exportar', async () => {
     const downloading = page.waitForEvent('download');
     await tl.click(page.getByRole('button', { name: 'Descargar Excel', exact: true }));
     const download = await downloading;
     await download.saveAs(backup);
+    backupName = download.suggestedFilename();
     await expect(page.getByText(`Descarga lista: ${download.suggestedFilename()}`)).toBeVisible();
   });
-  await tl.scene('S31-otra-cuenta', async () => {
+  await tl.scene('S36-otra-cuenta', async () => {
     await tl.click(page.getByRole('button', { name: 'Cuenta de Ana Ejemplo', exact: true }));
     await tl.beat(600);
     await tl.click(page.getByRole('menuitem', { name: 'Cerrar sesión', exact: true }));
@@ -690,19 +822,37 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await providerLogin(page, tl, `e2e-${randomUUID()}`, 'Bruno Ejemplo');
     await expect(page.getByText('Todavía no hay notas', { exact: true })).toBeVisible();
   });
-  await tl.scene('S32-importar-vista', async () => {
+  await tl.scene('S37-importar-vista', async () => {
     await tl.click(page.getByRole('button', { name: 'Cuenta de Bruno Ejemplo', exact: true }));
     await tl.beat(500);
     await tl.click(page.getByRole('menuitem', { name: 'Datos de la cuenta', exact: true }));
     await expect(page.getByRole('heading', { level: 1, name: 'Datos de la cuenta' })).toBeVisible();
-    await tl.beat(800);
-    await page.getByLabel('Archivo de respaldo (.xlsx)', { exact: true }).setInputFiles(backup);
+    await tl.beat(600);
+    await tl.hover(page.getByText(/^Elegí un archivo \.xlsx exportado desde DevNotes\./));
+    await tl.beat(500);
+    // El clic real abre el selector de archivos; Playwright lo intercepta y entrega el Excel descargado. Al grabar,
+    // un selector dibujado en el DOM (genérico, no del sistema) muestra el archivo elegido y el clic en «Abrir».
+    const choosing = page.waitForEvent('filechooser');
+    await tl.click(page.getByLabel('Archivo de respaldo (.xlsx)', { exact: true }));
+    const chooser = await choosing;
+    if (tl.capture) {
+      const close = await tl.overlay(filePicker(backupName), true);
+      await tl.beat(700);
+      await tl.move(page.locator('#demo-picker-file'));
+      await tl.beat(600);
+      await tl.click(page.locator('#demo-picker-open'));
+      await close();
+    }
+    await chooser.setFiles(backup);
     const region = page.getByRole('region', { name: 'Contenido del archivo' });
     await expect(region).toBeVisible();
     await region.scrollIntoViewIfNeeded();
   });
-  await tl.scene('S33-importar', async () => {
-    await tl.click(page.getByRole('button', { name: 'Importar', exact: true }));
+  await tl.scene('S38-importar', async () => {
+    const importButton = page.getByRole('button', { name: 'Importar', exact: true });
+    await tl.hover(importButton);
+    await tl.beat(500);
+    await tl.click(importButton);
     const confirm = page.getByRole('dialog', { name: '¿Importar este archivo?' });
     await expect(confirm).toBeVisible();
     await tl.beat(1200);
@@ -711,7 +861,7 @@ test('demo tour: every delivered feature from an empty account to the restored b
     expect((await imported).ok()).toBe(true);
     await expect(confirm).toBeHidden();
   });
-  await tl.scene('S34-recuperado', async () => {
+  await tl.scene('S39-recuperado', async () => {
     await tl.click(nav.getByRole('link', { name: 'Notas', exact: true }));
     await openNote(freeTitle);
     await expect(editor).toContainText('Congelar merges');
@@ -728,10 +878,15 @@ test('demo tour: every delivered feature from an empty account to the restored b
     await tl.click(nav.getByRole('link', { name: 'Referencias', exact: true }));
     await expect(page.getByRole('heading', { name: reference.title, exact: true })).toBeVisible();
   });
+  await tl.scene('S40-sin-versiones', async () => {
+    // XLSX v5 lleva solo el contenido actual: la cuenta nueva no recibe versiones.
+    await tl.click(nav.getByRole('link', { name: 'Historial', exact: true }));
+    await expect(page.getByText('Todavía no hay versiones guardadas.', { exact: true })).toBeVisible();
+  });
 
-  // ---------- C9 · En el teléfono ----------
-  await tl.chapter('C9');
-  await tl.scene('S35-movil', async () => {
+  // ---------- C10 · En el teléfono ----------
+  await tl.chapter('C10');
+  await tl.scene('S41-movil', async () => {
     await tl.click(nav.getByRole('link', { name: 'Notas', exact: true }));
     await expect(editor).toContainText(todayLine);
     await tl.beat(500);
@@ -739,18 +894,39 @@ test('demo tour: every delivered feature from an empty account to the restored b
     const bottom = page.getByRole('navigation', { name: 'Navegación principal' });
     await expect(bottom.getByRole('link')).toHaveCount(5);
     await expect(bottom.getByRole('link').first()).toHaveAccessibleName('Notas');
+    await expect(page.getByRole('tablist', { name: 'Notas abiertas' })).toBeVisible();
+    await expect(page.getByRole('toolbar', { name: 'Herramientas del editor' })).toBeVisible();
   });
-  await tl.scene('S36-movil-herramientas', async () => {
-    await tl.click(page.getByRole('button', { name: 'Más herramientas', exact: true }));
-    const tools = page.getByRole('menu', { name: 'Más herramientas' });
-    await expect(tools).toBeVisible();
-    await tl.beat(1500);
+  await tl.scene('S42-movil-notas', async () => {
+    await tl.click(page.getByRole('button', { name: /^Todas las notas/ }));
+    const panel = page.getByRole('dialog', { name: 'Todas las notas' });
+    await expect(panel.getByRole('textbox', { name: 'Buscar o crear nota…' })).toBeVisible();
+    await tl.beat(900);
+    await tl.click(panel.getByRole('button', { name: `Acciones de ${freeTitle}`, exact: true }));
+    await expect(page.getByRole('menuitem', { name: 'Eliminar definitivamente', exact: true })).toBeVisible();
+    await tl.beat(1400);
     await page.keyboard.press('Escape');
-    await tl.beat(400);
-    await tl.click(nav.getByRole('link', { name: 'Voz', exact: true }));
-    await expect(page.getByRole('heading', { level: 1, name: 'Notas de voz' })).toBeVisible();
+    await tl.beat(300);
+    await tl.click(panel.getByRole('button', { name: 'Cerrar', exact: true }));
+    await expect(panel).toHaveCount(0);
   });
-  await tl.scene('S37-creditos', async () => {
+  await tl.scene('S43-movil-historial', async () => {
+    await expect(tab(mainTitle)).toHaveAttribute('aria-selected', 'true');
+    // Tras abrir la nota desde el panel, la URL del teléfono puede quedar en /notes sin id.
+    const saved = page.waitForResponse(r => r.request().method() === 'POST' && /\/free-notes\/[^/]+\/versions$/.test(new URL(r.url()).pathname));
+    await tl.click(page.getByRole('button', { name: 'Guardar versión', exact: true }));
+    expect((await saved).status()).toBe(201);
+    await expect(page.getByText(/^Versión guardada/)).toBeVisible();
+    await tl.beat(700);
+    await tl.click(page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Historial', exact: true }));
+    const row = versions.getByRole('button', { name: new RegExp(`${mainTitle}.*Actual`) });
+    await tl.click(row);
+    await expect(detail.getByRole('button', { name: 'Volver' })).toBeFocused();
+    await expect(detail.getByRole('button', { name: 'Restaurar', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(detail.getByRole('button', { name: 'Abrir en pestaña', exact: true })).toBeInViewport({ ratio: 1 });
+    // El detalle queda en pantalla hasta los créditos; el regreso con «Volver» lo cubre note-history.spec.ts.
+  });
+  await tl.scene('S44-creditos', async () => {
     if (!capture) return;
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.screencast.showOverlay(`
@@ -765,4 +941,144 @@ test('demo tour: every delivered feature from an empty account to the restored b
       </div>`);
   });
   await tl.stop();
+});
+});
+
+/** Selector de archivos genérico dibujado para la grabación de la demo (S37); no imita un sistema operativo concreto. */
+const filePicker = (name: string) => `
+  <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);
+    font-family:system-ui,'Segoe UI',Roboto,sans-serif;color:#e8eaed">
+    <div style="width:600px;background:#202124;border:1px solid #3c4043;border-radius:10px;overflow:hidden;
+      box-shadow:0 16px 48px rgba(0,0,0,.6)">
+      <div style="padding:14px 18px;border-bottom:1px solid #3c4043;font-size:16px;font-weight:600">Elegir el respaldo</div>
+      <div style="display:flex;min-height:190px">
+        <div style="width:150px;padding:12px 0;border-right:1px solid #3c4043;font-size:14px;color:#bdc1c6">
+          <div style="padding:7px 18px">Escritorio</div><div style="padding:7px 18px">Documentos</div>
+          <div style="padding:7px 18px;background:#2d3036;color:#fff;border-left:3px solid #ffb74d">Descargas</div>
+        </div>
+        <div style="flex:1;padding:12px">
+          <div id="demo-picker-file" style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:6px;
+            background:#394457;font-size:14px"><span style="display:inline-block;width:22px;height:26px;border-radius:3px;
+            background:#1e7e45;color:#fff;font-size:10px;font-weight:700;text-align:center;line-height:26px">XLSX</span>
+            <span>${name}</span></div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;padding:12px 18px;border-top:1px solid #3c4043">
+        <div style="padding:8px 16px;border:1px solid #5f6368;border-radius:6px;font-size:14px">Cancelar</div>
+        <div id="demo-picker-open" style="padding:8px 20px;border-radius:6px;background:#8ab4f8;color:#202124;
+          font-size:14px;font-weight:600;cursor:pointer">Abrir</div>
+      </div>
+    </div>
+  </div>`;
+
+/** Tarjeta de marca a pantalla completa del tráiler vertical (tema oscuro y ámbar de DevNotes). */
+const brandCard = (top: string, bottom: string) => `
+  <div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:22px;padding:0 28px;background:radial-gradient(circle at 50% 38%,#2a2d34,#15171b);color:#e8eaed;
+    font-family:system-ui,'Segoe UI',Roboto,sans-serif;text-align:center">
+    <div style="font-size:30px;font-weight:600;line-height:1.25;color:#cfd2d6">${top}</div>
+    <div style="font-size:52px;font-weight:700;letter-spacing:-1px">Dev<span style="color:#ffb74d">Notes</span></div>
+    <div style="font-size:20px;line-height:1.5;color:#b0b4ba">${bottom}</div>
+  </div>`;
+
+test.describe(() => {
+// 432 × 768 CSS a 2,5 = cuadros 1080 × 1920 (9:16). Por debajo de 600 px la app usa su diseño de teléfono.
+test.use({ viewport: { width: 432, height: 768 }, deviceScaleFactor: 2.5 });
+test.describe.configure({ timeout: trailerPacing ? 600_000 : 180_000 });
+test('demo tour: compact vertical trailer with tabs, a saved version and its history', async ({ page, identity }, info) => {
+  await control('reference-login');
+  await readiness(page);
+  const tl = new Timeline(page, info, trailerPacing, { width: 1080, height: 1920 }, true);
+  const editor = page.getByRole('textbox', { name: 'Contenido', exact: true });
+  const tab = (title: string) => page.getByRole('tab', { name: title, exact: true });
+  const incident = 'Incidente 4812';
+  const lines = ['Alertas de latencia en pagos', 'Revisar el canary de la API', 'Preparar el rollback'];
+  const after = 'Canary estable: cerrar el incidente';
+
+  // Preparación fuera de cámara: cuenta propia del tráiler y tres pestañas con datos ficticios.
+  await page.goto('/login');
+  await providerLogin(page, tl, `e2e-${identity}`, 'Carla Ejemplo');
+  for (const [title, text] of [['Retro del sprint', 'Bien: pipeline en 6 minutos'],
+    ['Comandos útiles', 'kubectl get pods -n pagos'], [incident, '']] as const) {
+    const content = await createTab(page, title);
+    if (text) {
+      await content.fill(text);
+      await settle(page);
+    }
+  }
+  await tab('Retro del sprint').click();
+  await expect(editor).toContainText('pipeline');
+  await settle(page);
+  // Sin tooltip de la pestaña en el primer cuadro.
+  await page.mouse.move(216, 420);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await tl.start();
+
+  await tl.scene('R01-gancho', async () => {
+    const hook = await tl.overlay(brandCard('Tus notas técnicas<br>merecen algo mejor.', 'Notas a velocidad de código'));
+    tl.closeHook = hook;
+    await tl.beat(400);
+  });
+  await tl.scene('R02-pestanas', async () => {
+    await tl.closeHook?.();
+    await expect(page.getByRole('tablist', { name: 'Notas abiertas' })).toBeVisible();
+    await tl.beat(700);
+    await tl.click(tab('Comandos útiles'));
+    await expect(editor).toContainText('kubectl');
+    await tl.beat(900);
+    await tl.click(tab(incident));
+    await expect(tab(incident)).toHaveAttribute('aria-selected', 'true');
+  });
+  await tl.scene('R03-escribir', async () => {
+    await tl.click(editor);
+    for (const [index, line] of lines.entries()) {
+      if (index) await page.keyboard.press('Enter');
+      await tl.typeSlow(line);
+    }
+    await expect(savedIndicator(page)).toBeVisible();
+  });
+  await tl.scene('R04-formato', async () => {
+    await settle(page);
+    await tl.click(editor.locator('p').nth(1));
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+Control+End');
+    await tl.beat(400);
+    await tl.click(page.getByRole('button', { name: 'Casillas', exact: true }));
+    const first = editor.getByRole('checkbox', { name: `Casilla: ${lines[1]}` });
+    await expect(first).toBeVisible();
+    await tl.beat(400);
+    await tl.click(first);
+    await expect(first).toBeChecked();
+  });
+  await tl.scene('R05-version', async () => {
+    await settle(page);
+    const path = notesResource(page) + '/versions';
+    const saved = page.waitForResponse(r => new URL(r.url()).pathname === path && r.request().method() === 'POST');
+    await tl.click(page.getByRole('button', { name: 'Guardar versión', exact: true }));
+    expect((await saved).status()).toBe(201);
+    await expect(page.getByText(/^Versión guardada/)).toBeVisible();
+    await tl.beat(500);
+    await tl.move(editor.locator('p').last());
+    await caretAtEnd(editor, -1);
+    await page.keyboard.press('Enter');
+    await tl.typeSlow(after);
+    await settle(page);
+  });
+  await tl.scene('R06-historial', async () => {
+    await tl.click(page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Historial', exact: true }));
+    const row = page.getByRole('region', { name: 'Versiones guardadas' })
+      .getByRole('button', { name: new RegExp(`${incident}.*Actual`) });
+    await tl.click(row);
+    const detail = page.getByRole('region', { name: 'Detalle de versión' });
+    await expect(detail.getByRole('button', { name: 'Cambios', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // La comparación muestra la línea nueva con «+» y su casilla como texto: «+ [ ] Canary…».
+    await expect(detail.getByText(after)).toBeVisible();
+    await expect(detail.getByRole('button', { name: 'Restaurar', exact: true })).toBeInViewport({ ratio: 1 });
+  });
+  await tl.scene('R07-cierre', async () => {
+    await tl.overlay(brandCard('Pestañas, versiones<br>e historial.', 'Notas a velocidad de código<br>'
+      + '<span style="font-size:15px;color:#8a8f96">Datos y cuentas de prueba · Voz: Sofía (ElevenLabs)</span>'));
+  });
+  await tl.stop();
+});
 });
