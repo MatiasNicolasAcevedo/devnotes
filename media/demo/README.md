@@ -15,7 +15,7 @@ Ambos se graban sobre la aplicación real en el stack E2E propio, con cuentas fi
 | [`trailer.json`](trailer.json) | Guion editable del tráiler, con el mismo formato |
 | [`GUION.md`](GUION.md) y [`STORYBOARD-REDES.md`](STORYBOARD-REDES.md) | Versiones legibles generadas, con tiempos previstos y finales |
 | [`MATRIZ.md`](MATRIZ.md) | Función → escena → acción → resultado visible, y exclusiones por entorno |
-| [`YOUTUBE.md`](YOUTUBE.md) | Textos y miniaturas de la publicación de T-096. La de T-110 la decide el dueño |
+| [`YOUTUBE.md`](YOUTUBE.md) | Enlaces, textos y capítulos de la publicación de T-110 en YouTube, hecha por el dueño el 2026-12-03, con las miniaturas de T-096 reutilizadas |
 | [`../../e2e/tests/demo-tour.spec.ts`](../../e2e/tests/demo-tour.spec.ts) | Los dos recorridos. Sin ritmo son E2E funcionales; con ritmo graban cuadros y marcas |
 | `scripts/cuts.mjs` | Entradas, salidas y formato de cada corte (`--cut demo` o `--cut trailer`) |
 | `scripts/voice.mjs` | Voz: verificación de la voz y el saldo, muestra, un clip por escena con caché y alineación por carácter |
@@ -24,8 +24,8 @@ Ambos se graban sobre la aplicación real en el stack E2E propio, con cuentas fi
 | `scripts/make-music.mjs` | Música de fondo determinista, misma armonía y timbres del tráiler v2, más lenta y sin batería marcada |
 | `scripts/montage.mjs` | Montaje: video a 30 fps, voz, música atenuada bajo la voz, SRT y subtítulos |
 | `scripts/guion.mjs` | Regenera `GUION.md` o `STORYBOARD-REDES.md` |
-| `scripts/thumbs.mjs` y `scripts/thumb.html` | Miniaturas de YouTube de T-096 |
-| [`youtube/`](youtube/) | Miniaturas versionadas en JPG |
+| `scripts/thumbs.mjs` y `scripts/thumb.html` | Generan las miniaturas de YouTube. Son las de T-096, reutilizadas sin cambios en la publicación de T-110 |
+| [`youtube/`](youtube/) | Miniaturas versionadas en JPG de la publicación de T-110, reutilizadas de T-096; también son las portadas de `/demo` |
 
 Lo generado queda en `build/` y está en `.gitignore`: clips de voz, capturas, música, mezclas y videos.
 

@@ -1,6 +1,6 @@
 ---
 id: T-110
-status: changes_requested
+status: in_review
 priority: P2
 size: L
 milestone: M10
@@ -56,6 +56,13 @@ La captura y el render son producción de los entregables. El gate diario usa el
 
 ## Checkpoint vigente
 
+**Corrección de la ronda 1, 2026-12-03: listo para la revisión de la ronda 2.** Frontera implementer de corrección en Claude Code desktop (Claude Opus 5.5, `claude-opus-5-5`), sesión nueva, Git Bash, Node 24.21.0 y ffmpeg/ffprobe 9.0.2. Precondición: `gh pr view 114` devolvió OPEN, no draft y HEAD `b5deca3`, igual a `git ls-remote`. Commit técnico `466c54d`, más el documental que lo sigue. Impacto: solo el atributo de la comprobación de disposición del tráiler v3 y documentos; sin cambios de comportamiento, API, permisos, datos ni UI del producto.
+
+| ID | Cierre | Condición observable |
+|---|---|---|
+| H1 | `.ntabs` de `#adwin` con `data-layout-allow-overlap` en `media/trailer-v3/index.html` (`466c54d`). No cambia el CSS ni los cuadros | `npm run check`: exit 0, «Check passed», Layout con 0 errores y 0 avisos (77 info). `npm run render`: exit 0. `ffprobe`: video 1920 × 1080 y audio, 46,000000 s. SSIM contra el render anterior (huella `6d685e3f…0556f`, copiado fuera de `renders/`): `All:0.999706`. Sonoridad −14,8 LUFS, igual que antes. Huella nueva en la tabla de entregables. `git diff --quiet origin/main -- media/trailer-v2`: exit 0 |
+| H2 | Conteo corregido a 104 paquetes. Filas de `YOUTUBE.md`, `scripts/thumbs.mjs` y `youtube/` de [`media/demo/README.md`](../../media/demo/README.md) describen la publicación de T-110 con las miniaturas de T-096 reutilizadas. La fila H2 de la revisión citaba las dos cadenas buscadas: quedó con el mismo sentido y un patrón equivalente que no coincide consigo mismo | `rg -n "102 paq[u]etes\|publicaci[ó]n de T-096" docs/tasks/T-110-refresh-product-videos.md media/demo/README.md`: exit 1, sin resultados. `node scripts/docs-check.mjs` en un worktree limpio: ver la tabla de comandos |
+
 **Revisión independiente, ronda 1, 2026-12-03: CAMBIOS REQUERIDOS.** Frontera reviewer en Claude Code desktop (Claude Opus 5.5, `claude-opus-5-5`), sesión distinta de la autora. HEAD revisado `d4c19d3`, base `main` `9ef8006`. [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114) OPEN, no draft, `verify-required` verde.
 
 Hallazgos (lista cerrada):
@@ -63,7 +70,7 @@ Hallazgos (lista cerrada):
 | ID | Evidencia | Corrección suficiente | Condición de cierre observable |
 |---|---|---|---|
 | H1 | `cd media/trailer-v3 && npm run check` sobre `d4c19d3`, dos veces: exit 1, «Check failed». Lint, runtime, motion, contraste y audio quedan en `ok`, pero layout da `ok: false` con 1 error `content_overlap` en `#adwin > div:nth-of-type(2) > span:nth-of-type(2)` («Comandos» bajo «☰ 3», t = 36,75 a 37,78 s). Contradice la aceptación («Check sin errores») y las filas del checkpoint que registran «Check passed» | La superposición imita la barra real y puede quedar. Marcar el contenedor `.ntabs` de `#adwin` con `data-layout-allow-overlap`, como ya hacen `.tbar` y `.lines` en el mismo archivo. Copiar el render anterior fuera de `renders/` y correr `npm run check && npm run render` | `npm run check` exit 0 con «Check passed» y 0 errores. `ffprobe` del render nuevo: 1920 × 1080, 46,00 s, con audio. `ffmpeg -i <render anterior> -i renders/devnotes-trailer-v3-16x9.mp4 -lavfi ssim -f null -` con `All` ≥ 0,99, para que el video ya publicado siga siendo válido. Nueva huella en la tabla de entregables. `media/trailer-v2` sin cambios |
-| H2 | El checkpoint registra «13 y 102 paquetes», pero `ffprobe -show_packets` de `demo.es.srt` da 104. [`media/demo/README.md`](../../media/demo/README.md) sigue diciendo que `YOUTUBE.md` es de T-096 y que la publicación de T-110 la decide el dueño, aunque [`YOUTUBE.md`](../../media/demo/YOUTUBE.md) ya registra la de T-110 | Corregir el conteo y las filas de `YOUTUBE.md`, `scripts/thumbs.mjs` y `youtube/` del README: publicación de T-110 con las miniaturas de T-096 reutilizadas | `rg -n "102 paquetes\|publicación de T-096" docs/tasks/T-110-refresh-product-videos.md media/demo/README.md` sin resultados. `node scripts/docs-check.mjs` OK en un worktree limpio |
+| H2 | El checkpoint registra «13 y 102» paquetes, pero `ffprobe -show_packets` de `demo.es.srt` da 104. [`media/demo/README.md`](../../media/demo/README.md) sigue diciendo que `YOUTUBE.md` es de T-096 y que la publicación de T-110 la decide el dueño, aunque [`YOUTUBE.md`](../../media/demo/YOUTUBE.md) ya registra la de T-110 | Corregir el conteo y las filas de `YOUTUBE.md`, `scripts/thumbs.mjs` y `youtube/` del README: publicación de T-110 con las miniaturas de T-096 reutilizadas | `rg -n "102 paq[u]etes\|publicaci[ó]n de T-096" docs/tasks/T-110-refresh-product-videos.md media/demo/README.md` sin resultados (patrón equivalente al de la revisión, escrito para que esta fila no coincida consigo misma). `node scripts/docs-check.mjs` OK en un worktree limpio |
 
 Verificado sin hallazgos: diff de `demo-tour.spec.ts`, `media/demo/`, `media/trailer-v3/`, `client/src/features/demo/` y `demo-page.spec.ts`. Índice sin `trailer/`, `build/`, `renders/` ni `plantilla/`, y `media/trailer-v2` sin cambios. `https://youtu.be/R4tetK-o4qU` es el tráiler v3 (46 s según YouTube) y `https://youtu.be/vudm1yDf_rY` es la demo (441 s), con los títulos de `YOUTUBE.md`. Huellas SHA-256 de los cinco entregables iguales a la tabla. Formatos: 1080 × 1920 de 38,70 s, 1920 × 1080 de 440,63 s con `mov_text`, y 1920 × 1080 de 46,00 s. Los dos SRT no se solapan ni pasan la duración. Los 51 clips de voz usados coinciden con el diálogo del guion, con la voz `h60rOzgfLmYsntfqgGu2` de T-096. Ningún clip se pisa con el siguiente, y el primer subtítulo de cada escena arranca con su voz. Sonoridad −15,9, −15,8 y −14,8 LUFS. Por cuadros: apertura S01 con la frase elegida, S37 con el selector genérico, `devnotes-2026-12-03.xlsx` en «Descargas» y el clic en «Abrir», y S38 con el cursor en «Importar» y «Confirmar importación». Cuentas Ana, Bruno y Carla Ejemplo y URLs `.test`. No hay un modelo local de transcripción: la escucha se cubrió con el cotejo de clips, tiempos y mezcla, más la escucha del dueño antes de publicar.
 
@@ -97,7 +104,7 @@ Observaciones para el dueño, que no bloquean: las portadas de `/demo` y las min
 | `demo.mp4` | H.264 1920 × 1080, 30 fps, AAC y pista `mov_text` en español | 7:20,63 | `997d75389acca397560811958c111b466366bdfc5408f0d42519583fd75dafc0` |
 | `trailer-redes.es.srt` | 13 subtítulos | — | `d3e41e50c4c04057b9c15cd732b4c51820a252cfc3fe9b4102aa085147947184` |
 | `demo.es.srt` | 104 subtítulos | — | `9f215fe5b1e847024b6254349b732aa39dab1f90a9a6c49f331d01f2c858a41a` |
-| `media/trailer-v3/renders/devnotes-trailer-v3-16x9.mp4` | H.264 1920 × 1080, AAC, sin locución | 46,00 s | `6d685e3f329b3f9aaae56b7f3e04e51c915ad291408a2640abed09262a70556f` |
+| `media/trailer-v3/renders/devnotes-trailer-v3-16x9.mp4` | H.264 1920 × 1080, AAC, sin locución | 46,00 s | `10dcdf4eb05d80f63dc6fbfe068e6a7719058688548fc6924b0b527c63374b5c` (render de `466c54d`; el publicado en YouTube es el anterior, `6d685e3f…0556f`, con SSIM `All` 0,999706 entre ambos) |
 
 Copias de revisión: `demo-subtitulado.mp4`, con subtítulos quemados, y `trailer-redes-limpio.mp4`, sin quemar y con pista `mov_text`. Sonoridad integrada: −15,8 LUFS en el tráiler para redes, −15,8 LUFS en la demo y −14,8 LUFS en el tráiler v3. Las fuentes no cambian; los MP4 cambian de huella en cada captura.
 
@@ -116,15 +123,20 @@ Copias de revisión: `demo-subtitulado.mp4`, con subtítulos quemados, y `traile
 | `npm run check` en `media/trailer-v3` | 0 | «Check passed»: 0 errores y avisos de lectura del mismo tipo que la v2 |
 | `npm run render` en `media/trailer-v3` | 0 | 46,0 s, 1920 × 1080, render de 1 min 27 s |
 | `ffprobe … stream=codec_type,width,height:format=duration` sobre los dos MP4 | 0 | Tráiler: video 1080 × 1920 y audio. Demo: video 1920 × 1080, audio y subtítulos |
-| `ffprobe -show_packets …` sobre los dos SRT, más una verificación de intervalos | 0 | 13 y 102 paquetes, sin solapamientos ni intervalos fuera de la duración |
+| `ffprobe -show_packets …` sobre los dos SRT, más una verificación de intervalos | 0 | 13 y 104 paquetes, sin solapamientos ni intervalos fuera de la duración |
 | `sha256sum` de los cuatro entregables | 0 | Huellas de la tabla |
 | `node scripts/docs-check.mjs` en un worktree limpio de HEAD | 0 | OK. En la copia de trabajo falla solo por `trailer/CLAUDE.md`, el material local sin versionar que la tarea deja fuera |
 | `git diff --check origin/main...HEAD` | 0 | Sin errores |
 | `bash scripts/verify.sh --policy origin/main` | 0 | `policy=FULL`, `profile=STARTER`, 15 rutas. FULL/STARTER: DIFERIDO POR EL DUEÑO |
+| `npm run check` en `media/trailer-v3` sobre `466c54d` (ronda 1) | 0 | «Check passed». Layout: 0 errores, 0 avisos. Total 0 errores y 53 avisos de lectura, como antes |
+| `npm run render` en `media/trailer-v3` sobre `466c54d` | 0 | 46,0 s, render de 1 min 15 s |
+| `ffprobe -v error -show_entries stream=codec_type,width,height:format=duration -of json renders/devnotes-trailer-v3-16x9.mp4` | 0 | Video 1920 × 1080, audio, 46,000000 s |
+| `ffmpeg -i <render anterior> -i renders/devnotes-trailer-v3-16x9.mp4 -lavfi ssim -f null -` | 0 | `All:0.999706` (Y 0,999680) |
+| `git diff --quiet origin/main -- media/trailer-v2` | 0 | v2 sin cambios |
 
 **Revisión propia.** Revisé cuadro por cuadro el final de la voz de cada escena de los dos cortes y las tarjetas del tráiler. La escucha humana completa, con y sin sonido, queda para el reviewer y el dueño, como pide la aceptación. Siete escenas de la demo y dos del tráiler duran más que su clip porque la acción es más larga. La voz arranca al inicio de cada escena y no se solapa.
 
-**Límites.** El botón nativo del archivo se ve en inglés («Choose File»), porque es la interfaz del Chromium de prueba; el diálogo no lo nombra. El tráiler para redes se captura a unos 9 cuadros por segundo: la escritura avanza por tramos. La demo conserva la captura de T-096: 1280 × 720 CSS escalado a 1920 × 1080, y la vista de teléfono queda como columna angosta. `YOUTUBE.md`, las miniaturas, la publicación y los enlaces de `/demo` quedan para el dueño.
+**Límites.** El botón nativo del archivo se ve en inglés («Choose File»), porque es la interfaz del Chromium de prueba; el diálogo no lo nombra. El tráiler para redes se captura a unos 9 cuadros por segundo: la escritura avanza por tramos. La demo conserva la captura de T-096: 1280 × 720 CSS escalado a 1920 × 1080, y la vista de teléfono queda como columna angosta. La publicación la hizo el dueño y reutiliza las miniaturas de T-096.
 
 **Correcciones significativas**
 
@@ -136,6 +148,8 @@ Copias de revisión: `demo-subtitulado.mp4`, con subtítulos quemados, y `traile
 | En S39 la voz anunciaba el Historial vacío con Imagen todavía en pantalla | Escena S40 propia y renumeración de las escenas del teléfono | Revisión de cuadros · `fbe25f0` |
 | La clase `.box` de las casillas del v3 pisaba las cajas de Imagen y el check marcó texto tapado | Clase propia `.cbox` | `npm run check` sin errores · `4580078` |
 | Observaciones de T-096 en «Título 2» y «Copiar código» | Selección reintentada dentro del `poll` y portapapeles vaciado antes de copiar | Gate exit 0 · `9a2ad12` |
+| H1: «Comandos» bajo «☰ 3» en `#adwin` daba `content_overlap` y `npm run check` exit 1 | `data-layout-allow-overlap` en `.ntabs` de `#adwin` | Check exit 0, SSIM 0,999706 · `466c54d` |
+| H2: conteo de SRT y README de `media/demo` desactualizados | 104 paquetes y filas del README con la publicación de T-110 | `rg` sin resultados · commit documental |
 
 ## Prompts de salida
 
