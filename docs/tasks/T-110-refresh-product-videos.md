@@ -1,6 +1,6 @@
 ---
 id: T-110
-status: in_review
+status: mergeable
 priority: P2
 size: L
 milestone: M10
@@ -55,6 +55,18 @@ Entregar dos vídeos nuevos basados en la interfaz de DevNotes posterior a S-118
 La captura y el render son producción de los entregables. El gate diario usa el E2E dirigido del tour y los checks de documentación y CI.
 
 ## Checkpoint vigente
+
+**Revisión independiente, ronda 2 de 2, 2026-12-03: APROBADO.** Frontera reviewer en Codex desktop (GPT-6, PowerShell, Git, gh, Node 24.21.0 y FFmpeg 9.0.2), en sesión independiente. Revisé `8c387cf59b05dfb9764869fcb3ac672aa426a696` contra `main` `9ef80065833871ab02793630515f591969305a3e`. `gh pr view 114 --repo MatiasNicolasAcevedo/devnotes` y `git ls-remote origin` devolvieron exit 0 y coincidieron en HEAD y base. PR OPEN, lista para revisión, `verify-required` en SUCCESS y sin conversaciones de revisión pendientes. Impacto revisado: alcance del check de disposición del tráiler y documentación. El diff de corrección no toca comportamiento, API, permisos, datos ni UI del producto.
+
+| Control | Exit | Evidencia de la ronda 2 |
+|---|---|---|
+| H1 · `git show 466c54d` y `git diff --quiet origin/main...HEAD -- media/trailer-v2` | 0 / 0 | El único cambio técnico añade `data-layout-allow-overlap` a `.ntabs` dentro de `#adwin`. Diff vacío para `media/trailer-v2` |
+| H1 · `npm run check` y `npm run render` en `media/trailer-v3` | 0 / 0 | «Check passed», 0 errores y 53 avisos de lectura. Render de 1 min 38 s en el worktree aislado |
+| H1 · `ffprobe` y `ffmpeg` con `-lavfi ssim` | 0 / 0 | H.264 1920 × 1080, AAC, 46,000000 s. SSIM `All:0.999671` frente a la copia del render local `10dcdf4e…4b5c` guardada fuera de `renders/`, por encima de 0,99. SHA-256 del render de revisión `683490a2cc4f4999fd1240fc26edcc4dc0271ec74febad2fe0a45b96578f1549` |
+| H2 · `rg` sobre la tarea y el README, y `ffprobe -show_packets` de `demo.es.srt` | 1 / 0 | Sin coincidencias de las dos frases obsoletas. 104 paquetes. Las tres filas de `media/demo/README.md` coinciden con `media/demo/YOUTUBE.md` y el diff de las miniaturas y sus fuentes es vacío |
+| Gate · `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD` y `git ls-files` en el worktree limpio | 0 / 0 / 0 | 180 Markdown, 105 tareas y HANDOFF 22/22. Índice sin `trailer/`, `build/`, `renders/` ni `plantilla/`. FULL/STARTER: DIFERIDO POR EL DUEÑO |
+
+Pendiente de cierre en GitHub: publicar este commit documental, comprobar el mismo diff técnico y el check verde sobre el HEAD actualizado, y confirmar el squash con `state`, `mergedAt` y `mergeCommit.oid`.
 
 **Corrección de la ronda 1, 2026-12-03: listo para la revisión de la ronda 2.** Frontera implementer de corrección en Claude Code desktop (Claude Opus 5.5, `claude-opus-5-5`), sesión nueva, Git Bash, Node 24.21.0 y ffmpeg/ffprobe 9.0.2. Precondición: `gh pr view 114` devolvió OPEN, no draft y HEAD `b5deca3`, igual a `git ls-remote`. Commit técnico `466c54d`, más el documental que lo sigue. Impacto: solo el atributo de la comprobación de disposición del tráiler v3 y documentos; sin cambios de comportamiento, API, permisos, datos ni UI del producto.
 

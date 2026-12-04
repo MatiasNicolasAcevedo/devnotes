@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-110](tasks/T-110-refresh-product-videos.md) · tráiler compacto y demo narrada |
-| Estado | `in_review` |
-| Siguiente acción | Ronda 2 de 2. Frontera reviewer independiente comprueba el cierre de H1 (check del tráiler v3 en exit 0, render con SSIM 0,999706) y H2 (conteo y README de `media/demo`) y, si aprueba, hace el squash merge. [Correcciones](tasks/T-110-refresh-product-videos.md#checkpoint-vigente) |
+| Estado | `mergeable` |
+| Siguiente acción | Ronda 2 aprobada. Frontera reviewer confirma `verify-required` sobre el HEAD documental y hace el squash merge. Después, aceptación final del dueño. [Veredicto](tasks/T-110-refresh-product-videos.md#checkpoint-vigente) |
 | Rama / PR | `codex/t-110-refresh-product-videos` desde `main` `9ef8006` · [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114), técnicos `4580078` (videos), `1b76730` (enlaces de `/demo`) y `466c54d` (corrección H1) |
 
 Modo `FRONTERA_CONTINUA`. [T-099](tasks/T-099-persistent-google-session.md#conciliación) done tras el [PR #101](https://github.com/MatiasNicolasAcevedo/devnotes/pull/101) MERGED (squash `bfd76c2`): la sesión de Google vive en PostgreSQL, 7 días sin actividad o 30 desde cada login. El 2026-11-28 el dueño aprobó el rediseño de Notas en pestañas ([S-118](specs/S-118-notes-tabs.md), [referencia visual](../media/design/notes-tabs/README.md)): ocho tareas, de T-101 a T-108, en [BACKLOG](BACKLOG.md#siguientes--notas-en-pestañas-s-118-i9--m10). [Configuración y evidencia del cron externo](DEPLOYMENT.md#despertador-externo-de-devnotes).
@@ -36,10 +36,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Frontera reviewer independiente de T-110 en MatiasNicolasAcevedo/devnotes, sesión nueva, ronda 2 de 2.
+Dueño de DevNotes, revisión final de T-110 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md y docs/tasks/T-110-refresh-product-videos.md (checkpoint vigente: tabla de cierre de H1 y H2, hallazgos de la ronda 1 y aceptación).
-PRECONDICIÓN: gh pr view 114 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,headRefOid,statusCheckRollup confirma OPEN, no draft, base main, verify-required verde y HEAD igual a git ls-remote origin codex/t-110-refresh-product-videos (el commit documental que sigue al técnico 466c54d).
-ACCIÓN: 1) Revisá solo H1 y H2, sin reabrir lo aprobado en la ronda 1. H1: el diff de 466c54d agrega solo data-layout-allow-overlap al .ntabs de #adwin. Copiá el render local fuera de renders/ y corré npm run check && npm run render en media/trailer-v3. Exigí check exit 0 con 0 errores, ffprobe 1920 × 1080 de 46 s con audio y SSIM All ≥ 0,99 contra la copia; comprobá que media/trailer-v2 no cambió. 2) H2: rg -n "102 paquetes|publicación de T-096" docs/tasks/T-110-refresh-product-videos.md media/demo/README.md sin resultados y las tres filas del README de media/demo coherentes con media/demo/YOUTUBE.md. 3) Gate: node scripts/docs-check.mjs y git diff --check origin/main...HEAD en un worktree limpio del HEAD. FULL y STARTER están diferidos: no ejecutarlos sin orden expresa del dueño. 4) Verificá el índice sin trailer/, build/, renders/ ni plantilla/. Si aprobás, squash merge ligado al HEAD revisado, sin --admin, y confirmá MERGED con gh pr view 114 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit.
-SALIDA: veredicto en el checkpoint de T-110; si hay MERGED, su confirmación explícita con mergedAt y mergeCommit.oid y el prompt del dueño. Si quedan hallazgos, es la última ronda: prompt para frontera o dueño con causa y evidencia.
+LEER: AGENTS.md, docs/STATUS.md, docs/tasks/T-110-refresh-product-videos.md, media/demo/README.md y media/demo/YOUTUBE.md.
+PRECONDICIÓN: gh pr view 114 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit confirma MERGED, con mergedAt y mergeCommit.oid válidos.
+ACCIÓN: revisá el tráiler compacto, el tráiler v3 y la demo narrada en las rutas locales de T-110. Confirmá la aceptación y cotejá los dos vídeos ya publicados con los enlaces de /demo y media/demo/YOUTUBE.md. Conciliá T-110 como done en la próxima rama habilitada.
+SALIDA: aceptación y destinos definitivos, con el SHA de merge confirmado.
 ```
