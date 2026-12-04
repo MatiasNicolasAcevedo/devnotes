@@ -61,7 +61,7 @@ La captura y el render son producción de los entregables. El gate diario usa el
 | ID | Cierre | Condición observable |
 |---|---|---|
 | H1 | `.ntabs` de `#adwin` con `data-layout-allow-overlap` en `media/trailer-v3/index.html` (`466c54d`). No cambia el CSS ni los cuadros | `npm run check`: exit 0, «Check passed», Layout con 0 errores y 0 avisos (77 info). `npm run render`: exit 0. `ffprobe`: video 1920 × 1080 y audio, 46,000000 s. SSIM contra el render anterior (huella `6d685e3f…0556f`, copiado fuera de `renders/`): `All:0.999706`. Sonoridad −14,8 LUFS, igual que antes. Huella nueva en la tabla de entregables. `git diff --quiet origin/main -- media/trailer-v2`: exit 0 |
-| H2 | Conteo corregido a 104 paquetes. Filas de `YOUTUBE.md`, `scripts/thumbs.mjs` y `youtube/` de [`media/demo/README.md`](../../media/demo/README.md) describen la publicación de T-110 con las miniaturas de T-096 reutilizadas. La fila H2 de la revisión citaba las dos cadenas buscadas: quedó con el mismo sentido y un patrón equivalente que no coincide consigo mismo | `rg -n "102 paq[u]etes\|publicaci[ó]n de T-096" docs/tasks/T-110-refresh-product-videos.md media/demo/README.md`: exit 1, sin resultados. `node scripts/docs-check.mjs` en un worktree limpio: ver la tabla de comandos |
+| H2 | Conteo corregido a 104 paquetes. Filas de `YOUTUBE.md`, `scripts/thumbs.mjs` y `youtube/` de [`media/demo/README.md`](../../media/demo/README.md) describen la publicación de T-110 con las miniaturas de T-096 reutilizadas. La fila H2 de la revisión citaba las dos cadenas buscadas: quedó con el mismo sentido y un patrón equivalente que no coincide consigo mismo | `rg -n "102 paq[u]etes\|publicaci[ó]n de T-096" docs/tasks/T-110-refresh-product-videos.md media/demo/README.md`: exit 1, sin resultados. `node scripts/docs-check.mjs` en un worktree limpio: exit 0 (tabla de comandos) |
 
 **Revisión independiente, ronda 1, 2026-12-03: CAMBIOS REQUERIDOS.** Frontera reviewer en Claude Code desktop (Claude Opus 5.5, `claude-opus-5-5`), sesión distinta de la autora. HEAD revisado `d4c19d3`, base `main` `9ef8006`. [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114) OPEN, no draft, `verify-required` verde.
 
@@ -133,6 +133,9 @@ Copias de revisión: `demo-subtitulado.mp4`, con subtítulos quemados, y `traile
 | `ffprobe -v error -show_entries stream=codec_type,width,height:format=duration -of json renders/devnotes-trailer-v3-16x9.mp4` | 0 | Video 1920 × 1080, audio, 46,000000 s |
 | `ffmpeg -i <render anterior> -i renders/devnotes-trailer-v3-16x9.mp4 -lavfi ssim -f null -` | 0 | `All:0.999706` (Y 0,999680) |
 | `git diff --quiet origin/main -- media/trailer-v2` | 0 | v2 sin cambios |
+| `node scripts/docs-check.mjs` y `git diff --check origin/main...HEAD` en un worktree limpio de `792b0d0` | 0 | OK (180 Markdown, 105 tareas). Sin errores de espacios |
+| `bash scripts/verify.sh --policy origin/main` sobre `792b0d0` | 0 | `policy=FULL`, `profile=STARTER`, 27 rutas. FULL/STARTER: DIFERIDO POR EL DUEÑO |
+| `gh pr checks 114` sobre `792b0d0` | 0 | `verify-required` pass ([run 47235520910](https://github.com/MatiasNicolasAcevedo/devnotes/actions/runs/47235520910)). El commit que agrega esta fila vuelve a correrlo |
 
 **Revisión propia.** Revisé cuadro por cuadro el final de la voz de cada escena de los dos cortes y las tarjetas del tráiler. La escucha humana completa, con y sin sonido, queda para el reviewer y el dueño, como pide la aceptación. Siete escenas de la demo y dos del tráiler duran más que su clip porque la acción es más larga. La voz arranca al inicio de cada escena y no se solapa.
 
