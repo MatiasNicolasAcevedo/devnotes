@@ -2,6 +2,9 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { Editor, JSONContent } from '@tiptap/react'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
+import { AiContext, type AiContextValue } from '../../ai/aiContext'
+import type { AiProviderOption } from '../../ai/api'
+import type { SavedExcerptSource } from '../../ai/ConsultAiButton'
 import { AuthSessionProvider } from '../../auth/AuthSessionProvider'
 import { buildAuthUser } from '../../../test/factories'
 import { installAuthBackend } from '../../../test/msw/authBackend'
@@ -194,4 +197,200 @@ it('normaliza un enlace e inserta una referencia desde la barra', async () => {
     type: 'doc',
     content: [{ type: 'paragraph', content: [{ type: 'reference', attrs: { id: reference.id } }] }],
   })
+})
+
+const aiText = 'Texto ficticio'
+const aiSource: SavedExcerptSource = {
+  source: 'note',
+  id: '01900000-0000-7000-8000-000000000002',
+  revision: 1,
+}
+const aiOptions: AiProviderOption[] = [
+  {
+    id: 'proveedor-ficticio',
+    label: 'Proveedor ficticio',
+    available: true,
+    models: [
+      { id: 'modelo-ficticio', label: 'Modelo ficticio', category: 'light', available: true },
+    ],
+  },
+]
+
+function aiValue(options: AiProviderOption[] | undefined): AiContextValue {
+  return {
+    options,
+    failed: false,
+    refreshing: false,
+    refresh: () => Promise.resolve(),
+    destination: null,
+    apply: vi.fn(),
+    issues: {},
+    setIssue: vi.fn(),
+    anchor: null,
+    open: vi.fn(),
+    close: vi.fn(),
+    pending: null,
+    stageExcerpt: vi.fn(() => 'clave-ficticia'),
+    clearExcerpt: vi.fn(),
+  }
+}
+
+async function renderAiEditor(
+  props: React.ComponentProps<typeof NoteEditor>,
+  ai: AiContextValue = aiValue(aiOptions),
+) {
+  const onEditorReady = vi.fn<(editor: Editor | null) => void>()
+  installAuthBackend({ user: buildAuthUser() })
+  const view = renderWithProviders(
+    <AuthSessionProvider>
+      <AiContext.Provider value={ai}>
+        <NoteEditor
+          initialContent={{
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: aiText }] }],
+          }}
+          onEditorReady={onEditorReady}
+          {...props}
+        />
+      </AiContext.Provider>
+    </AuthSessionProvider>,
+  )
+  await screen.findByRole('textbox', { name: 'Contenido' })
+  const editor = await waitFor(() => {
+    const instance = onEditorReady.mock.lastCall?.[0]
+    if (!instance) throw new Error('Editor no disponible')
+    return instance
+  })
+  return { ...view, editor, ai }
+}
+
+function selectAiText(editor: Editor) {
+  act(() => {
+    editor.commands.setTextSelection({ from: 1, to: 1 + aiText.length })
+  })
+}
+
+function writingAreaPrevious() {
+  const viewport = document.querySelector('.daily-editor-viewport')
+  if (!viewport) throw new Error('Área de escritura no disponible')
+  return viewport.previousElementSibling
+}
+
+it('mantiene la herramienta de IA en la barra, con y sin selección', async () => {
+  const { editor } = await renderAiEditor({ saveAiSource: vi.fn(() => Promise.resolve(aiSource)) })
+  const bar = screen.getByRole('toolbar', { name: 'Herramientas del editor' })
+  const toolbar = within(bar)
+  const tool = toolbar.getByRole('button', { name: 'Consultar con IA' })
+  expect(tool).toBeDisabled()
+  expect(
+    toolbar.getByRole('button', { name: 'Insertar referencia' }).closest('.note-tool')
+      ?.nextElementSibling,
+  ).toBe(tool.closest('.note-tool'))
+  expect(tool.closest('.note-tool')?.nextElementSibling).toBe(
+    toolbar.getByRole('button', { name: 'Más herramientas' }),
+  )
+  expect(writingAreaPrevious()).toBe(bar)
+
+  selectAiText(editor)
+  expect(toolbar.getByRole('button', { name: 'Consultar con IA' })).toBe(tool)
+  expect(tool).toBeEnabled()
+  expect(writingAreaPrevious()).toBe(bar)
+
+  act(() => {
+    editor.commands.setTextSelection(1)
+  })
+  expect(tool).toBeDisabled()
+  expect(writingAreaPrevious()).toBe(bar)
+})
+
+it('fija la herramienta de IA al extremo de la barra acoplada del teléfono', async () => {
+  const { editor } = await renderAiEditor({
+    phoneToolbar: true,
+    saveAiSource: vi.fn(() => Promise.resolve(aiSource)),
+  })
+  const tool = screen.getByRole('button', { name: 'Consultar con IA' })
+  const dock = document.querySelector('.note-toolbar-dock')
+  expect(tool.closest('.note-tool')?.parentElement).toBe(dock)
+  expect(screen.getByRole('toolbar', { name: 'Herramientas del editor' })).not.toContainElement(
+    tool,
+  )
+  expect(tool).toBeDisabled()
+  expect(writingAreaPrevious()).toBeNull()
+
+  selectAiText(editor)
+  expect(tool).toBeEnabled()
+  expect(writingAreaPrevious()).toBeNull()
+})
+
+it.each([
+  { name: 'sin opciones de IA', readOnly: false, save: true, options: undefined },
+  { name: 'en solo lectura', readOnly: true, save: true, options: aiOptions },
+  { name: 'sin saveAiSource', readOnly: false, save: false, options: aiOptions },
+])('no muestra la herramienta de IA $name', async ({ readOnly, save, options }) => {
+  const { editor } = await renderAiEditor(
+    { readOnly, saveAiSource: save ? vi.fn(() => Promise.resolve(aiSource)) : undefined },
+    aiValue(options),
+  )
+  expect(screen.queryByRole('button', { name: 'Consultar con IA' })).not.toBeInTheDocument()
+  selectAiText(editor)
+  expect(screen.queryByRole('button', { name: 'Consultar con IA' })).not.toBeInTheDocument()
+})
+
+it.each([
+  {
+    name: 'falla el guardado',
+    outcome: () => Promise.reject(new Error('Fallo ficticio')),
+    notice: 'No se pudo guardar la nota. El fragmento sigue en el editor.',
+  },
+  {
+    name: 'el guardado no devuelve la nota',
+    outcome: () => Promise.resolve(null),
+    notice: 'Guardá la nota y volvé a seleccionar el fragmento.',
+  },
+  {
+    name: 'la nota cambió durante el guardado',
+    outcome: (editor: Editor) => {
+      editor.commands.insertContentAt(1, 'Cambio ', { updateSelection: false })
+      return Promise.resolve(aiSource)
+    },
+    notice: 'Guardá la nota y volvé a seleccionar el fragmento.',
+  },
+])('avisa en un Snackbar cuando $name, sin insertar filas', async ({ outcome, notice }) => {
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const holder: { editor?: Editor } = {}
+  const saveAiSource = vi.fn(async () => {
+    await gate
+    if (!holder.editor) throw new Error('Editor no disponible')
+    return outcome(holder.editor)
+  })
+  const { editor, user, ai } = await renderAiEditor({ saveAiSource })
+  holder.editor = editor
+  const bar = screen.getByRole('toolbar', { name: 'Herramientas del editor' })
+  selectAiText(editor)
+  const tool = within(bar).getByRole('button', { name: 'Consultar con IA' })
+  await user.click(tool)
+  expect(saveAiSource).toHaveBeenCalledOnce()
+  expect(tool).toBeDisabled()
+  expect(writingAreaPrevious()).toBe(bar)
+
+  await act(async () => {
+    release()
+    await gate
+  })
+  const message = await screen.findByText(notice)
+  const status = message.closest('[role="status"]')
+  expect(status).not.toBeNull()
+  expect(document.querySelector('.daily-editor-wrapper')).not.toContainElement(
+    status instanceof HTMLElement ? status : null,
+  )
+  expect(writingAreaPrevious()).toBe(bar)
+  expect(ai.stageExcerpt).not.toHaveBeenCalled()
+  await waitFor(() => expect(tool).not.toBeDisabled())
+
+  await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+  await waitFor(() => expect(screen.queryByText(notice)).not.toBeInTheDocument())
+  expect(writingAreaPrevious()).toBe(bar)
 })
