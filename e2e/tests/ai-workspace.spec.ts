@@ -43,6 +43,43 @@ async function selectEditorLine(editor: Locator) {
   await expect.poll(() => editor.evaluate(() => window.getSelection()?.toString())).toBe(fixture);
 }
 
+async function createFixtureNote(page: Page, identity: string) {
+  const saved = await page.request.post('/api/spaces/work/free-notes', {
+    headers: await csrfHeaders(page),
+    data: {
+      attemptId: `019e0000-0000-7000-8000-${identity.slice(-12)}`,
+      title: 'Nota ficticia para IA',
+      document: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: fixture }] }] },
+    },
+  });
+  expect(saved.status()).toBe(201);
+  const { id } = await saved.json();
+  return id as string;
+}
+
+async function editorLayout(page: Page) {
+  const parts = {
+    toolbar: page.getByRole('toolbar', { name: 'Herramientas del editor' }),
+    viewport: page.locator('.daily-editor-viewport'),
+    tab: page.getByRole('tab', { selected: true }),
+  };
+  const boxes: Record<string, { x: number; y: number; width: number; height: number }> = {};
+  for (const [name, locator] of Object.entries(parts)) {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error(`Expected a visible ${name}`);
+    boxes[name] = box;
+  }
+  return boxes;
+}
+
+function expectSameLayout(actual: Awaited<ReturnType<typeof editorLayout>>, expected: typeof actual) {
+  for (const [name, box] of Object.entries(expected)) {
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(Math.abs(actual[name][key] - box[key]), `${name}.${key} stays still`).toBeLessThanOrEqual(0.5);
+    }
+  }
+}
+
 test('ai workspace: navbar keeps its keyboard and narrow layout contract', async ({ page, context, isMobile }) => {
   if (isMobile) await page.setViewportSize({ width: 360, height: 700 });
   const turns = aiRequests(page);
@@ -212,16 +249,7 @@ test('ai workspace: announces provider failures and resumes only after deliberat
 
 test('ai workspace: previews saved note fragments before explicit sending', async ({ page, identity }) => {
   const turns = aiRequests(page);
-  const saved = await page.request.post('/api/spaces/work/free-notes', {
-    headers: await csrfHeaders(page),
-    data: {
-      attemptId: `019e0000-0000-7000-8000-${identity.slice(-12)}`,
-      title: 'Nota ficticia para IA',
-      document: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: fixture }] }] },
-    },
-  });
-  expect(saved.status()).toBe(201);
-  const { id } = await saved.json();
+  const id = await createFixtureNote(page, identity);
   await page.goto(`/notes/${id}?space=work`);
   const editor = page.getByRole('textbox', { name: 'Contenido' });
   await selectEditorLine(editor);
@@ -268,4 +296,33 @@ test('ai workspace: previews saved note fragments before explicit sending', asyn
   await dialog.getByRole('button', { name: 'Añadir la selección' }).click();
   await expect(page.getByRole('textbox', { name: 'Fragmento a compartir' })).toHaveValue(fixture);
   expect(turns).toHaveLength(2);
+});
+
+test('ai workspace: consult tool keeps the editor still', async ({ page, identity, isMobile }) => {
+  const turns = aiRequests(page);
+  const id = await createFixtureNote(page, identity);
+  await page.goto(`/notes/${id}?space=work`);
+  const editor = page.getByRole('textbox', { name: 'Contenido' });
+  await expect(editor).toHaveAttribute('contenteditable', 'true');
+  await expect(page.getByRole('tab', { name: 'Nota ficticia para IA', exact: true })).toHaveAttribute('aria-selected', 'true');
+  const tool = page.getByRole('button', { name: 'Consultar con IA', exact: true });
+  await expect(tool).toBeDisabled();
+  const still = await editorLayout(page);
+
+  await selectEditorLine(editor);
+  await expect(tool).toBeEnabled();
+  expectSameLayout(await editorLayout(page), still);
+  if (isMobile) {
+    const bounds = (await tool.boundingBox())!;
+    const width = await page.evaluate(() => innerWidth);
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+  }
+
+  await editor.press('End');
+  await expect.poll(() => editor.evaluate(() => window.getSelection()?.isCollapsed)).toBe(true);
+  await expect(tool).toBeDisabled();
+  expectSameLayout(await editorLayout(page), still);
+  expect(turns).toHaveLength(0);
 });
