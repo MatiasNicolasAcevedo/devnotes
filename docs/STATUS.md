@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-111](tasks/T-111-ai-tool-in-toolbar.md) · «✦ Consultar con IA» en la barra, sin mover el editor |
-| Estado | `in_progress` |
-| Siguiente acción | Frontera implementer de T-111: rojo del E2E, herramienta en la barra, casos de componente, gate diario y PR |
-| Rama / PR | `codex/t-111-ai-tool-in-toolbar` desde `main` `d288f72`. PR pendiente. Plan: [PR #115](https://github.com/MatiasNicolasAcevedo/devnotes/pull/115) MERGED (`d288f72`) |
+| Estado | `in_review` |
+| Siguiente acción | Frontera reviewer de T-111 en sesión nueva, distinta de la autora. Si aprueba, squash ligado al HEAD revisado |
+| Rama / PR | `codex/t-111-ai-tool-in-toolbar` · [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116). Commit técnico `458e914` más el documental del checkpoint. Gate diario verde, [evidencia](tasks/T-111-ai-tool-in-toolbar.md#checkpoint-vigente) |
 
 Modo `FRONTERA_CONTINUA`. [T-110](tasks/T-110-refresh-product-videos.md#cierre-y-siguiente-tarea) quedó done tras el [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114) MERGED (squash `5d9d219`). S-119, del 2026-12-05, tiene dos tareas solo de cliente. [T-111](tasks/T-111-ai-tool-in-toolbar.md) evita que el editor salte al seleccionar. [T-112](tasks/T-112-line-cut.md) corta la fila con Ctrl+X sin selección y espera el MERGED de T-111. [Cola](BACKLOG.md#siguientes--editor-sin-saltos-y-corte-de-línea-s-119-i10--m11).
 
@@ -37,11 +37,11 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de T-111 en MatiasNicolasAcevedo/devnotes. Sesión nueva, para retomar la tarea en curso.
+Actuá como frontera reviewer de T-111 en MatiasNicolasAcevedo/devnotes. Sesión nueva, distinta de la autora.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/tasks/T-111-ai-tool-in-toolbar.md (checkpoint vigente), docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
-PRECONDICIÓN: git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar devuelve un SHA y docs/tasks/T-111-ai-tool-in-toolbar.md figura status: in_progress en esa rama. Si no se cumple, informar el estado real y entregar el prompt corregido.
-ACCIÓN: 1) Hacer checkout de codex/t-111-ai-tool-in-toolbar y seguir desde el checkpoint vigente. 2) Completar los pasos pendientes de T-111: rojo del E2E «ai workspace: consult tool keeps the editor still», herramienta en NoteToolbar, casos de componente de AC-04 y AC-05. 3) Correr el gate diario de la tarea (desktop y mobile) y publicar el PR con el checkpoint, los SHA y los comandos con exit.
+LEER: AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/tasks/T-111-ai-tool-in-toolbar.md, docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
+PRECONDICIÓN: gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,headRefOid,statusCheckRollup muestra OPEN, listo, base main, headRefOid igual a git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar (commit técnico 458e914 y solo el documental del checkpoint encima) y verify-required en SUCCESS. Si no se cumple, informar el estado real y entregar el prompt corregido.
+ACCIÓN: 1) Revisar el diff contra R1-R6 y AC-01 a AC-05. 2) Repetir el componente de NoteEditor.test.tsx y el E2E desktop de la tarea; agregar el mobile si el diff de CSS lo justifica. 3) Comprobar en el navegador, a 1280 y a 375 px, que seleccionar y quitar la selección no mueve nada. 4) Si aprueba: transición documental a mergeable con el prompt de T-112 en STATUS, esperar CI del nuevo HEAD, squash ligado a ese HEAD y confirmar MERGED con state, mergedAt y mergeCommit.oid. Si no: hallazgos con su condición de cierre.
 GATE: diario (dirigidos, E2E filtrado, docs-check). FULL y STARTER están diferidos: no ejecutarlos sin orden expresa del dueño.
-SALIDA: PR de T-111 abierto con gate diario verde. Terminar con el prompt del reviewer en STATUS y completo en la respuesta final.
+SALIDA: veredicto APROBADO con MERGED confirmado, o hallazgos. Terminar con el prompt de la sesión siguiente en STATUS y completo en la respuesta final.
 ```

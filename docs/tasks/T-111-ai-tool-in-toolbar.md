@@ -1,6 +1,6 @@
 ---
 id: T-111
-status: in_progress
+status: in_review
 priority: P1
 size: S
 milestone: M11
@@ -9,7 +9,7 @@ depends_on: [T-110]
 branch: codex/t-111-ai-tool-in-toolbar
 role: implementer
 executor: frontier
-pr: null
+pr: 116
 ---
 # T-111 · «Consultar con IA» en la barra, sin mover el editor
 
@@ -78,11 +78,31 @@ Archivos previstos:
 
 ## Checkpoint vigente
 
-En curso desde el 2026-12-05. Frontera implementer en Claude Code desktop (Opus 5.5, `claude-opus-5-5`), con lectura/edición, terminal, Git y `gh`. Plan [PR #115](https://github.com/MatiasNicolasAcevedo/devnotes/pull/115) MERGED (`gh pr view 115`: `state` MERGED, `mergedAt` 2026-12-05T23:02:30Z, `mergeCommit.oid` `d288f72`). Rama `codex/t-111-ai-tool-in-toolbar` desde `main` `d288f72`.
+**2026-12-05: listo para revisión en el [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116).** Frontera implementer en Claude Code desktop (Opus 5.5, `claude-opus-5-5`), con Git Bash, Node 24.21.0, Docker 28.5.1 y `gh`. Precondición: `gh pr view 115` devolvió `state` MERGED, `mergedAt` 2026-12-05T23:02:30Z y `mergeCommit.oid` `d288f72`. Rama `codex/t-111-ai-tool-in-toolbar` desde `main` `d288f72`. Commits: `9503808` (inicio), `af46c43` (E2E rojo), `0f25d4a` (herramienta), `458e914` (pruebas del teléfono). Encima solo va el commit documental de este checkpoint.
 
-Impacto: solo UI del cliente (barra del editor de Notas y avisos de IA). Sin cambios de API, permisos ni datos.
+Impacto: solo UI del cliente, en la barra del editor de Notas y en los avisos de IA. Sin cambios de API, permisos ni datos.
 
-Pendiente: rojo del E2E, herramienta en la barra, casos de componente y gate diario.
+Hecho:
+- **Herramienta.** `ConsultAiButton` es un `IconButton` `✦` con nombre y tooltip «Consultar con IA», en `AI_ACCENT` mediante `--note-tool-color`. Se monta con editor editable, `saveAiSource` y `ai.options`. La selección solo la habilita. Al guardar muestra `loading`, con el mismo tamaño. Acción, guardias, `stageExcerpt`, navegación y textos sin cambios.
+- **Avisos.** `Snackbar` en un `Portal`, abajo y al centro, con `role="status"`, 6 s y «Cerrar». Un clic fuera no lo cierra. En el teléfono, su `bottom` se calcula desde el borde superior de `.note-toolbar-dock`, más 8 px.
+- **Ubicación.** `NoteToolbar` recibe `aiTool`. En línea va después de «Insertar referencia» y antes de «Más herramientas». Con `docked` va en el extremo fijo, antes de «Ocultar teclado». `NoteEditor` ya no monta nada entre la barra y `.daily-editor-viewport`.
+- **CSS del teléfono.** Los botones fijos siguen siendo hijos directos de `.note-toolbar-dock`, sin contenedor nuevo, porque `NotesWorkspace.test.tsx` comprueba `hide.parentElement` con el `bottom` del teclado. El degradado `::after` se corre 44 u 88 px según haya uno o dos botones fijos.
+
+| Paso | Comando (directorio) | Exit | Resultado |
+|---|---|---|---|
+| Rojo desktop, antes del arreglo | `STARTER_E2E_PROJECT=starter-e2e-t111 bash scripts/e2e.sh --grep "ai workspace: consult tool" --project desktop` (raíz, Git Bash, sobre `9503808` más el spec de `af46c43`) | 1 | `toBeDisabled` falla con «element(s) not found» en la línea 309, a los 10 s: sin selección la herramienta no existe. Cleanup por label |
+| Componente | `npx vitest run src/features/notes/editor/NoteEditor.test.tsx` (client/) | 0 | 19/19, 8 casos nuevos de AC-04 y AC-05 |
+| Componentes vecinos | `npx vitest run src/features/notes/editor/ReferenceInsertion.test.tsx src/features/notes/editor/NoteEditor.test.tsx src/features/notes/NotesWorkspace.test.tsx src/features/ai/AiWorkspace.test.tsx` (client/) | 0 | 44/44 |
+| Mutación del aviso en el teléfono | Sin el `bottom` calculado, el caso del teléfono recibe 8 px en vez de 57 px. Restaurado con `git checkout` | 1 → 0 | La prueba detecta el defecto |
+| Estático | `npx tsc -b && npm run lint && npm run format:check` (client/) | 0 | Cero warnings |
+| E2E desktop | `STARTER_E2E_PROJECT=starter-e2e-t111 bash scripts/e2e.sh --grep "ai workspace: (consult tool\|previews saved note fragments)\|compact notes:\|notes editor:" --project desktop` (raíz) | 0 | 217 s. Pasaron 3; `compact notes:` se omite en desktop por diseño. Cleanup por label |
+| E2E mobile | `STARTER_E2E_PROJECT=starter-e2e-t111m bash scripts/e2e.sh --grep "ai workspace: (consult tool\|previews saved note fragments)\|notes tabs: phone with AI" --project mobile` (raíz) | 0 | 201 s. Pasaron 5, con la cabecera a 320, 360 y 375 px |
+| E2E mobile dirigido, barra acoplada | `STARTER_E2E_PROJECT=starter-e2e-t111m bash scripts/e2e.sh --grep "ai workspace: consult tool\|compact notes:\|notes tabs: phone can edit" --project mobile` (raíz, spec de `458e914`) | 0 | 155 s. Pasaron 3: los dos botones fijos con teclado simulado, foco de herramientas y teclado de `notes-tabs` |
+| Documentos | `node scripts/docs-check.mjs` en un worktree limpio de HEAD | 0 | En la copia de trabajo falla solo por `trailer/CLAUDE.md`, material local sin versionar que no se toca |
+| Diff | `git diff --check origin/main...HEAD` | 0 | Sin errores |
+| Perfil | `bash scripts/verify.sh --policy origin/main` | 0 | `FULL` / `APPLICATION`. FULL/STARTER: DIFERIDO POR EL DUEÑO |
+
+Pendiente: `verify-required` del HEAD publicado y la revisión independiente, con la comprobación en el navegador a 1280 y a 375 px. No hubo revisión visual manual en esta sesión: la disposición se acredita con las medidas de los E2E. El tráiler y la demo de T-110 siguen mostrando la ubicación anterior, según S-119.
 
 ## Correcciones significativas
 
