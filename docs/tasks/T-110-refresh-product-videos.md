@@ -1,6 +1,6 @@
 ---
 id: T-110
-status: mergeable
+status: done
 priority: P2
 size: L
 milestone: M10
@@ -181,5 +181,7 @@ Dueño de DevNotes, revisión final de los vídeos de T-110 en MatiasNicolasAcev
 ```
 
 ## Cierre y siguiente tarea
+
+Conciliación del 2026-12-05. `gh pr view 114 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` exit 0: MERGED el 2026-12-04 a las 00:41:38 UTC, squash `5d9d2199a368c0b00b30f1ca61f65b06885b4624` en `origin/main`. Queda pendiente del dueño la revisión final de los vídeos, su publicación y los enlaces de `/demo` ([STATUS](../STATUS.md#pendientes-del-dueño)). La cola sigue con [S-119](../specs/S-119-editor-ergonomics.md): [T-111](T-111-ai-tool-in-toolbar.md) y [T-112](T-112-line-cut.md).
 
 Última tarea del corte. El implementer entrega los dos masters y las fuentes para revisión independiente. El dueño decide el paso público después de revisar la entrega.

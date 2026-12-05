@@ -6,7 +6,7 @@ Acción actual en [STATUS](STATUS.md); estado y evidencia en cada tarea. Este í
 
 | Tarea | Resultado | Entrada |
 |---|---|---|
-| [T-102](tasks/T-102-note-versions-api.md) | API de versiones con retención de 15 días | [T-101](tasks/T-101-unified-note-document.md#cierre-y-siguiente-tarea) done tras [PR #104](https://github.com/MatiasNicolasAcevedo/devnotes/pull/104) MERGED (squash `6741e0b`) |
+| [T-111](tasks/T-111-ai-tool-in-toolbar.md) | «✦ Consultar con IA» en la barra; seleccionar no mueve el editor | [T-110](tasks/T-110-refresh-product-videos.md#cierre-y-siguiente-tarea) done tras [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114) MERGED (squash `5d9d219`) |
 
 ## Siguientes · Notas en pestañas (S-118, I9 / M10)
 
@@ -23,7 +23,16 @@ Plan del 2026-11-28 sobre `bfd76c2`, aprobado por el dueño en la sesión. [Spec
 | 7 | [T-107](tasks/T-107-mobile-notes.md) · Notas e Historial en el teléfono | T-106 |
 | 8 | [T-108](tasks/T-108-xlsx-v5.md) · XLSX v5 sin historial y tablas del Diario eliminadas | T-107 |
 | 9 | [T-109](tasks/T-109-s118-integrated-gate.md) · Integrado final y ajustes (MERGED) | T-108 |
-| 10 | [T-110](tasks/T-110-refresh-product-videos.md) · Tráiler compacto para redes y demo narrada | T-109 |
+| 10 | [T-110](tasks/T-110-refresh-product-videos.md) · Tráiler compacto para redes y demo narrada (MERGED) | T-109 |
+
+## Siguientes · Editor sin saltos y corte de línea (S-119, I10 / M11)
+
+Pedido del dueño del 2026-12-05 sobre `5d9d219`. [Spec](specs/S-119-editor-ergonomics.md). WIP1: T-112 espera el MERGED de T-111.
+
+| Orden | Tarea / resultado | Espera |
+|---|---|---|
+| 1 | [T-111](tasks/T-111-ai-tool-in-toolbar.md) · «✦ Consultar con IA» en la barra; seleccionar no mueve el editor | T-110 |
+| 2 | [T-112](tasks/T-112-line-cut.md) · Ctrl+X sin selección corta la línea | T-111 |
 
 ## Planificación I5 autorizada el 2026-11-12
 

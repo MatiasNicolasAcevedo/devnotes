@@ -103,6 +103,15 @@ Plan del dueño del 2026-11-28 en [S-118](specs/S-118-notes-tabs.md), con la [re
 
 El integrado de [T-109](tasks/T-109-s118-integrated-gate.md) se cerró por etapas y el PR #112 quedó MERGED. El dueño ya puede crear la base vacía de Render y empezar el uso productivo. [T-110](tasks/T-110-refresh-product-videos.md) cierra los materiales con un tráiler compacto para redes y una demo narrada sobre la interfaz aprobada.
 
+## I10 / M11 · Editor sin saltos y corte de línea
+
+Pedido del dueño del 2026-12-05 en [S-119](specs/S-119-editor-ergonomics.md). Seleccionar texto ya no mueve el editor: «✦ Consultar con IA» pasa a la barra de herramientas, también en el teléfono. Ctrl+X sin selección corta la fila actual, como en los editores de código. Solo cambia el cliente; no hay API, datos ni migraciones.
+
+| Tramo | Resultado para el dueño | Tareas |
+|---|---|---|
+| Disposición estable | Seleccionar, copiar o cortar sin que la interfaz salte | [T-111](tasks/T-111-ai-tool-in-toolbar.md) |
+| Corte de línea | Quitar o mover una fila con Ctrl+X, sin seleccionarla | [T-112](tasks/T-112-line-cut.md) |
+
 ## Objetivos futuros sin contrato de ejecución
 
 Restauración, comparación y múltiples versiones por nota pasan a [S-118](specs/S-118-notes-tabs.md). Plantillas de enlaces y personalización siguen como opciones. Las tablas del Diario se eliminan dentro de S-118 (T-108). [Selección y retiros de la cola](FUTURE-FEATURES.md). Producción en VPS queda como propuesta de DEPLOYMENT. Google real, servicios pagos y datos reales reservados al dueño.
