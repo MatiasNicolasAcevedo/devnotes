@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-111](tasks/T-111-ai-tool-in-toolbar.md) · «✦ Consultar con IA» en la barra, sin mover el editor |
-| Estado | `ready` |
-| Siguiente acción | El dueño revisa el plan de [S-119](specs/S-119-editor-ergonomics.md) en el [PR #115](https://github.com/MatiasNicolasAcevedo/devnotes/pull/115). Con su conformidad expresa se hace el squash. Después, frontera implementer de T-111 en sesión nueva |
-| Rama / PR | Plan: `codex/plan-s119-editor-ergonomics` · [PR #115](https://github.com/MatiasNicolasAcevedo/devnotes/pull/115), abierto. Tarea: `codex/t-111-ai-tool-in-toolbar` desde `main` cuando el plan esté MERGED |
+| Estado | `in_progress` |
+| Siguiente acción | Frontera implementer de T-111: rojo del E2E, herramienta en la barra, casos de componente, gate diario y PR |
+| Rama / PR | `codex/t-111-ai-tool-in-toolbar` desde `main` `d288f72`. PR pendiente. Plan: [PR #115](https://github.com/MatiasNicolasAcevedo/devnotes/pull/115) MERGED (`d288f72`) |
 
 Modo `FRONTERA_CONTINUA`. [T-110](tasks/T-110-refresh-product-videos.md#cierre-y-siguiente-tarea) quedó done tras el [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114) MERGED (squash `5d9d219`). S-119, del 2026-12-05, tiene dos tareas solo de cliente. [T-111](tasks/T-111-ai-tool-in-toolbar.md) evita que el editor salte al seleccionar. [T-112](tasks/T-112-line-cut.md) corta la fila con Ctrl+X sin selección y espera el MERGED de T-111. [Cola](BACKLOG.md#siguientes--editor-sin-saltos-y-corte-de-línea-s-119-i10--m11).
 
@@ -37,11 +37,11 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de T-111 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
+Actuá como frontera implementer de T-111 en MatiasNicolasAcevedo/devnotes. Sesión nueva, para retomar la tarea en curso.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/tasks/T-111-ai-tool-in-toolbar.md, docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
-PRECONDICIÓN: gh pr view 115 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit muestra MERGED con mergedAt y mergeCommit.oid válidos, y docs/tasks/T-111-ai-tool-in-toolbar.md figura status: ready en origin/main. Si el PR 115 sigue abierto, pedir al dueño su conformidad y el merge antes de empezar, y entregar el prompt corregido.
-ACCIÓN: 1) Crear codex/t-111-ai-tool-in-toolbar desde main actualizado. Primer commit: T-111 a in_progress, y STATUS al día. 2) Escribir el E2E «ai workspace: consult tool keeps the editor still» y registrar su rojo en desktop. 3) Convertir ConsultAiButton en herramienta de NoteToolbar: en línea tras «Insertar referencia»; en el teléfono, en el extremo fijo de la barra acoplada. Avisos en Snackbar, y quitar el montaje entre la barra y el área de escritura. 4) Agregar los casos de componente de AC-04 y AC-05, correr el gate diario de la tarea (desktop y mobile) y publicar el PR con el checkpoint, los SHA y los comandos con exit.
+LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/tasks/T-111-ai-tool-in-toolbar.md (checkpoint vigente), docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
+PRECONDICIÓN: git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar devuelve un SHA y docs/tasks/T-111-ai-tool-in-toolbar.md figura status: in_progress en esa rama. Si no se cumple, informar el estado real y entregar el prompt corregido.
+ACCIÓN: 1) Hacer checkout de codex/t-111-ai-tool-in-toolbar y seguir desde el checkpoint vigente. 2) Completar los pasos pendientes de T-111: rojo del E2E «ai workspace: consult tool keeps the editor still», herramienta en NoteToolbar, casos de componente de AC-04 y AC-05. 3) Correr el gate diario de la tarea (desktop y mobile) y publicar el PR con el checkpoint, los SHA y los comandos con exit.
 GATE: diario (dirigidos, E2E filtrado, docs-check). FULL y STARTER están diferidos: no ejecutarlos sin orden expresa del dueño.
 SALIDA: PR de T-111 abierto con gate diario verde. Terminar con el prompt del reviewer en STATUS y completo en la respuesta final.
 ```

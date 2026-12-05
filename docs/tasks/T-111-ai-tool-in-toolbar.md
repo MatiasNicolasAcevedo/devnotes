@@ -1,6 +1,6 @@
 ---
 id: T-111
-status: ready
+status: in_progress
 priority: P1
 size: S
 milestone: M11
@@ -78,7 +78,11 @@ Archivos previstos:
 
 ## Checkpoint vigente
 
-Contrato listo, sin implementación. Planificado el 2026-12-05 sobre `main` `5d9d219`.
+En curso desde el 2026-12-05. Frontera implementer en Claude Code desktop (Opus 5.5, `claude-opus-5-5`), con lectura/edición, terminal, Git y `gh`. Plan [PR #115](https://github.com/MatiasNicolasAcevedo/devnotes/pull/115) MERGED (`gh pr view 115`: `state` MERGED, `mergedAt` 2026-12-05T23:02:30Z, `mergeCommit.oid` `d288f72`). Rama `codex/t-111-ai-tool-in-toolbar` desde `main` `d288f72`.
+
+Impacto: solo UI del cliente (barra del editor de Notas y avisos de IA). Sin cambios de API, permisos ni datos.
+
+Pendiente: rojo del E2E, herramienta en la barra, casos de componente y gate diario.
 
 ## Correcciones significativas
 
