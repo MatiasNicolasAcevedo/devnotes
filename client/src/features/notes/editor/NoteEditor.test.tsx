@@ -303,13 +303,15 @@ it('mantiene la herramienta de IA en la barra, con y sin selección', async () =
   expect(writingAreaPrevious()).toBe(bar)
 })
 
-it('fija la herramienta de IA al extremo de la barra acoplada del teléfono', async () => {
-  const { editor } = await renderAiEditor({
+it('fija la herramienta de IA al extremo de la barra acoplada y avisa por encima de ella', async () => {
+  const notice = 'Guardá la nota y volvé a seleccionar el fragmento.'
+  const { editor, user } = await renderAiEditor({
     phoneToolbar: true,
-    saveAiSource: vi.fn(() => Promise.resolve(aiSource)),
+    saveAiSource: vi.fn(() => Promise.resolve(null)),
   })
   const tool = screen.getByRole('button', { name: 'Consultar con IA' })
   const dock = document.querySelector('.note-toolbar-dock')
+  if (!dock) throw new Error('Barra acoplada no disponible')
   expect(tool.closest('.note-tool')?.parentElement).toBe(dock)
   expect(screen.getByRole('toolbar', { name: 'Herramientas del editor' })).not.toContainElement(
     tool,
@@ -319,6 +321,14 @@ it('fija la herramienta de IA al extremo de la barra acoplada del teléfono', as
 
   selectAiText(editor)
   expect(tool).toBeEnabled()
+  expect(writingAreaPrevious()).toBeNull()
+
+  vi.spyOn(dock, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, window.innerHeight - 49, 375, 49),
+  )
+  await user.click(tool)
+  const message = await screen.findByText(notice)
+  expect(message.closest('.MuiSnackbar-root')).toHaveStyle({ bottom: '57px' })
   expect(writingAreaPrevious()).toBeNull()
 })
 

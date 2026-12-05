@@ -325,4 +325,34 @@ test('ai workspace: consult tool keeps the editor still', async ({ page, identit
   await expect(tool).toBeDisabled();
   expectSameLayout(await editorLayout(page), still);
   expect(turns).toHaveLength(0);
+  if (!isMobile) return;
+
+  // Simulated keyboard (SP-06 keeps the real one): Ocultar teclado joins the fixed end and the fade stops before both.
+  await editor.focus();
+  await page.evaluate(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error('visualViewport no disponible');
+    Object.defineProperty(viewport, 'height', { configurable: true, value: window.innerHeight - 260 });
+    viewport.dispatchEvent(new Event('resize'));
+  });
+  await expect(page.getByRole('button', { name: 'Ocultar teclado' })).toBeVisible();
+  const fixedEnd = await page.evaluate(() => {
+    const dock = document.querySelector('.note-toolbar-dock');
+    const ai = document.querySelector('.note-toolbar-dock > .note-ai-tool');
+    const hide = document.querySelector('.note-toolbar-dock > button[aria-label="Ocultar teclado"]');
+    if (!dock || !ai || !hide) throw new Error('Expected the fixed end of the phone dock');
+    const [dockBox, aiBox, hideBox] = [dock, ai, hide].map(element => element.getBoundingClientRect());
+    return {
+      viewport: innerWidth,
+      dockRight: dockBox.right,
+      ai: { left: aiBox.left, right: aiBox.right, width: aiBox.width },
+      hide: { left: hideBox.left, right: hideBox.right, width: hideBox.width },
+      fade: parseFloat(getComputedStyle(dock, '::after').right),
+    };
+  });
+  expect(fixedEnd.ai.width).toBeGreaterThanOrEqual(44);
+  expect(fixedEnd.hide.width).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(fixedEnd.ai.right - fixedEnd.hide.left)).toBeLessThanOrEqual(0.5);
+  expect(fixedEnd.hide.right).toBeLessThanOrEqual(fixedEnd.viewport);
+  expect(Math.abs(fixedEnd.dockRight - fixedEnd.fade - fixedEnd.ai.left)).toBeLessThanOrEqual(0.5);
 });
