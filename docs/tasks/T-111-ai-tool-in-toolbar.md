@@ -1,6 +1,6 @@
 ---
 id: T-111
-status: in_review
+status: changes_requested
 priority: P1
 size: S
 milestone: M11
@@ -77,6 +77,32 @@ Archivos previstos:
 `demo-tour.spec.ts` busca el botón por el mismo nombre accesible. No se corre: es producción de medios, no parte del gate. Si el E2E de un patrón supera el presupuesto, acotar el patrón y registrar la duración.
 
 ## Checkpoint vigente
+
+**Revisión independiente, ronda 1 de 2, 2026-12-05: CAMBIOS REQUERIDOS.** Frontera reviewer en Claude Code desktop (Opus 5.5, `claude-opus-5-5`), sesión distinta de la autora. Git Bash, Node 24.21.0, Docker 28.5.1, `gh` 2.96.0 y Edge 158 vía Playwright. HEAD revisado `433f408a8340defebb3dca4100b70b1c20fe7614`, base `main` `d288f72f9802b5e8c548532897a7f2257443512f`. `gh pr view 116` y `git ls-remote origin` devolvieron exit 0 y el mismo HEAD. [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116): OPEN, no draft, `verify-required` en SUCCESS sobre ese HEAD; una corrida previa del mismo SHA quedó cancelada por concurrencia. Impacto revisado: solo UI del cliente, sin API, permisos ni datos.
+
+R1 a R6 y AC-01 a AC-05 se cumplen en el código y en las pruebas. La herramienta queda en la barra con selección y sin ella. Seleccionar o quitar la selección no mueve la barra, el área de escritura ni la pestaña: 0 px de diferencia a 1280 y a 375 px, con capturas en Edge. Los avisos van en un `Snackbar` portado al `body`. La acción y sus guardias no cambian.
+
+Hallazgo (lista cerrada):
+
+| ID | Evidencia | Corrección suficiente | Condición de cierre observable |
+|---|---|---|---|
+| H1 · La herramienta fija parte la barra en línea en dos filas | Edge sobre el harness efímero `dev-auth` con IA activada para la identidad ficticia. Barrido de 600 a 1280 px cada 8 px. Con puntero fino, `main` mide una fila (47 px) en todo el rango. La PR mide dos filas en 600–624 px (79 px) y en 768–792 px (86 px): «Guardado», «Copiar nota» y «Guardar versión» bajan a otra fila. Con puntero táctil, `main` vuelve a una fila desde 936 px y la PR recién desde 984 px (59 → 105 px en 936–976). A 768×559 con IA, la primera línea queda 143,5 px debajo de las pestañas; el límite de densidad de [T-081](T-081-compact-daily-notes.md) en `editor-ergonomics.spec.ts` es 110, y a 800 px da 105. El test de densidad no lo detecta porque su identidad no tiene IA. 768 px es media pantalla de un monitor de 1536 px CSS | Solo CSS en `noteEditor.css`, sin cambiar el tamaño (32/44 px), el orden ni la presencia de las herramientas. Verificado por el reviewer inyectando estas reglas después de las existentes: `@media (min-width: 600px) and (max-width: 799.98px), (pointer: coarse) and (min-width: 600px) and (max-width: 983.98px) { .note-toolbar { gap: 0; padding-inline: 4px } .note-toolbar-actions { gap: 2px } }` y `@media (min-width: 600px) and (max-width: 639.98px) { .note-toolbar { padding-inline: 2px } .note-toolbar-actions { gap: 0 } .note-toolbar-divider { display: none } }`. Con ellas, el puntero fino mide 47 px en todo 600–1280 y el táctil coincide con `main`. Vale otra regla equivalente que cumpla la condición | E2E desktop nuevo en `ai-workspace.spec.ts`, «ai workspace: consult tool keeps the inline toolbar on one row», con la sesión piloto. Rojo sobre `433f408` antes del CSS. Después, con puntero fino a 600, 608, 624, 632, 767, 768, 792, 800 y 1280 px: la barra mide lo mismo que a 1280 (±0,5 px), y «Consultar con IA», «Más herramientas» y «Copiar nota» quedan en la fila de «Párrafo» (`y` ±0,5 px). Con `hasTouch: true` a 936, 960 y 983 px, la barra mide lo mismo que a 1280 táctil. A 768×559, `lineTop - tabsHeight` ≤ 110. Siguen verdes el componente, los E2E desktop y mobile de la tarea, `compact notes:` y «compact layout: first line and reflow». Por debajo de 600 px nada cambia |
+
+| Control | Exit | Resultado |
+|---|---|---|
+| `npx vitest run src/features/notes/editor/NoteEditor.test.tsx` (client/) | 0 | 19/19 |
+| Vecinos: `ReferenceInsertion`, `NotesWorkspace` y `AiWorkspace` (client/) | 0 | 25/25 |
+| `npx tsc -b`, `npm run lint` y `npm run format:check` (client/) | 0 / 0 / 0 | Sin warnings |
+| `STARTER_E2E_PROJECT=starter-e2e-t111r bash scripts/e2e.sh --grep "ai workspace: (consult tool\|previews saved note fragments)\|compact notes:\|notes editor:" --project desktop` | 0 | 175 s. Pasaron 3; `compact notes:` se omite en desktop por diseño. Cleanup por label |
+| `STARTER_E2E_PROJECT=starter-e2e-t111rm bash scripts/e2e.sh --grep "ai workspace: (consult tool\|previews saved note fragments)\|notes tabs: phone with AI\|compact notes:\|notes tabs: phone can edit" --project mobile` | 1 | 239 s. Pasaron 6 de 7. Falló `notes tabs: phone with AI at 360px` por timeout, fuera del diff (O1). Cleanup por label |
+| Mismo patrón `notes tabs: phone with AI`, proyecto `starter-e2e-t111rm2` | 0 | 111 s. 3/3 a 320, 360 y 375 px |
+| Edge sobre `bash scripts/dev-auth.sh nginx starter-dev-auth-t111r session`, con `DEVNOTES_AI_ENABLED=true`, sin proveedores, y `rebuild` con el id ficticio como `DEVNOTES_AI_PILOT_ID` | 0 | 1280 y 375 px: delta máximo 0 px al seleccionar y al quitar la selección; la herramienta pasa de deshabilitada a habilitada y vuelve. Barridos de H1 sobre `main` y sobre la PR. `stop` borró contenedores, volumen y red |
+| `node scripts/docs-check.mjs` en un worktree limpio de `433f408`, y `git diff --check origin/main...HEAD` | 0 / 0 | 183 Markdown, 107 tareas, HANDOFF 22/22. Worktree eliminado |
+| `bash scripts/verify.sh --policy origin/main` | 0 | `FULL` / `APPLICATION`. FULL/STARTER: DIFERIDO POR EL DUEÑO |
+
+Observaciones previas al diff, no bloqueantes y fuera del alcance de T-111:
+- **O1 · Test intermitente.** En `notes-phone-ai.spec.ts`, después de `toHaveURL(/\/ai/)`, `expectBannerFits` toma `.all()` mientras la cabecera todavía puede tener los controles de la nota. Luego espera para siempre un control que ya no existe. Conviene esperar a que «Acciones de la nota» desaparezca antes de medir. Queda para el planner o el dueño.
+- **O2 · Cabecera a 768 px.** Con IA disponible, el documento mide 791 px de ancho a 768 px, en `main` y en la PR: el botón «Cuenta de…» termina en 791 px. No lo cambia este diff.
 
 **2026-12-05: listo para revisión en el [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116).** Frontera implementer en Claude Code desktop (Opus 5.5, `claude-opus-5-5`), con Git Bash, Node 24.21.0, Docker 28.5.1 y `gh`. Precondición: `gh pr view 115` devolvió `state` MERGED, `mergedAt` 2026-12-05T23:02:30Z y `mergeCommit.oid` `d288f72`. Rama `codex/t-111-ai-tool-in-toolbar` desde `main` `d288f72`. Commits: `9503808` (inicio), `af46c43` (E2E rojo), `0f25d4a` (herramienta), `458e914` (pruebas del teléfono). Encima solo va el commit documental de este checkpoint.
 
