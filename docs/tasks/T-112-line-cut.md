@@ -1,6 +1,6 @@
 ---
 id: T-112
-status: in_review
+status: changes_requested
 priority: P2
 size: S
 milestone: M11
@@ -77,25 +77,27 @@ Archivos previstos:
 
 ## Checkpoint vigente
 
-**2026-12-07 · Entrega para revisión.** Frontera implementer en Codex desktop (GPT-6, variante y esfuerzo no expuestos), con PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0 y Docker Desktop Linux.
+**2026-12-07 · Revisión independiente, ronda 1 de 2. CAMBIOS REQUERIDOS.** Frontera reviewer en Codex desktop (GPT-6, variante y esfuerzo no expuestos), en sesión distinta de la autora. PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0, Docker Desktop y Chromium vía Playwright. Impacto revisado: editor y persistencia del contenido editado. La API, los permisos y el formato de datos se conservan.
 
-`gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` (exit 0) confirmó el [merge de T-111](T-111-ai-tool-in-toolbar.md#cierre-y-siguiente-tarea). `git fetch origin main` y `git switch --no-track -c codex/t-112-line-cut origin/main` (exit 0) dejaron la rama sobre `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`. La conciliación y el inicio quedaron en `3cf2f83`.
-
-El corte de línea, la posición del cursor y el deshacer funcionan en Notas con el autoguardado existente. `lineCut` calcula el corte y el plugin de `noteExtensions` escribe el portapapeles antes de despachar la transacción. `NoteEditor` y `lineCut` comparten el serializador de texto. Impacto en el comportamiento del editor y la persistencia de ese gesto, sin cambios de API, permisos ni formato de datos.
-
-Fuentes probadas en `0a8617bb0fd60f9b0284b9e88ab5f3f5d585725f`, sobre la base indicada. El commit documental de entrega lo tiene como padre directo. [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117) · [Checks del HEAD](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117/checks).
+HEAD revisado `0cb46b8d9250347e2e6756e95c05097a41ad88e3`, base `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`. Su padre directo es `0a8617bb0fd60f9b0284b9e88ab5f3f5d585725f`. El HEAD modifica solo STATUS y esta tarea respecto del padre. [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117).
 
 | Verificación | Comando | Exit | Resultado |
 |---|---|---|---|
-| Rojo anterior al arreglo | `STARTER_E2E_PROJECT=starter-e2e-t112 bash scripts/e2e.sh --grep "line cut:" --project desktop` | 1 | Árbol reproducible en `58691d2`. Chromium emitió un `cut` real con el cursor en B. Falló la comparación de filas porque B seguía presente |
-| Unitarios y componente | `npx vitest run src/features/notes/editor/lineCut.test.ts src/features/notes/editor/NoteEditor.test.tsx` en `client/` | 0 | 40 pruebas en dos archivos, incluidos selección, solo lectura y portapapeles ausente o con escritura fallida |
-| Tipos, lint y formato | `npx tsc -b && npm run lint && npm run format:check` en `client/` | 0 | Verdes, con cero warnings de lint |
-| E2E diario | `STARTER_E2E_PROJECT=starter-e2e-t112 bash scripts/e2e.sh --grep "line cut:\|multiline clipboard\|notes editor:" --project desktop` | 0 | Cuatro casos en el SHA técnico de entrega. Corte, portapapeles, cursor, deshacer, pegado y recarga. Cleanup verificado: cero contenedores, volúmenes y redes bajo la etiqueta exacta |
-| Documentos | `node scripts/docs-check.mjs` | 0 en el árbol versionado | `git archive` del commit en un directorio limpio. La ejecución directa en el checkout local da exit 1 por `trailer/CLAUDE.md`, un archivo preexistente sin versionar |
-| Diff y perfil | `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | 0 / 0 | Perfil `APPLICATION`, política `FULL` informativa. FULL/STARTER: DIFERIDO POR EL DUEÑO |
-| Publicación | `git push -u origin codex/t-112-line-cut`, `gh pr create --repo MatiasNicolasAcevedo/devnotes --base main --head codex/t-112-line-cut --draft` y `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,headRefOid` | 0 / 0 / 0 | Borrador inicial abierto en `58691d2` contra `main`. `verify-required` del HEAD de entrega figura en los checks del PR |
+| Precondición remota | `git fetch origin main codex/t-112-line-cut` y `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup` | 0 / 0 | OPEN, listo, base y HEAD publicados coincidentes, `verify-required` en SUCCESS. La primera ejecución en el sandbox falló por escritura en `.git/FETCH_HEAD` (255) y acceso a GitHub (1). La repetición con acceso autorizado pasó |
+| Unitarios y componente | `npx vitest run src/features/notes/editor/lineCut.test.ts src/features/notes/editor/NoteEditor.test.tsx` en `client/` | 0 | 40 pruebas verdes. Incluye selección, solo lectura, ausencia y excepción de escritura en el portapapeles |
+| Tipos, lint y formato | `npx tsc -b`, `npm run lint` y `npm run format:check` en `client/` | 0 / 0 / 0 | Verdes, con cero warnings de lint |
+| E2E AC-06 | `STARTER_E2E_PROJECT=starter-e2e-t112-review-52eb8 bash scripts/e2e.sh --grep "line cut:" --project desktop` | 0 | Corte real, portapapeles, cursor, deshacer, pegado y recarga |
+| Variantes en Chromium | `STARTER_E2E_PROJECT=starter-e2e-t112-browser-52eb8 bash scripts/e2e.sh --grep "line cut browser:" --project desktop` | 1 | Sonda temporal de revisión. Verdes el corte y pegado de viñeta, casilla marcada y fila única. En código se verificaron el corte y el portapapeles. Falló el aislamiento de deshacer (H1). Ctrl+Home no llevó la sonda al destino esperado |
+| Pegado en código | `STARTER_E2E_PROJECT=starter-e2e-t112-code-52eb8 bash scripts/e2e.sh --grep "line cut browser: middle code line" --project desktop` | 0 | Sonda temporal. Flecha arriba y Home llevaron el cursor al comienzo de `uno`. Ctrl+V produjo `dos\nuno\ntres`. Los tres proyectos quedaron sin contenedores, redes ni volúmenes propios |
+| Regresiones de revisión | `npx vitest run src/features/notes/editor/t112-review-history.test.ts` y `npx vitest run src/features/notes/editor/t112-review-mixed-breaks.test.ts` en `client/` | 1 / 1 | Sondas temporales. H1 agrupó corte y escritura. H2 perdió la fila vecina aun con documento válido para el editor |
+| Documentos, diff y perfil | `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD`, `bash scripts/verify.sh --policy origin/main` | 0 / 0 / 0 | Checkout aislado del SHA publicado. Perfil `APPLICATION`, política `FULL` informativa |
 
-Pendiente la revisión independiente, con el HEAD y el estado de CI que devuelve `gh pr view 117`.
+FULL/STARTER: DIFERIDO POR EL DUEÑO. Sigue la corrección en el mismo PR y una segunda revisión independiente.
+
+## Hallazgos de la ronda 1
+
+- **H1 · P2 · L5 / AC-07.** En un bloque con `uno\ndos\ntres`, cortar `dos` y escribir `X` de inmediato deja `uno\nXtres`. En Chromium y en la prueba unitaria, el primer Ctrl+Z quita `X` y restaura `dos` en el mismo paso. El `closeHistory` de [lineCut.ts](../../client/src/features/notes/editor/lineCut.ts) separa el corte de la edición anterior y deja abierta su agrupación con la edición siguiente en la misma posición. **Cierre:** el primer Ctrl+Z deja `uno\ntres`, el segundo restaura `uno\ndos\ntres` y el cursor original. Conservar también el deshacer separado de dos cortes consecutivos.
+- **H2 · P2 · L2 y L4 / AC-07.** El editor admite un bloque con `uno\rdos\n\ntres`. Al cortar `dos`, borrar el salto siguiente une el CR anterior al LF de la fila vacía y forma un CRLF. El resultado actual tiene solo `uno` y `tres`. **Cierre:** el portapapeles contiene `dos\n`, el documento conserva `uno`, la fila vacía y `tres`, y el cursor queda al comienzo de la vacía. Conservar los casos de LF, CRLF y CR de [lineCut.test.ts](../../client/src/features/notes/editor/lineCut.test.ts).
 
 ## Correcciones significativas
 
