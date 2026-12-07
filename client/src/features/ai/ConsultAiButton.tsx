@@ -4,7 +4,7 @@ import Portal from '@mui/material/Portal'
 import Snackbar from '@mui/material/Snackbar'
 import Tooltip from '@mui/material/Tooltip'
 import { useEditorState, type Editor } from '@tiptap/react'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useSpaceHref } from '../spaces/spaceContext'
 import { AI_ACCENT, useAi } from './aiContext'
@@ -20,15 +20,18 @@ const NOTICE_GAP = 8
 export function ConsultAiButton({
   editor,
   save,
+  keyboardInset,
 }: {
   editor: Editor
   save: () => Promise<SavedExcerptSource | null>
+  keyboardInset: number | null
 }) {
   const ai = useAi()
   const navigate = useNavigate()
   const href = useSpaceHref()
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState({ open: false, text: '', bottom: 0 })
+  const [notice, setNotice] = useState({ open: false, text: '' })
+  const [noticeBottom, setNoticeBottom] = useState(0)
   const active = useRef(false)
   const tool = useRef<HTMLSpanElement>(null)
   const selected = useEditorState({
@@ -36,13 +39,15 @@ export function ConsultAiButton({
     selector: ({ editor: ed }) => !ed.state.selection.empty,
   })
 
-  if (!ai?.options) return null
-  const show = (text: string) => {
-    // En el teléfono el aviso queda por encima de la barra acoplada.
+  useLayoutEffect(() => {
+    if (!notice.open) return
+    // Medir después de que React aplique el nuevo inset a la barra acoplada.
     const dock = tool.current?.closest('.note-toolbar-dock')
-    const bottom = dock ? window.innerHeight - dock.getBoundingClientRect().top + NOTICE_GAP : 0
-    setNotice({ open: true, text, bottom })
-  }
+    setNoticeBottom(dock ? window.innerHeight - dock.getBoundingClientRect().top + NOTICE_GAP : 0)
+  }, [notice.open, keyboardInset])
+
+  if (!ai?.options) return null
+  const show = (text: string) => setNotice({ open: true, text })
   const submit = async () => {
     if (active.current) return
     const excerpt = editorExcerpt(editor)
@@ -100,7 +105,7 @@ export function ConsultAiButton({
               Cerrar
             </Button>
           }
-          sx={notice.bottom ? { bottom: notice.bottom } : undefined}
+          sx={noticeBottom ? { bottom: noticeBottom } : undefined}
           slotProps={{ content: { role: 'status' } }}
         />
       </Portal>

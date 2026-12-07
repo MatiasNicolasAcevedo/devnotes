@@ -211,7 +211,9 @@ export function NoteEditor({
       docked={phoneToolbar}
       keyboardInset={keyboardInset}
       aiTool={
-        !readOnly && saveAiSource ? <ConsultAiButton editor={editor} save={saveAiSource} /> : null
+        !readOnly && saveAiSource ? (
+          <ConsultAiButton editor={editor} save={saveAiSource} keyboardInset={keyboardInset} />
+        ) : null
       }
       openLink={() => editLink(editor)}
       openReference={() => {

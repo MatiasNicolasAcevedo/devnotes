@@ -344,6 +344,15 @@ test('ai workspace: consult tool keeps the inline toolbar on one row', async ({ 
   }
 });
 
+async function simulateKeyboard(page: Page, height: number) {
+  await page.evaluate(height => {
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error('visualViewport no disponible');
+    Object.defineProperty(viewport, 'height', { configurable: true, value: window.innerHeight - height });
+    viewport.dispatchEvent(new Event('resize'));
+  }, height);
+}
+
 test('ai workspace: consult tool keeps the editor still', async ({ page, identity, isMobile }) => {
   const turns = aiRequests(page);
   const id = await createFixtureNote(page, identity);
@@ -375,12 +384,7 @@ test('ai workspace: consult tool keeps the editor still', async ({ page, identit
 
   // Simulated keyboard (SP-06 keeps the real one): Ocultar teclado joins the fixed end and the fade stops before both.
   await editor.focus();
-  await page.evaluate(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) throw new Error('visualViewport no disponible');
-    Object.defineProperty(viewport, 'height', { configurable: true, value: window.innerHeight - 260 });
-    viewport.dispatchEvent(new Event('resize'));
-  });
+  await simulateKeyboard(page, 260);
   await expect(page.getByRole('button', { name: 'Ocultar teclado' })).toBeVisible();
   const fixedEnd = await page.evaluate(() => {
     const dock = document.querySelector('.note-toolbar-dock');
@@ -401,4 +405,48 @@ test('ai workspace: consult tool keeps the editor still', async ({ page, identit
   expect(Math.abs(fixedEnd.ai.right - fixedEnd.hide.left)).toBeLessThanOrEqual(0.5);
   expect(fixedEnd.hide.right).toBeLessThanOrEqual(fixedEnd.viewport);
   expect(Math.abs(fixedEnd.dockRight - fixedEnd.fade - fixedEnd.ai.left)).toBeLessThanOrEqual(0.5);
+});
+
+test('ai workspace: consult tool notice follows the mobile keyboard', async ({ page, context, identity, isMobile }) => {
+  test.skip(!isMobile, 'Checks the phone dock in the mobile project');
+  const id = await createFixtureNote(page, identity);
+  await page.goto(`/notes/${id}?space=work`);
+  const editor = page.getByRole('textbox', { name: 'Contenido' });
+  await expect(editor).toHaveAttribute('contenteditable', 'true');
+  await editor.focus();
+  const dock = page.locator('.note-toolbar-dock');
+  await simulateKeyboard(page, 260);
+  await expect(dock).toHaveCSS('bottom', '260px');
+
+  await context.setOffline(true);
+  await editor.press('Control+End');
+  await editor.press('Space');
+  await editor.press('X');
+  await editor.press('Control+Home');
+  await editor.press('Control+Shift+End');
+  await page.getByRole('button', { name: 'Consultar con IA', exact: true }).click();
+
+  const notice = page.getByRole('status').filter({ hasText: 'Guardá la nota y volvé a seleccionar el fragmento.' });
+  await expect(notice).toBeVisible();
+  const openedNotice = await notice.elementHandle();
+  const before = (await notice.boundingBox())!;
+  const dockBefore = (await dock.boundingBox())!;
+  expect(before.y + before.height).toBeLessThan(dockBefore.y);
+
+  await simulateKeyboard(page, 300);
+  await expect(dock).toHaveCSS('bottom', '300px');
+  await expect(notice).toBeVisible();
+  expect(await notice.evaluate((element, opened) => element === opened, openedNotice)).toBe(true);
+  const after = (await notice.boundingBox())!;
+  const dockAfter = (await dock.boundingBox())!;
+  expect(dockBefore.y - dockAfter.y).toBeCloseTo(40);
+  expect.soft(after.y + after.height, 'the notice stays above the dock').toBeLessThan(dockAfter.y);
+
+  const paragraph = dock.getByRole('button', { name: 'Párrafo', exact: true });
+  expect.soft(await paragraph.evaluate(button => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  }), 'the center of Párrafo receives pointer input').toBe(true);
+  await notice.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(notice).toBeHidden();
 });
