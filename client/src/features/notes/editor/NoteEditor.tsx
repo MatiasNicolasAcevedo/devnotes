@@ -210,6 +210,11 @@ export function NoteEditor({
       readOnly={readOnly}
       docked={phoneToolbar}
       keyboardInset={keyboardInset}
+      aiTool={
+        !readOnly && saveAiSource ? (
+          <ConsultAiButton editor={editor} save={saveAiSource} keyboardInset={keyboardInset} />
+        ) : null
+      }
       openLink={() => editLink(editor)}
       openReference={() => {
         const { from, to } = editor.state.selection
@@ -232,7 +237,6 @@ export function NoteEditor({
       }
     >
       {!phoneToolbar && tools}
-      {!readOnly && saveAiSource && <ConsultAiButton editor={editor} save={saveAiSource} />}
       {pasteError && (
         <div role="alert" className="daily-editor-error">
           El texto supera los límites de la nota o contiene caracteres inválidos y no se pegó.

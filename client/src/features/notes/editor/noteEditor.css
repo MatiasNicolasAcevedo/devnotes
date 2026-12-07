@@ -15,7 +15,7 @@
   width: var(--note-tool-size);
   height: var(--note-tool-size);
   padding: 0;
-  color: var(--editor-muted);
+  color: var(--note-tool-color, var(--editor-muted));
   border-radius: 5px;
   font: inherit;
 }
@@ -25,12 +25,18 @@
   background: #2f3a48;
 }
 
-.note-toolbar button.Mui-disabled {
+.note-toolbar button.Mui-disabled,
+.note-toolbar-dock > .note-tool > button.Mui-disabled {
   opacity: 0.5;
 }
 
 .note-tool {
   display: inline-flex;
+}
+
+.note-ai-tool button.MuiIconButton-root {
+  font-size: 18px;
+  line-height: 1;
 }
 
 .note-toolbar-blocks,
@@ -163,7 +169,8 @@
   }
 }
 
-@media (min-width: 600px) and (max-width: 767px) {
+@media (min-width: 600px) and (max-width: 799.98px),
+  (pointer: coarse) and (min-width: 600px) and (max-width: 983.98px) {
   .note-toolbar {
     gap: 0;
     padding-inline: 4px;
@@ -172,7 +179,23 @@
   .note-toolbar-actions {
     gap: 2px;
   }
+}
 
+@media (min-width: 600px) and (max-width: 639.98px) {
+  .note-toolbar {
+    padding-inline: 2px;
+  }
+
+  .note-toolbar-actions {
+    gap: 0;
+  }
+
+  .note-toolbar-divider {
+    display: none;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 767px) {
   .note-save-status {
     width: 32px;
     min-height: 32px;
@@ -210,16 +233,31 @@
   pointer-events: none;
 }
 
-.note-toolbar-dock:has(> button)::after {
+/* Extremo fijo: IA y, con el teclado abierto, Ocultar teclado. El degradado termina donde termina el desplazamiento. */
+.note-toolbar-dock:has(> :nth-child(2))::after {
   right: 44px;
 }
 
-.note-toolbar-dock > button {
+.note-toolbar-dock:has(> :nth-child(3))::after {
+  right: 88px;
+}
+
+.note-toolbar-dock > :is(button, .note-tool) {
   flex: 0 0 44px;
+}
+
+.note-toolbar-dock > button,
+.note-toolbar-dock > .note-tool > button.MuiIconButton-root {
   min-height: 44px;
   width: 44px;
   border-radius: 0;
   border-inline-start: 1px solid var(--editor-border);
+}
+
+.note-toolbar-dock > .note-tool > button.MuiIconButton-root {
+  height: 44px;
+  padding: 0;
+  color: var(--note-tool-color, var(--editor-muted));
 }
 
 .note-toolbar-dock .note-toolbar {

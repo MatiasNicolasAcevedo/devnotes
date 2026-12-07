@@ -81,6 +81,7 @@ export function NoteToolbar({
   toolsTriggerRef,
   status,
   versionTool,
+  aiTool,
   docked = false,
   keyboardInset = null,
 }: {
@@ -92,6 +93,7 @@ export function NoteToolbar({
   toolsTriggerRef?: RefObject<HTMLButtonElement | null>
   status?: ReactNode
   versionTool?: ReactNode
+  aiTool?: ReactNode
   docked?: boolean
   keyboardInset?: number | null
 }) {
@@ -184,6 +186,7 @@ export function NoteToolbar({
           <Tool label="Insertar referencia" disabled={!active.canReference} action={openReference}>
             <ReferenceIcon />
           </Tool>
+          {!docked && aiTool}
           <Tooltip title="Más herramientas" describeChild disableInteractive>
             <IconButton
               ref={toolsTriggerRef}
@@ -257,6 +260,7 @@ export function NoteToolbar({
         style={keyboardInset === null ? undefined : { bottom: keyboardInset }}
       >
         {toolbar}
+        {!readOnly && aiTool}
         {keyboardInset !== null && (
           <IconButton
             aria-label="Ocultar teclado"
