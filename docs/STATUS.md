@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-111](tasks/T-111-ai-tool-in-toolbar.md) · «✦ Consultar con IA» en la barra, sin mover el editor |
-| Estado | `changes_requested` |
-| Siguiente acción | Decisión del dueño tras la ronda 2 de 2. H1 cerrado. H2 reproduce un aviso que tapa la barra al cambiar el teclado. [Checkpoint](tasks/T-111-ai-tool-in-toolbar.md#checkpoint-vigente) |
-| Rama / PR | `codex/t-111-ai-tool-in-toolbar` · [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116). HEAD revisado `e36be67` sobre `main` `d288f72` |
+| Estado | `in_review` |
+| Siguiente acción | El dueño acepta y cierra el PR tras la corrección excepcional de H2. H1 cerrado. [Checkpoint](tasks/T-111-ai-tool-in-toolbar.md#checkpoint-vigente) |
+| Rama / PR | `codex/t-111-ai-tool-in-toolbar` · [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116). Corrección `d6c03eb` sobre `main` `d288f72` |
 
 Modo `FRONTERA_CONTINUA`. [T-110](tasks/T-110-refresh-product-videos.md#cierre-y-siguiente-tarea) quedó done tras el [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114) MERGED (squash `5d9d219`). S-119, del 2026-12-05, tiene dos tareas solo de cliente. [T-111](tasks/T-111-ai-tool-in-toolbar.md) evita que el editor salte al seleccionar. [T-112](tasks/T-112-line-cut.md) corta la fila con Ctrl+X sin selección y espera el MERGED de T-111. [Cola](BACKLOG.md#siguientes--editor-sin-saltos-y-corte-de-línea-s-119-i10--m11).
 
@@ -37,11 +37,11 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como dueño de T-111 en MatiasNicolasAcevedo/devnotes. Sesión nueva. Se agotaron las dos rondas de revisión.
+Actuá como dueño para el cierre de T-111 en MatiasNicolasAcevedo/devnotes. Sesión nueva, distinta de la implementación excepcional.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md, docs/tasks/T-111-ai-tool-in-toolbar.md (checkpoint vigente, H2 y cierre de H1) y R5 de docs/specs/S-119-editor-ergonomics.md.
-PRECONDICIÓN: gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid muestra OPEN, listo y base main en d288f72f9802b5e8c548532897a7f2257443512f. El HEAD coincide con git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar. Si cambió, comprobar el estado real y actualizar el prompt.
-ACCIÓN: 1) Resolver esta pregunta: ¿autorizás una corrección excepcional de H2 en el mismo PR por frontera implementer en otra sesión, con cierre a cargo del dueño? 2) Si la autorizás, entregar un contrato acotado a mantener el Snackbar por encima de la barra cuando cambia el teclado mientras el aviso está visible. Exigir una regresión roja en e36be67bf5b081000ad8fef89ca5eea0b9ee2100 y verde con el arreglo, con el mismo aviso abierto al pasar el teclado simulado de 260 a 300 px, sin intersección y con «Párrafo» alcanzable. 3) Mantener T-112 pendiente hasta confirmar MERGED.
-GATE: diario (dirigidos, E2E desktop y mobile filtrados, docs-check y verify-required del HEAD que se integre). FULL y STARTER están diferidos: no ejecutarlos sin orden expresa del dueño.
-SALIDA: decisión explícita del dueño y prompt de la próxima sesión en STATUS y completo en la respuesta final.
+LEER: AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md, docs/agents/merger.md, el checkpoint de docs/tasks/T-111-ai-tool-in-toolbar.md y R5 de docs/specs/S-119-editor-ergonomics.md.
+PRECONDICIÓN: gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,mergeStateStatus,statusCheckRollup muestra OPEN, listo, base main en d288f72f9802b5e8c548532897a7f2257443512f, HEAD apto para merge y verify-required en SUCCESS. Confirmá HEAD y base con git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar refs/heads/main. Verificá que el HEAD solo agregue documentación al commit probado d6c03eb17b3ee1eb645d8f373e05770fe74f2081. Si GitHub ya muestra MERGED, pasá a la confirmación del punto 3.
+ACCIÓN: 1) Aceptá H2 con la evidencia del mismo aviso al pasar de 260 a 300 px y confirmá que no queden conversaciones bloqueantes. Conservá H1 cerrado. 2) Registrá el veredicto ligado al HEAD y la base, y hacé el squash con gh pr merge 116 --repo MatiasNicolasAcevedo/devnotes --squash --delete-branch --match-head-commit seguido del SHA aprobado. Cualquier transición documental que publiques requiere verify-required verde sobre el nuevo HEAD antes del squash. 3) Confirmá gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. T-112 espera MERGED con fecha y OID válidos.
+GATE: comprobá el gate diario registrado y la CI del HEAD que integrás. FULL y STARTER quedan DIFERIDOS POR EL DUEÑO.
+SALIDA: MERGED confirmado con fecha y OID, seguido del prompt completo de frontera implementer de T-112 que figura en la tarea. Si el merge queda bloqueado, registrá la causa y el prompt de retoma de este PR.
 ```

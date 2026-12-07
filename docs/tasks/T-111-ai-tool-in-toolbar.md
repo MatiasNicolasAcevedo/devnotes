@@ -1,6 +1,6 @@
 ---
 id: T-111
-status: changes_requested
+status: in_review
 priority: P1
 size: S
 milestone: M11
@@ -70,6 +70,7 @@ Archivos previstos:
 | Tipos, lint y formato del cliente | Estático: el typecheck incluye los tests | `npx tsc -b && npm run lint && npm run format:check` en client/ | Exit 0 y cero warnings |
 | AC-01 y AC-03 a 1280 px. Regresión de la barra y del editor | E2E: la disposición real solo se mide en el navegador | `STARTER_E2E_PROJECT=starter-e2e-t111 bash scripts/e2e.sh --grep "ai workspace: (consult tool\|previews saved note fragments)\|compact notes:\|notes editor:" --project desktop` en la raíz, Git Bash | Rojo del paso 1 antes del arreglo; después exit 0 y cleanup por label |
 | AC-02 a 375 px y cabecera con IA a 320, 360 y 375 px | E2E mobile: la queja principal es en el teléfono | `STARTER_E2E_PROJECT=starter-e2e-t111m bash scripts/e2e.sh --grep "ai workspace: (consult tool\|previews saved note fragments)\|notes tabs: phone with AI" --project mobile` en la raíz, Git Bash | Exit 0 y cleanup por label |
+| R5, H2: cambio del teclado con el aviso abierto | E2E mobile a 375 × 812 con OIDC local y nota ficticia | `STARTER_E2E_PROJECT=starter-e2e-t111h2-red-1207 bash scripts/e2e.sh --grep "ai workspace: consult tool notice follows the mobile keyboard" --project mobile` sobre `e36be67` con el nuevo spec. Repetir con el arreglo en el filtro mobile de arriba | Rojo en `e36be67` y verde con el arreglo. El mismo aviso queda por encima de la barra al pasar de 260 a 300 px, el centro de «Párrafo» recibe el toque y «Cerrar» oculta el aviso |
 | Documentos y diff | Siempre | `node scripts/docs-check.mjs` y `git diff --check origin/main...HEAD` en la raíz | Exit 0 |
 | Perfil del diff | Informativo | `bash scripts/verify.sh --policy origin/main` | Anotar el perfil. FULL/STARTER: DIFERIDO POR EL DUEÑO |
 | CI | Merge | `verify-required` del HEAD publicado | Verde |
@@ -77,6 +78,26 @@ Archivos previstos:
 `demo-tour.spec.ts` busca el botón por el mismo nombre accesible. No se corre: es producción de medios, no parte del gate. Si el E2E de un patrón supera el presupuesto, acotar el patrón y registrar la duración.
 
 ## Checkpoint vigente
+
+**2026-12-07 · Corrección excepcional de H2.** Frontera implementer en Codex desktop (GPT-6, variante y esfuerzo no expuestos), con PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0 y Docker Linux. El dueño autorizó aplicar el arreglo en esta sesión y se reservó la aceptación y el squash en una sesión distinta. [Decisión vigente](../AUTONOMY.md#modo-y-decisiones-vigentes)
+
+El [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116) partió OPEN, listo, con HEAD `17cd743c4f39c01e5c7c3ed73aaf3f4cc9b3be2a` y base `main` `d288f72f9802b5e8c548532897a7f2257443512f`. `17cd743` solo agrega el registro de la revisión a `e36be67`. Las fuentes y la regresión de la corrección están en `d6c03eb17b3ee1eb645d8f373e05770fe74f2081`. El HEAD de entrega es el último commit de `docs/STATUS.md` en `origin/codex/t-111-ai-tool-in-toolbar`.
+
+El `Snackbar` vuelve a medir la barra cuando cambia el `keyboardInset` que usa el acople. Conserva el mismo aviso abierto, el margen de 8 px, los textos, el cierre automático a los 6 s y la acción «Cerrar». Impacto en comportamiento y posición del aviso en la UI móvil del cliente; sin cambios de API, permisos ni datos. [H1 se cerró en la segunda revisión](#evidencia-de-la-segunda-revisión).
+
+| Verificación | Comando | Exit | Resultado |
+|---|---|---|---|
+| PR y referencias | `gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup` y `git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar refs/heads/main` | 0 / 0 | HEAD y base iniciales coinciden. La consulta GraphQL de `reviewThreads` devolvió cero conversaciones |
+| Rojo de H2 | `STARTER_E2E_PROJECT=starter-e2e-t111h2-red-1207 bash scripts/e2e.sh --grep "ai workspace: consult tool notice follows the mobile keyboard" --project mobile` sobre `e36be67` con el nuevo spec | 1 | Al pasar de 260 a 300 px, el aviso sigue con borde inferior en `y=495` y el dock sube a `y=463`. El centro de «Párrafo» deja de recibir el toque. Se retiró el worktree temporal luego del cleanup |
+| Componente y estáticos | En `client/`, `npx.cmd --no-install vitest run src/features/notes/editor/NoteEditor.test.tsx`, `npx.cmd --no-install tsc -b`, `npm.cmd run lint` y `npm.cmd run format:check` | 0 / 0 / 0 / 0 | 19 pruebas verdes, tipos correctos, cero warnings y formato conforme |
+| E2E móvil | `STARTER_E2E_PROJECT=starter-e2e-t111h2-mobile-1207 bash scripts/e2e.sh --grep "ai workspace: (consult tool\|previews saved note fragments)\|notes tabs: phone with AI" --project mobile` | 0 | 6 verdes, incluida la regresión H2. El aviso sigue abierto, queda por encima de la barra, «Párrafo» recibe el toque y «Cerrar» oculta el aviso. Una omisión prevista de escritorio |
+| E2E escritorio | `STARTER_E2E_PROJECT=starter-e2e-t111h2-desktop-1207 bash scripts/e2e.sh --grep "ai workspace: (consult tool\|previews saved note fragments)\|compact notes:\|notes editor:\|compact layout: first line" --project desktop` | 0 | 5 verdes, incluidos H1, la primera línea y el caso de `ABC-1279` tras recargar. Dos omisiones previstas de móvil |
+| Documentos y diff | `node scripts/docs-check.mjs` en el checkout y en una exportación del árbol de entrega, `git diff --check origin/main...HEAD` | 1 / 0 / 0 | El checkout incluye `trailer/CLAUDE.md`, un archivo local preexistente y no versionado. La validación del árbol de entrega pasó |
+| Perfil | `bash scripts/verify.sh --policy origin/main` | 0 | `FULL` / `APPLICATION`, clasificación informativa |
+
+Los tres proyectos Compose quedaron sin contenedores, redes ni volúmenes bajo sus etiquetas. El cierre corresponde al dueño sobre el HEAD publicado y su `verify-required` verde. T-112 queda pendiente hasta confirmar `MERGED` con fecha y OID. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+
+## Evidencia de la segunda revisión
 
 **2026-12-07 · Revisión independiente, ronda 2 de 2. CAMBIOS REQUERIDOS.** Frontera reviewer en Codex desktop (GPT-6), en sesión distinta de la autora. PowerShell, Git Bash, Node 24.21.0, Docker 28.5.1, `gh` 2.96.0 y Edge 158.0.4370.61. Impacto en el comportamiento y la disposición de la UI del cliente. Sin cambios de API, permisos ni datos.
 
@@ -99,7 +120,7 @@ H1 queda cerrado. El caso de Chromium con sesión piloto confirma una sola fila 
 | Documentos y diff | `node scripts/docs-check.mjs` y `git diff --check d288f72...HEAD` en el worktree aislado | 0 / 0 | 183 Markdown, 107 tareas, HANDOFF 22/22 |
 | Perfil | `bash scripts/verify.sh --policy origin/main` | 0 | `FULL` / `APPLICATION`. FULL/STARTER: DIFERIDO POR EL DUEÑO |
 
-Queda la decisión del dueño al agotarse las dos rondas. T-112 espera el MERGED de T-111.
+La segunda ronda agotó el ciclo ordinario de revisión y elevó H2 al dueño.
 
 ## Evidencia de la corrección de H1
 
@@ -180,6 +201,7 @@ En esta entrega se midió la disposición con E2E. La comprobación visual a 128
 | Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
 | 2026-12-07 / `0a81696` | H1. La herramienta de IA hacía saltar las acciones de guardado a una segunda fila a ciertos anchos | Reducir el espacio horizontal entre controles en los tramos del hallazgo y ocultar el divisor en el tramo más angosto de la barra en línea | E2E piloto rojo en `433f408` (exit 1), verde en `0a81696` (exit 0) y confirmado por el reviewer en `e36be67`. [Evidencia](#evidencia-de-la-corrección-de-h1) |
+| 2026-12-07 / `d6c03eb` | H2. El aviso conservaba la posición inicial cuando el teclado movía la barra | Medir la barra con cada cambio de inset mientras el aviso esté abierto | E2E móvil rojo en `e36be67` y verde en `d6c03eb`. [Evidencia](#checkpoint-vigente) |
 
 ## Prompts de salida
 
@@ -201,7 +223,7 @@ Al aprobar y mergear (para la tarea siguiente):
 Actuá como frontera implementer de T-112 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
 
 LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/tasks/T-112-line-cut.md, docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
-PRECONDICIÓN: gh pr view <número del PR de T-111> --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit muestra MERGED, con mergedAt y mergeCommit.oid válidos. Si no se cumple, informar el estado real y entregar el prompt corregido.
+PRECONDICIÓN: gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit muestra MERGED, con mergedAt y mergeCommit.oid válidos. Si no se cumple, informar el estado real y entregar el prompt corregido.
 ACCIÓN: 1) Crear codex/t-112-line-cut desde main actualizado. 2) Primer commit: conciliar T-111 como done con la respuesta de gh, pasar T-112 a in_progress y actualizar BACKLOG y STATUS. 3) Seguir los pasos de T-112: rojo del E2E «line cut:», función pura lineCut con sus unitarios, extensión en noteExtensions y gate diario. 4) Publicar el PR y registrar SHA y comandos con exit en el checkpoint.
 GATE: diario (dirigidos, E2E filtrado, docs-check). FULL y STARTER están diferidos: no ejecutarlos sin orden expresa del dueño.
 SALIDA: PR de T-112 abierto con gate diario verde. Terminar con el prompt del reviewer en STATUS y completo en la respuesta final.
