@@ -17,6 +17,7 @@ import { freeNoteInput } from '../../free-notes/api'
 import { freeNoteBlockStyles } from './freeNoteContent'
 import { NoteToolbar } from './NoteToolbar'
 import { noteExtensions } from './noteExtensions'
+import { noteClipboardText } from './noteEditorText'
 
 type SelectionRange = { from: number; to: number }
 type ReferenceSearch = { range: SelectionRange; query: string; dialog: boolean }
@@ -96,13 +97,7 @@ export function NoteEditor({
         return slice.openStart > 1 && slice.openEnd > 1 ? new Slice(slice.content, 0, 0) : slice
       },
       clipboardTextSerializer(slice) {
-        const lines: string[] = []
-        slice.content.descendants((node) => {
-          if (!node.isTextblock) return true
-          lines.push(node.textContent)
-          return false
-        })
-        return lines.join('\n')
+        return noteClipboardText(slice.content)
       },
       handlePaste(view, event) {
         const text = event.clipboardData?.getData('text/plain')

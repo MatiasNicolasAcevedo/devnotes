@@ -5,6 +5,7 @@ import { Reference } from './reference'
 import { Separator } from './separator'
 import { freeNoteExtensions } from './freeNoteContent'
 import { applyFormat } from './freeNoteFormatting'
+import { lineCut } from './lineCut'
 
 const blockShortcuts = Extension.create({
   name: 'noteBlockShortcuts',
@@ -44,6 +45,33 @@ const unmarkedReferences = Extension.create({
   },
 })
 
+const lineCutExtension = Extension.create({
+  name: 'noteLineCut',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleDOMEvents: {
+            cut(view, event) {
+              if (!view.editable || !event.clipboardData) return false
+              const cut = lineCut(view.state)
+              if (!cut) return false
+              try {
+                event.clipboardData.setData('text/plain', cut.text)
+              } catch {
+                return false
+              }
+              event.preventDefault()
+              view.dispatch(cut.tr)
+              return true
+            },
+          },
+        },
+      }),
+    ]
+  },
+})
+
 export const noteExtensions = [
   ...freeNoteExtensions,
   Separator.extend({ group: 'block' }),
@@ -51,6 +79,7 @@ export const noteExtensions = [
   Link,
   blockShortcuts,
   unmarkedReferences,
+  lineCutExtension,
 ]
 
 export function insertSeparator(editor: Editor) {
