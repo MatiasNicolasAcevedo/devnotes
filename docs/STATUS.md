@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-111](tasks/T-111-ai-tool-in-toolbar.md) · «✦ Consultar con IA» en la barra, sin mover el editor |
-| Estado | `changes_requested` |
-| Siguiente acción | Ronda 1 de 2. Frontera implementer de corrección resuelve H1 en el mismo PR: la herramienta fija parte la barra en línea en dos filas a 600–624 y 768–792 px con puntero fino, y a 936–976 px con táctil. [Hallazgo y condición de cierre](tasks/T-111-ai-tool-in-toolbar.md#checkpoint-vigente) |
-| Rama / PR | `codex/t-111-ai-tool-in-toolbar` · [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116). Técnicos hasta `458e914`; revisado `433f408` sobre `main` `d288f72`, más el documental de la revisión |
+| Estado | `in_review` |
+| Siguiente acción | Revisión independiente, ronda 2 de 2. H1 corregido y gate dirigido en verde. [Checkpoint](tasks/T-111-ai-tool-in-toolbar.md#checkpoint-vigente) |
+| Rama / PR | `codex/t-111-ai-tool-in-toolbar` · [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116). Corrección técnica `0a81696` sobre base `main` `d288f72`, seguida por el commit de entrega |
 
 Modo `FRONTERA_CONTINUA`. [T-110](tasks/T-110-refresh-product-videos.md#cierre-y-siguiente-tarea) quedó done tras el [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114) MERGED (squash `5d9d219`). S-119, del 2026-12-05, tiene dos tareas solo de cliente. [T-111](tasks/T-111-ai-tool-in-toolbar.md) evita que el editor salte al seleccionar. [T-112](tasks/T-112-line-cut.md) corta la fila con Ctrl+X sin selección y espera el MERGED de T-111. [Cola](BACKLOG.md#siguientes--editor-sin-saltos-y-corte-de-línea-s-119-i10--m11).
 
@@ -37,11 +37,11 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de corrección de T-111 en MatiasNicolasAcevedo/devnotes. Sesión nueva, ronda 1 de 2.
+Actuá como frontera reviewer de T-111 en MatiasNicolasAcevedo/devnotes. Sesión nueva, distinta de la autora. Ronda 2 de 2.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/tasks/T-111-ai-tool-in-toolbar.md (revisión independiente, hallazgo H1), docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
-PRECONDICIÓN: gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,headRefOid muestra OPEN, no draft y headRefOid igual a git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar (el commit documental de la revisión, encima de 433f408). Si no se cumple, informar el estado real y entregar el prompt corregido.
-ACCIÓN: 1) Rojo: E2E desktop «ai workspace: consult tool keeps the inline toolbar on one row» en e2e/tests/ai-workspace.spec.ts, con la sesión piloto y la condición de cierre de H1. Correrlo sobre 433f408 y registrar el rojo. 2) H1: solo CSS en client/src/features/notes/editor/noteEditor.css, sin cambiar tamaño (32/44 px), orden ni presencia de las herramientas. La regla verificada por el reviewer está en la tarea. 3) Gate: NoteEditor.test.tsx, tsc/lint/format, y E2E desktop con --grep "ai workspace: (consult tool|previews saved note fragments)|compact notes:|notes editor:|compact layout: first line". Además el E2E mobile de la tarea y docs-check en un worktree limpio. 4) Commits en inglés con footer Refs T-111, staging explícito, sin trailer/. Push, verify-required verde, checkpoint con SHA y exits, tarea y STATUS en in_review.
+LEER: AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/tasks/T-111-ai-tool-in-toolbar.md (checkpoint vigente y H1), docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
+PRECONDICIÓN: gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup muestra OPEN, listo, base main y verify-required en SUCCESS. headRefOid debe coincidir con git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar y ser el commit de entrega cuyo padre es 0a8169646a54b8df885cb6b31470be0fd669f53c. Confirmalo con git fetch origin codex/t-111-ai-tool-in-toolbar y git rev-parse "FETCH_HEAD^". Si no se cumple, informar el estado real y entregar el prompt corregido.
+ACCIÓN: 1) Revisar el diff publicado y el cierre de H1 contra S-119 y AC-01 a AC-05. 2) Repetir NoteEditor.test.tsx, los filtros E2E desktop y mobile del checkpoint y docs-check. 3) Comprobar en el navegador, a 1280 y a 375 px, que seleccionar y quitar la selección deja quietos la barra, el área de escritura y la pestaña activa. 4) Si aprueba, pasar a mergeable con el prompt de T-112, esperar verify-required del nuevo HEAD, hacer squash ligado a ese SHA y confirmar MERGED con state, mergedAt y mergeCommit.oid. Si quedan hallazgos, registrar evidencia y condición de cierre y entregar al dueño o a frontera.
 GATE: diario (dirigidos, E2E filtrado, docs-check). FULL y STARTER están diferidos: no ejecutarlos sin orden expresa del dueño.
-SALIDA: H1 cerrado con su condición observable en el checkpoint, y en STATUS el prompt del reviewer de la ronda 2 con el SHA nuevo. Terminar con ese prompt completo.
+SALIDA: veredicto APROBADO con MERGED confirmado, o hallazgos para el dueño o frontera. Terminar con el prompt de la sesión siguiente en STATUS y completo en la respuesta final.
 ```
