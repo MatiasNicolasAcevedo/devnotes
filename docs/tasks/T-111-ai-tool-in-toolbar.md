@@ -1,6 +1,6 @@
 ---
 id: T-111
-status: in_review
+status: changes_requested
 priority: P1
 size: S
 milestone: M11
@@ -78,6 +78,31 @@ Archivos previstos:
 
 ## Checkpoint vigente
 
+**2026-12-07 · Revisión independiente, ronda 2 de 2. CAMBIOS REQUERIDOS.** Frontera reviewer en Codex desktop (GPT-6), en sesión distinta de la autora. PowerShell, Git Bash, Node 24.21.0, Docker 28.5.1, `gh` 2.96.0 y Edge 158.0.4370.61. Impacto en el comportamiento y la disposición de la UI del cliente. Sin cambios de API, permisos ni datos.
+
+HEAD revisado `e36be67bf5b081000ad8fef89ca5eea0b9ee2100`, base publicada `main` `d288f72f9802b5e8c548532897a7f2257443512f`. `gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup` y `git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar refs/heads/main` devolvieron exit 0 y coincidieron. PR OPEN, listo, con `verify-required` SUCCESS en el HEAD de entrega. `git fetch origin codex/t-111-ai-tool-in-toolbar` y `git rev-parse FETCH_HEAD "FETCH_HEAD^"` devolvieron exit 0, el mismo HEAD y el padre `0a8169646a54b8df885cb6b31470be0fd669f53c`.
+
+H1 queda cerrado. El caso de Chromium con sesión piloto confirma una sola fila en los anchos de la primera revisión y el límite de 110 px para la primera línea a 768 × 559. AC-01 y AC-02 se confirmaron en Edge con una nota ficticia y selección por teclado. El delta máximo de posición y tamaño de la barra, el área de escritura, la pestaña activa y el acople móvil fue 0 px a 1280 × 800 y a 375 × 812. El botón pasó de deshabilitado a habilitado y volvió a deshabilitarse. El recorrido de la vista previa exacta cubre AC-03. Los 19 casos de componente cubren AC-04 y AC-05, incluidos los avisos sin insertar filas y las condiciones de presencia. R5 falla cuando cambia la altura del teclado con un aviso visible.
+
+| ID | Evidencia y causa | Corrección suficiente y condición de cierre |
+|---|---|---|
+| H2 · El aviso de IA tapa la barra al cambiar el teclado | Edge a 375 × 812 con OIDC local y nota ficticia. Con el teclado simulado a 260 px, poner el navegador offline, editar, seleccionar y pulsar «Consultar con IA». El guardado falla y el Snackbar se abre: borde inferior `y=495`, barra `y=503`. Sin cerrar el aviso, aumentar a 300 px con un `resize` de `visualViewport`. La barra sube a `y=463`, el aviso conserva `y=495`, cubre 32 px de la barra y recibe el hit test en el centro de «Párrafo». `show()` en [ConsultAiButton.tsx](../../client/src/features/ai/ConsultAiButton.tsx) mide y guarda `bottom` una sola vez. La barra sigue el `keyboardInset` en cada cambio. | Mantener la posición del aviso vinculada al acople mientras el aviso esté visible. Agregar una regresión que falle en `e36be67` y pase tras el arreglo. En el mismo aviso abierto, al pasar de 260 a 300 px a 375 px de ancho, el borde inferior del Snackbar debe quedar por encima de la barra sin intersección y «Párrafo» debe seguir alcanzable. Conservar el cierre a los 6 s o mediante «Cerrar» y el gate de la tarea. |
+
+| Paso | Comando | Exit | Resultado |
+|---|---|---|---|
+| Componente | `npx vitest run src/features/notes/editor/NoteEditor.test.tsx` (client/) | 0 | 19/19 |
+| Estático | `npx tsc -b`, `npm run lint` y `npm run format:check` (client/) | 0 / 0 / 0 | Sin warnings de lint |
+| E2E desktop | `STARTER_E2E_PROJECT=starter-e2e-t111r2-d-01a2512f bash scripts/e2e.sh --grep "ai workspace: (consult tool\|previews saved note fragments)\|compact notes:\|notes editor:\|compact layout: first line" --project desktop` | 1 | Cuatro verdes, incluido H1. «notes editor: formats, numbers and reloads a unified free note» agotó 10 s al buscar el enlace ABC-1279 después de recargar. Una omisión prevista y cleanup por label. |
+| E2E desktop, repetición | `STARTER_E2E_PROJECT=starter-e2e-t111r2-dr-01a2512f bash scripts/e2e.sh --grep "ai workspace: (consult tool\|previews saved note fragments)\|compact notes:\|notes editor:\|compact layout: first line" --project desktop` | 0 | Cinco verdes, incluido el caso de recarga. Una omisión prevista y cleanup por label |
+| E2E mobile | `STARTER_E2E_PROJECT=starter-e2e-t111r2-m-01a2512f bash scripts/e2e.sh --grep "ai workspace: (consult tool\|previews saved note fragments)\|notes tabs: phone with AI\|compact notes:\|notes tabs: phone can edit" --project mobile` | 0 | Siete verdes, incluida la disposición a 375 px, el acople con teclado simulado, y la cabecera a 320, 360 y 375 px. Una omisión prevista y cleanup por label |
+| Edge | `bash scripts/dev-auth.sh nginx starter-dev-auth-t111r2-01a2512f session`, `rebuild` con el piloto ficticio y `stop`; comprobación por teclado y medición en Edge | 0 para el harness; 1 para la aserción de R5 | Delta de 0 px al seleccionar y quitar selección en ambos tamaños. En el primer intento, `Shift+Home` en el viewport de 375 px solo seleccionó el último renglón visual. La repetición usó `Control+Home` y `Control+Shift+End` para abarcar el párrafo lógico. H2 se reprodujo simulando el cambio del teclado. Cleanup por label |
+| Documentos y diff | `node scripts/docs-check.mjs` y `git diff --check d288f72...HEAD` en el worktree aislado | 0 / 0 | 183 Markdown, 107 tareas, HANDOFF 22/22 |
+| Perfil | `bash scripts/verify.sh --policy origin/main` | 0 | `FULL` / `APPLICATION`. FULL/STARTER: DIFERIDO POR EL DUEÑO |
+
+Queda la decisión del dueño al agotarse las dos rondas. T-112 espera el MERGED de T-111.
+
+## Evidencia de la corrección de H1
+
 **2026-12-07 · Corrección de H1, ronda 1 de 2.** Frontera implementer en Codex desktop (GPT-6), con PowerShell, Git Bash, Node 24.21.0, Docker 28.5.1 y `gh` 2.96.0. `gh pr view 116 --repo MatiasNicolasAcevedo/devnotes` y `git ls-remote origin` devolvieron exit 0. El [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116) estaba OPEN, listo, en `ec410643938717a208de8e40f7b4ec74c28d4259`, hijo directo de `433f408`, sobre `main` `d288f72f9802b5e8c548532897a7f2257443512f`.
 
 Impacto en la UI del cliente. El CSS reduce márgenes y espacios entre grupos en los tramos del hallazgo y oculta el divisor entre 600 y 639,98 px. Conserva los tamaños de 32/44 px, el orden y la presencia de los controles. API, permisos y datos sin cambios. El E2E se agregó en `074a6e7e756a257dc0e6231348177c1623de8534`. Candidato técnico `0a8169646a54b8df885cb6b31470be0fd669f53c`. El HEAD de entrega es el commit documental inmediatamente posterior.
@@ -93,8 +118,6 @@ Impacto en la UI del cliente. El CSS reduce márgenes y espacios entre grupos en
 | E2E mobile | `STARTER_E2E_PROJECT=starter-e2e-t111h1-mobile-01a2511f bash scripts/e2e.sh --grep "ai workspace: (consult tool\|previews saved note fragments)\|notes tabs: phone with AI\|compact notes:\|notes tabs: phone can edit" --project mobile` | 0 | 7 verdes, incluida la barra acoplada y la cabecera a 320, 360 y 375 px. El nuevo caso de barra en línea se omite por diseño. 344,4 s y cleanup por label |
 | Documentos y diff | `node scripts/docs-check.mjs` en worktree limpio del SHA técnico y `git diff --check origin/main...HEAD` | 0 / 0 | 183 Markdown, 107 tareas, HANDOFF 22/22 |
 | Perfil | `bash scripts/verify.sh --policy origin/main` | 0 | `FULL` / `APPLICATION`. FULL/STARTER: DIFERIDO POR EL DUEÑO |
-
-Pendiente la revisión independiente de la ronda 2. El reviewer comprueba `verify-required` sobre el HEAD de entrega con `gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json headRefOid,statusCheckRollup`.
 
 ## Revisión independiente · ronda 1
 
@@ -156,7 +179,7 @@ En esta entrega se midió la disposición con E2E. La comprobación visual a 128
 
 | Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
-| 2026-12-07 / `0a81696` | H1. La herramienta de IA hacía saltar las acciones de guardado a una segunda fila a ciertos anchos | Reducir el espacio horizontal entre controles en los tramos del hallazgo y ocultar el divisor en el tramo más angosto de la barra en línea | E2E piloto rojo en `433f408` (exit 1) y verde en `0a81696` (exit 0). Altura, alineación y densidad comprobadas en el [checkpoint](#checkpoint-vigente) |
+| 2026-12-07 / `0a81696` | H1. La herramienta de IA hacía saltar las acciones de guardado a una segunda fila a ciertos anchos | Reducir el espacio horizontal entre controles en los tramos del hallazgo y ocultar el divisor en el tramo más angosto de la barra en línea | E2E piloto rojo en `433f408` (exit 1), verde en `0a81696` (exit 0) y confirmado por el reviewer en `e36be67`. [Evidencia](#evidencia-de-la-corrección-de-h1) |
 
 ## Prompts de salida
 

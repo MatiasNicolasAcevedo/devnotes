@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-111](tasks/T-111-ai-tool-in-toolbar.md) · «✦ Consultar con IA» en la barra, sin mover el editor |
-| Estado | `in_review` |
-| Siguiente acción | Revisión independiente, ronda 2 de 2. H1 corregido y gate dirigido en verde. [Checkpoint](tasks/T-111-ai-tool-in-toolbar.md#checkpoint-vigente) |
-| Rama / PR | `codex/t-111-ai-tool-in-toolbar` · [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116). Corrección técnica `0a81696` sobre base `main` `d288f72`, seguida por el commit de entrega |
+| Estado | `changes_requested` |
+| Siguiente acción | Decisión del dueño tras la ronda 2 de 2. H1 cerrado. H2 reproduce un aviso que tapa la barra al cambiar el teclado. [Checkpoint](tasks/T-111-ai-tool-in-toolbar.md#checkpoint-vigente) |
+| Rama / PR | `codex/t-111-ai-tool-in-toolbar` · [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116). HEAD revisado `e36be67` sobre `main` `d288f72` |
 
 Modo `FRONTERA_CONTINUA`. [T-110](tasks/T-110-refresh-product-videos.md#cierre-y-siguiente-tarea) quedó done tras el [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114) MERGED (squash `5d9d219`). S-119, del 2026-12-05, tiene dos tareas solo de cliente. [T-111](tasks/T-111-ai-tool-in-toolbar.md) evita que el editor salte al seleccionar. [T-112](tasks/T-112-line-cut.md) corta la fila con Ctrl+X sin selección y espera el MERGED de T-111. [Cola](BACKLOG.md#siguientes--editor-sin-saltos-y-corte-de-línea-s-119-i10--m11).
 
@@ -37,11 +37,11 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera reviewer de T-111 en MatiasNicolasAcevedo/devnotes. Sesión nueva, distinta de la autora. Ronda 2 de 2.
+Actuá como dueño de T-111 en MatiasNicolasAcevedo/devnotes. Sesión nueva. Se agotaron las dos rondas de revisión.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/tasks/T-111-ai-tool-in-toolbar.md (checkpoint vigente y H1), docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
-PRECONDICIÓN: gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup muestra OPEN, listo, base main y verify-required en SUCCESS. headRefOid debe coincidir con git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar y ser el commit de entrega cuyo padre es 0a8169646a54b8df885cb6b31470be0fd669f53c. Confirmalo con git fetch origin codex/t-111-ai-tool-in-toolbar y git rev-parse "FETCH_HEAD^". Si no se cumple, informar el estado real y entregar el prompt corregido.
-ACCIÓN: 1) Revisar el diff publicado y el cierre de H1 contra S-119 y AC-01 a AC-05. 2) Repetir NoteEditor.test.tsx, los filtros E2E desktop y mobile del checkpoint y docs-check. 3) Comprobar en el navegador, a 1280 y a 375 px, que seleccionar y quitar la selección deja quietos la barra, el área de escritura y la pestaña activa. 4) Si aprueba, pasar a mergeable con el prompt de T-112, esperar verify-required del nuevo HEAD, hacer squash ligado a ese SHA y confirmar MERGED con state, mergedAt y mergeCommit.oid. Si quedan hallazgos, registrar evidencia y condición de cierre y entregar al dueño o a frontera.
-GATE: diario (dirigidos, E2E filtrado, docs-check). FULL y STARTER están diferidos: no ejecutarlos sin orden expresa del dueño.
-SALIDA: veredicto APROBADO con MERGED confirmado, o hallazgos para el dueño o frontera. Terminar con el prompt de la sesión siguiente en STATUS y completo en la respuesta final.
+LEER: AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md, docs/tasks/T-111-ai-tool-in-toolbar.md (checkpoint vigente, H2 y cierre de H1) y R5 de docs/specs/S-119-editor-ergonomics.md.
+PRECONDICIÓN: gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid muestra OPEN, listo y base main en d288f72f9802b5e8c548532897a7f2257443512f. El HEAD coincide con git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar. Si cambió, comprobar el estado real y actualizar el prompt.
+ACCIÓN: 1) Resolver esta pregunta: ¿autorizás una corrección excepcional de H2 en el mismo PR por frontera implementer en otra sesión, con cierre a cargo del dueño? 2) Si la autorizás, entregar un contrato acotado a mantener el Snackbar por encima de la barra cuando cambia el teclado mientras el aviso está visible. Exigir una regresión roja en e36be67bf5b081000ad8fef89ca5eea0b9ee2100 y verde con el arreglo, con el mismo aviso abierto al pasar el teclado simulado de 260 a 300 px, sin intersección y con «Párrafo» alcanzable. 3) Mantener T-112 pendiente hasta confirmar MERGED.
+GATE: diario (dirigidos, E2E desktop y mobile filtrados, docs-check y verify-required del HEAD que se integre). FULL y STARTER están diferidos: no ejecutarlos sin orden expresa del dueño.
+SALIDA: decisión explícita del dueño y prompt de la próxima sesión en STATUS y completo en la respuesta final.
 ```
