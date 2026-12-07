@@ -1,6 +1,6 @@
 ---
 id: T-112
-status: changes_requested
+status: in_review
 priority: P2
 size: S
 milestone: M11
@@ -77,26 +77,27 @@ Archivos previstos:
 
 ## Checkpoint vigente
 
-**2026-12-07 · Ronda 2 de 2. CAMBIOS REQUERIDOS por H3.** Frontera reviewer independiente en Codex Desktop (GPT-6, variante y esfuerzo no expuestos). PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0, Docker Desktop, Vitest y Chromium vía Playwright. Impacto en edición de notas: el flujo de mover una fila con el teclado puede pegar en otra posición.
+**2026-12-07 · Corrección excepcional de H3 lista para cierre independiente.** Frontera implementer en Codex Desktop (GPT-6, variante y esfuerzo no expuestos), con PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0, Docker Desktop, Vitest y Chromium vía Playwright. La [decisión vigente del dueño](../AUTONOMY.md#modo-y-decisiones-vigentes) habilitó la corrección de H3 en el mismo PR. Impacto en edición de notas: se respeta el cursor visible al pegar en el intervalo entre la navegación por teclado y la actualización de la selección del editor. El alcance se limita al pegado de texto con cursor colapsado en el editor activo.
 
-El [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117) estaba OPEN y listo en `9443f2c7f7f78c0fe99e9c1cbe0f679026e0f91c`, sobre `main` `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`. Su HEAD coincidió con la rama remota y su padre directo `0de4be8c69ea79a03ee36957293efcf9a2846e38` solo difiere en STATUS y esta tarea. El diff publicado se revisó contra L1–L6, AC-06 y AC-07 desde un worktree aislado.
+El [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117) estaba OPEN y listo en `df53f69e96287785bba4da22748d15859ecd1023`, sobre `main` `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`, con `verify-required` verde. Ese HEAD conserva el checkpoint de la segunda ronda, incluidos H1, H2 y el corte y pegado comprobados en viñeta, casilla, bloque de código y única fila. El cambio técnico es `979b9366d99349579af679306fe7d1c679086075`.
+
+La corrida instrumentada observó A:0 en el navegador y C:0 en el editor al soltar Ctrl+Home. En esa corrida ambas posiciones ya coincidían al pegar. La prueba de componente entregó el pegado dentro de ese intervalo, con el navegador en A:0 y el editor todavía en C:0, y reprodujo `A, B, C`. El pegado ahora toma el cursor visible cuando hay un cursor colapsado dentro del editor enfocado y su posición corresponde a texto. El E2E comprueba la posición al inicio de A después de Ctrl+Home y mantiene los atajos, el portapapeles real y la comprobación del orden antes y después de recargar.
 
 | Verificación | Comando y exit | Resultado |
 |---|---|---|
-| HEAD, base y CI de entrada | `git fetch origin main codex/t-112-line-cut` y `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup` (0 / 0) | OPEN, listo, `verify-required` SUCCESS. Padre directo y diff documental comprobados con `git rev-parse` y `git diff --name-only` (0 / 0) |
-| Unitario, componente y guardias | `npx vitest run src/features/notes/editor/lineCut.test.ts src/features/notes/editor/NoteEditor.test.tsx` (0) | 42 verdes, incluidos H2 con la fila vacía preservada, selección no vacía, solo lectura, portapapeles ausente y error de escritura |
+| HEAD, base y CI de entrada | `git fetch origin main codex/t-112-line-cut`, `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup` y `git rev-parse origin/main origin/codex/t-112-line-cut` (0 / 0 / 0) | La PR y las refs locales coincidieron. GitHub devolvió cero hilos de revisión en línea |
+| Reproducción de H3 | `npx vitest run src/features/notes/editor/NoteEditor.test.tsx -t 'pega en el cursor visible'` (1) antes de la corrección | En el momento de pegar, A:0 en el DOM y C:0 en el estado. Resultado `A, B, C`, esperado `B, A, C` |
+| Unitario, componente y guardias | `npx vitest run src/features/notes/editor/lineCut.test.ts src/features/notes/editor/NoteEditor.test.tsx` (0) | 43 verdes, incluidos H1, H2 y la nueva regresión de H3 |
 | Tipos, lint y formato | `npx tsc -b`, `npm run lint` y `npm run format:check` (0 / 0 / 0) | Verdes, lint con cero warnings |
-| Chromium desktop | `bash scripts/e2e.sh --grep 'line cut:\|multiline clipboard\|notes editor:' --project desktop` en `starter-e2e-t112-review-r2-dc83` y `starter-e2e-t112-review-retry-dc83` (1 / 1) | 4 de 5 verdes en ambas corridas. H1 pasó con los dos Ctrl+Z y el cursor original. AC-06 falló en el orden inmediatamente después de pegar. Cero contenedores, redes y volúmenes con los dos labels |
-| Variantes con teclado y portapapeles | `STARTER_E2E_PROJECT=starter-e2e-t112-review-extra-dc83 bash scripts/e2e.sh --grep 'line cut review:' --project desktop` (0) | Prueba temporal de revisión en Chromium: corte y pegado de viñeta, casilla marcada, línea de código y única fila. La casilla vecina conservó su marca y cortar la única fila dejó un párrafo vacío editable. Cleanup por label confirmado |
-| Diagnóstico de cursor | `STARTER_E2E_PROJECT=starter-e2e-t112-review-cursor-dc83 bash scripts/e2e.sh --grep 'line cut review: observes selection' --project desktop` (0) | Con instrumentación adicional tras el segundo corte, los 12 intentos pegaron al comienzo de A. Al evento `paste`, tanto el cursor DOM como el del editor estaban en A en la columna 0. Cuatro de esos intentos comprobaron explícitamente esa posición antes de pegar |
-| Posición al pegar en una copia instrumentada de AC-06 | `bash scripts/e2e.sh --grep 'line cut check: exact AC-06' --project desktop` en `starter-e2e-t112-review-ac06-dc83` y `starter-e2e-t112-review-ac06b-dc83` (1 / 1) | En la segunda corrida, el evento `selectionchange` vio el cursor DOM en A y el del editor todavía en C. Para `paste`, ambos estaban al inicio de A y la aserción `B, A, C` pasó. La primera corrida perdió la observación con la recarga y la segunda no pudo comprobarla por un error de alcance del script temporal. Estos diagnósticos no identifican el cursor de las dos corridas publicadas que dieron rojo |
-| Documentos, diff y perfil | `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` (0 / 0 / 0) | 183 Markdown, 107 tareas. Perfil `APPLICATION`, política `FULL` informativa |
+| Chromium de entrada y diagnóstico | `bash scripts/e2e.sh --grep 'line cut: Ctrl[+]X without a selection' --project desktop` en `starter-e2e-t112-h3-red-b47` y `starter-e2e-t112-h3-trace-b47` (0 / 0). Filtro diario con sonda de cursor en `starter-e2e-t112-h3-diagnose-b47` (0) | La corrida aislada pasó sin cambios. El archivo local `h3-trace.json` de la tercera corrida conserva las posiciones distintas al soltar Ctrl+Home y la posición común al pegar |
+| Gate Chromium desktop | `STARTER_E2E_PROJECT=starter-e2e-t112-h3-gate-b47 bash scripts/e2e.sh --grep 'line cut:\|multiline clipboard\|notes editor:' --project desktop` (0) | 5 verdes, incluido AC-06 con `B, A, C` antes y después de recargar. `docker ps -aq`, `docker network ls -q` y `docker volume ls -q` filtrados por label exacto (0) confirmaron cero recursos de los cuatro proyectos |
+| Documentos, diff y perfil | `node scripts/docs-check.mjs` en checkout principal (1), en instantánea de rutas versionadas (0), `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` (0 / 0) | El checkout principal contiene un `trailer/CLAUDE.md` sin versionar que falla la regla local de CLAUDE. La instantánea verificó 183 Markdown, 107 tareas y HANDOFF 22/22. Perfil `APPLICATION`, política `FULL` informativa |
 
-FULL/STARTER: DIFERIDO POR EL DUEÑO. Pendiente la decisión del dueño sobre la corrección excepcional de H3 y su cierre.
+FULL/STARTER: DIFERIDO POR EL DUEÑO. El siguiente paso es el cierre acotado a H3 en una sesión revisora independiente. Comprobar `verify-required` sobre el HEAD publicado y, si corresponde, sobre el HEAD de transición a `mergeable` antes del squash.
 
 ## Hallazgo de la ronda 2
 
-- **H3 · P2 · L3 / AC-06.** En Chromium, con `A, B, C`, el primer Ctrl+X quitó B y copió `B\n`. Ctrl+Z restauró el documento y el cursor en B. El segundo Ctrl+X volvió a dejar `A, C`. Después de Ctrl+Home y Ctrl+V, ambas corridas obtuvieron `A, B, C` en lugar de `B, A, C` en [la aserción previa al guardado](../../e2e/tests/editor-ergonomics.spec.ts#L137). El E2E publicado pulsa Ctrl+V inmediatamente después de Ctrl+Home y no registra la posición en ese punto. **Cierre:** comprobar la posición al inicio de A antes de pegar, corregir el producto si el pegado usa otra posición y dejar verde el recorrido completo, con `B, A, C` antes y después de recargar. Conservar teclado y portapapeles reales, assertions, retries y deadlines.
+- **H3 · P2 · L3 / AC-06.** En Chromium, con `A, B, C`, el primer Ctrl+X quitó B y copió `B\n`. Ctrl+Z restauró el documento y el cursor en B. El segundo Ctrl+X volvió a dejar `A, C`. Después de Ctrl+Home y Ctrl+V, ambas corridas obtuvieron `A, B, C` en lugar de `B, A, C` en [la aserción previa al guardado](https://github.com/MatiasNicolasAcevedo/devnotes/blob/df53f69e96287785bba4da22748d15859ecd1023/e2e/tests/editor-ergonomics.spec.ts#L137). El E2E de la segunda ronda pulsaba Ctrl+V inmediatamente después de Ctrl+Home, sin registrar la posición en ese punto. **Cierre:** comprobar la posición al inicio de A antes de pegar, corregir el producto si el pegado usa otra posición y dejar verde el recorrido completo, con `B, A, C` antes y después de recargar. Conservar teclado y portapapeles reales, assertions, retries y deadlines.
 
 ## Hallazgos de la ronda 1
 
@@ -112,8 +113,11 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO. Pendiente la decisión del dueño sobre la
 | 2026-12-07 · `0a8617b` | El pegado en código puede conservar saltos CRLF. El primer cálculo cortaba solo el LF al borrar la última línea | Contar CRLF como un salto y quitarlo completo | Unitarios con LF, CRLF y CR, exit 0 |
 | 2026-12-07 · `0de4be8` (H1) | La escritura adyacente se agrupaba con el corte | Cerrar el grupo justo después del corte con una transacción de solo metadatos anexada al mismo despacho | Vitest y Chromium, rojo en `8077b63`, verde con los dos Ctrl+Z y el cursor original |
 | 2026-12-07 · `0de4be8` (H2) | Al quitar la fila, un CR y un LF que eran saltos separados se juntaban en un CRLF | Completar el CR previo para conservar dos saltos separados y situar el cursor después del primero | Vitest, rojo en `8077b63`, verde con `dos\n` en el portapapeles y `uno\r\n\ntres` en el bloque |
+| 2026-12-07 · `979b936` (H3) | El pegado usaba la posición del editor aunque el navegador ya hubiera movido el cursor. Con A:0 en el navegador y C:0 en el estado, se insertaba antes de C | Leer la posición visible de un cursor colapsado en el editor enfocado y usarla en la transacción de pegado. Acreditar la llegada del cursor a A en AC-06 | Componente rojo con `A, B, C` y verde con `B, A, C` |
 
 ## Prompts de salida
+
+Para el cierre excepcional de H3, usar el [prompt vigente en STATUS](../STATUS.md#prompt-de-la-siguiente-sesión).
 
 Al publicar la implementación o una corrección (para el reviewer):
 
