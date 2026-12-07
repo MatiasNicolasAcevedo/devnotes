@@ -140,6 +140,38 @@ test('line cut: Ctrl+X without a selection cuts the current line', async ({ page
   await expect(paragraphs).toHaveText(['B', 'A', 'C']);
 });
 
+test('line cut: typing immediately after cutting code undoes separately', async ({ page, context, identity, isMobile }) => {
+  test.skip(isMobile, 'Exercises desktop keyboard and clipboard');
+  await login(page, identity);
+  const editor = await createTab(page, 'Nota para deshacer un corte de código');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await editor.click();
+  await page.getByRole('button', { name: 'Bloque de código', exact: true }).click();
+  await page.keyboard.type('uno');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('dos');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('tres');
+  const code = editor.locator('code');
+  await expect.poll(() => code.textContent()).toBe('uno\ndos\ntres');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => caret(editor)).toEqual(['uno\ndos\ntres', 5]);
+
+  await page.keyboard.press('Control+X');
+  await page.keyboard.type('X');
+  await expect.poll(() => code.textContent()).toBe('uno\nXtres');
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe('dos\n');
+
+  await page.keyboard.press('Control+Z');
+  await expect.poll(() => code.textContent()).toBe('uno\ntres');
+  expect(await caret(editor)).toEqual(['uno\ntres', 4]);
+  await page.keyboard.press('Control+Z');
+  await expect.poll(() => code.textContent()).toBe('uno\ndos\ntres');
+  expect(await caret(editor)).toEqual(['uno\ndos\ntres', 5]);
+});
+
 test('multiline clipboard, persistence, scroll focus and compact layout', async ({ page, context, identity, isMobile }) => {
   await login(page, identity);
   const editor = await createTab(page, 'Nota de ergonomía');
