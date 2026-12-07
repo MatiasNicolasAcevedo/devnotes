@@ -1,6 +1,6 @@
 ---
 id: T-112
-status: draft
+status: in_progress
 priority: P2
 size: S
 milestone: M11
@@ -17,7 +17,7 @@ pr: null
 
 Con el cursor en una fila y sin selección, Ctrl+X (o Cmd+X en macOS) quita esa fila y la deja en el portapapeles, como en los editores de código. La numeración del margen sigue consecutiva. Con selección, cortar funciona como hoy. Cubre las reglas L1 a L6 de [S-119](../specs/S-119-editor-ergonomics.md#corte-de-línea-t-112).
 
-Queda en `draft` solo por WIP1. Pasa a `ready` cuando el implementer comprueba el MERGED de [T-111](T-111-ai-tool-in-toolbar.md). Es la última tarea de S-119: al mergearla, la iteración vuelve al dueño para la aceptación.
+Habilitada al comprobar el [MERGED de T-111](T-111-ai-tool-in-toolbar.md#cierre-y-siguiente-tarea). Es la última tarea de S-119. Tras su merge, la iteración vuelve al dueño para la aceptación.
 
 ## Alcance y decisiones resueltas
 
@@ -77,7 +77,11 @@ Archivos previstos:
 
 ## Checkpoint vigente
 
-Contrato listo, en espera de T-111 por WIP1. Planificado el 2026-12-05 sobre `main` `5d9d219`.
+**2026-12-07 · Inicio.** Frontera implementer en Codex desktop (GPT-6, variante y esfuerzo no expuestos), con PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0 y Docker Desktop Linux.
+
+`gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` (exit 0) confirmó el [merge de T-111](T-111-ai-tool-in-toolbar.md#cierre-y-siguiente-tarea). `git fetch origin main` y `git switch --no-track -c codex/t-112-line-cut origin/main` (exit 0) dejaron la rama sobre `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`.
+
+Impacto previsto en el gesto de corte y el cursor del editor de Notas, con el autoguardado existente. Pendientes el rojo E2E, la función pura, la extensión y el gate diario. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Correcciones significativas
 

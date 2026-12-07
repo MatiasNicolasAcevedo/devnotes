@@ -2,12 +2,12 @@
 
 | Campo | Valor |
 |---|---|
-| Tarea y contrato | [T-111](tasks/T-111-ai-tool-in-toolbar.md) · «✦ Consultar con IA» en la barra, sin mover el editor |
-| Estado | `mergeable` |
-| Siguiente acción | H2 aceptado y H1 cerrado. Confirmar CI de la transición, publicar el veredicto y hacer squash del HEAD aprobado. [Checkpoint](tasks/T-111-ai-tool-in-toolbar.md#checkpoint-vigente) |
-| Rama / PR | `codex/t-111-ai-tool-in-toolbar` · [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116). Corrección `d6c03eb` sobre `main` `d288f72` |
+| Tarea y contrato | [T-112](tasks/T-112-line-cut.md) · Ctrl+X sin selección corta la línea |
+| Estado | `in_progress` |
+| Siguiente acción | Comprobar el rojo E2E y completar el corte de línea. [Checkpoint](tasks/T-112-line-cut.md#checkpoint-vigente) |
+| Rama / PR | `codex/t-112-line-cut` desde `main` `5b973ae`. PR pendiente |
 
-Modo `FRONTERA_CONTINUA`. [T-110](tasks/T-110-refresh-product-videos.md#cierre-y-siguiente-tarea) quedó done tras el [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114) MERGED (squash `5d9d219`). S-119, del 2026-12-05, tiene dos tareas solo de cliente. [T-111](tasks/T-111-ai-tool-in-toolbar.md) evita que el editor salte al seleccionar. [T-112](tasks/T-112-line-cut.md) corta la fila con Ctrl+X sin selección y espera el MERGED de T-111. [Cola](BACKLOG.md#siguientes--editor-sin-saltos-y-corte-de-línea-s-119-i10--m11).
+Modo `FRONTERA_CONTINUA`. [T-111](tasks/T-111-ai-tool-in-toolbar.md#cierre-y-siguiente-tarea) quedó `done` tras el [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116) MERGED. T-112 es la última tarea de [S-119](specs/S-119-editor-ergonomics.md).
 
 Piloto de IA aprobado con cinco destinos: Groq 20B/120B, Workers AI 20B/120B y Gemini 3.1 Flash-Lite. El usuario elige y confirma otro destino. [Decisión y cierre observable](tasks/T-094-ai-workspace.md#decisión-de-alcance-del-dueño). FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
@@ -29,7 +29,7 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 | Dato | Valor |
 |---|---|
 | Último integrado válido | FULL local del 2026-11-15 sobre `398801f` ([T-069](tasks/T-069-ocr-workspace.md#evidencia-del-full-de-cierre)); STARTER de T-068 conservado |
-| Mergeado desde entonces | T-070 (recorrido E2E de OCR), T-074 (navegación de Imagen), T-071 y T-092 (documentales), la adopción documental del flujo, el encadenamiento del lote hasta T-085 y T-093 a T-096 (IA Free, tráiler y demo narrada), T-101 a T-108 (Notas, versiones, Historial, móvil y XLSX v5), T-109 (cierre del integrado) y T-110 (vídeos y tour de demo) |
+| Mergeado desde entonces | T-070 (recorrido E2E de OCR), T-074 (navegación de Imagen), T-071 y T-092 (documentales), la adopción documental del flujo, el encadenamiento del lote hasta T-085 y T-093 a T-096 (IA Free, tráiler y demo narrada), T-101 a T-108 (Notas, versiones, Historial, móvil y XLSX v5), T-109 (cierre del integrado), T-110 (vídeos y tour de demo) y T-111 (herramienta de IA) |
 | Corte acumulado | Desde `7aa8946` hasta el HEAD de `main` que indique el dueño ([TESTING](TESTING.md#corte-acumulado-vigente)). El FULL/STARTER de I5 sigue diferido |
 | Cierre S-118 | STARTER ejecutado una sola vez el 2026-11-30 sobre `868ab94` (fuentes de `16bf7b4`), exit 1 en backend. El 2026-12-01 cerraron por etapa backend y cliente completos, tooling y los 49 fallos del Playwright completo. Candidato técnico `35a5044`. [Evidencia y SHA de cada suite](tasks/T-109-s118-integrated-gate.md#checkpoint-vigente) |
 | Orden del dueño | El 2026-11-28 el dueño ordenó correr el integrado STARTER (incluye FULL) **una sola vez, al terminar T-108**, sobre el corte acumulado de `main`, y corregir sus fallos en T-109 ([AUTONOMY](AUTONOMY.md#modo-y-decisiones-vigentes)). Cubre V8 a V12, Compose, Spring Session JDBC y el corte de Notas, incluidos el retiro de rutas y el permiso de fragmentos de IA de T-106. Ninguna tarea anterior lo ejecuta |
@@ -40,8 +40,8 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 Actuá como frontera implementer de T-112 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
 
 LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/tasks/T-112-line-cut.md, docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
-PRECONDICIÓN: gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit muestra MERGED, con mergedAt y mergeCommit.oid válidos. Si no se cumple, informar el estado real y entregar el prompt corregido.
-ACCIÓN: 1) Crear codex/t-112-line-cut desde main actualizado. 2) Primer commit: conciliar T-111 como done con la respuesta de gh, pasar T-112 a in_progress y actualizar BACKLOG y STATUS. 3) Seguir los pasos de T-112: rojo del E2E «line cut:», función pura lineCut con sus unitarios, extensión en noteExtensions y gate diario. 4) Publicar el PR y registrar SHA y comandos con exit en el checkpoint.
+PRECONDICIÓN: git branch --show-current muestra codex/t-112-line-cut y el checkpoint registra el MERGED de T-111 en 5b973ae.
+ACCIÓN: 1) Comprobar el rojo del E2E «line cut:». 2) Implementar lineCut con sus unitarios e integrar la extensión. 3) Correr el gate diario, publicar el PR y registrar SHA y comandos con exit en el checkpoint.
 GATE: diario (dirigidos, E2E filtrado, docs-check). FULL y STARTER están diferidos: no ejecutarlos sin orden expresa del dueño.
 SALIDA: PR de T-112 abierto con gate diario verde. Terminar con el prompt del reviewer en STATUS y completo en la respuesta final.
 ```
