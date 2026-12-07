@@ -99,6 +99,47 @@ test('compact writing header: keeps the editor visible under the note tabs', asy
   }
 });
 
+test('line cut: Ctrl+X without a selection cuts the current line', async ({ page, context, identity, isMobile }) => {
+  test.skip(isMobile, 'Exercises desktop keyboard and clipboard');
+  await login(page, identity);
+  const editor = await createTab(page, 'Nota para cortar una línea');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate(() => navigator.clipboard.writeText('Texto anterior'));
+  await editor.click();
+  await page.keyboard.type('A');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('B');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('C');
+  const paragraphs = editor.locator(':scope > p');
+  await expect(paragraphs).toHaveText(['A', 'B', 'C']);
+  await page.keyboard.press('ArrowUp');
+  expect(await caret(editor)).toEqual(['B', 1]);
+  await editor.evaluate(element => {
+    element.addEventListener('cut', event => {
+      element.setAttribute('data-test-cut', String(event.isTrusted));
+    }, { capture: true, once: true });
+  });
+
+  await page.keyboard.press('Control+X');
+  await expect(editor).toHaveAttribute('data-test-cut', 'true');
+  await expect(paragraphs).toHaveText(['A', 'C']);
+  expect(await caret(editor)).toEqual(['C', 0]);
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe('B\n');
+
+  await page.keyboard.press('Control+Z');
+  await expect(paragraphs).toHaveText(['A', 'B', 'C']);
+  expect(await caret(editor)).toEqual(['B', 1]);
+  await page.keyboard.press('Control+X');
+  await expect(paragraphs).toHaveText(['A', 'C']);
+  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('Control+V');
+  await expect(paragraphs).toHaveText(['B', 'A', 'C']);
+  await expect(savedIndicator(page)).toBeVisible();
+  await page.reload();
+  await expect(paragraphs).toHaveText(['B', 'A', 'C']);
+});
+
 test('multiline clipboard, persistence, scroll focus and compact layout', async ({ page, context, identity, isMobile }) => {
   await login(page, identity);
   const editor = await createTab(page, 'Nota de ergonomía');
