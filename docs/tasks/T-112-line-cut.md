@@ -1,6 +1,6 @@
 ---
 id: T-112
-status: in_review
+status: mergeable
 priority: P2
 size: S
 milestone: M11
@@ -77,23 +77,20 @@ Archivos previstos:
 
 ## Checkpoint vigente
 
-**2026-12-07 · Corrección excepcional de H3 lista para cierre independiente.** Frontera implementer en Codex Desktop (GPT-6, variante y esfuerzo no expuestos), con PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0, Docker Desktop, Vitest y Chromium vía Playwright. La [decisión vigente del dueño](../AUTONOMY.md#modo-y-decisiones-vigentes) habilitó la corrección de H3 en el mismo PR. Impacto en edición de notas: se respeta el cursor visible al pegar en el intervalo entre la navegación por teclado y la actualización de la selección del editor. El alcance se limita al pegado de texto con cursor colapsado en el editor activo.
+**2026-12-07 · Revisión independiente del cierre excepcional de H3.** Frontera reviewer en Codex Desktop (GPT-6, variante y esfuerzo no expuestos), con PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0, Docker Desktop, Vitest y Playwright/Chromium. La corrección `979b9366d99349579af679306fe7d1c679086075` respeta el cursor visible al pegar con selección colapsada en el editor enfocado. Impacto en la UI de edición de notas.
 
-El [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117) estaba OPEN y listo en `df53f69e96287785bba4da22748d15859ecd1023`, sobre `main` `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`, con `verify-required` verde. Ese HEAD conserva el checkpoint de la segunda ronda, incluidos H1, H2 y el corte y pegado comprobados en viñeta, casilla, bloque de código y única fila. El cambio técnico es `979b9366d99349579af679306fe7d1c679086075`.
-
-La corrida instrumentada observó A:0 en el navegador y C:0 en el editor al soltar Ctrl+Home. En esa corrida ambas posiciones ya coincidían al pegar. La prueba de componente entregó el pegado dentro de ese intervalo, con el navegador en A:0 y el editor todavía en C:0, y reprodujo `A, B, C`. El pegado ahora toma el cursor visible cuando hay un cursor colapsado dentro del editor enfocado y su posición corresponde a texto. El E2E comprueba la posición al inicio de A después de Ctrl+Home y mantiene los atajos, el portapapeles real y la comprobación del orden antes y después de recargar.
+El [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117) estaba `OPEN` y listo en `1d753436153bb4844971624ecc7604af0cd459c1`, sobre `main` `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`. Coincidió con `origin/codex/t-112-line-cut`. Su padre directo es la corrección técnica y el commit superior modifica solo documentación. Se revisó el diff publicado en un worktree aislado.
 
 | Verificación | Comando y exit | Resultado |
 |---|---|---|
-| HEAD, base y CI de entrada | `git fetch origin main codex/t-112-line-cut`, `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup` y `git rev-parse origin/main origin/codex/t-112-line-cut` (0 / 0 / 0) | La PR y las refs locales coincidieron. GitHub devolvió cero hilos de revisión en línea |
-| Reproducción de H3 | `npx vitest run src/features/notes/editor/NoteEditor.test.tsx -t 'pega en el cursor visible'` (1) antes de la corrección | En el momento de pegar, A:0 en el DOM y C:0 en el estado. Resultado `A, B, C`, esperado `B, A, C` |
-| Unitario, componente y guardias | `npx vitest run src/features/notes/editor/lineCut.test.ts src/features/notes/editor/NoteEditor.test.tsx` (0) | 43 verdes, incluidos H1, H2 y la nueva regresión de H3 |
-| Tipos, lint y formato | `npx tsc -b`, `npm run lint` y `npm run format:check` (0 / 0 / 0) | Verdes, lint con cero warnings |
-| Chromium de entrada y diagnóstico | `bash scripts/e2e.sh --grep 'line cut: Ctrl[+]X without a selection' --project desktop` en `starter-e2e-t112-h3-red-b47` y `starter-e2e-t112-h3-trace-b47` (0 / 0). Filtro diario con sonda de cursor en `starter-e2e-t112-h3-diagnose-b47` (0) | La corrida aislada pasó sin cambios. El archivo local `h3-trace.json` de la tercera corrida conserva las posiciones distintas al soltar Ctrl+Home y la posición común al pegar |
-| Gate Chromium desktop | `STARTER_E2E_PROJECT=starter-e2e-t112-h3-gate-b47 bash scripts/e2e.sh --grep 'line cut:\|multiline clipboard\|notes editor:' --project desktop` (0) | 5 verdes, incluido AC-06 con `B, A, C` antes y después de recargar. `docker ps -aq`, `docker network ls -q` y `docker volume ls -q` filtrados por label exacto (0) confirmaron cero recursos de los cuatro proyectos |
-| Documentos, diff y perfil | `node scripts/docs-check.mjs` en checkout principal (1), en instantánea de rutas versionadas (0), `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` (0 / 0) | El checkout principal contiene un `trailer/CLAUDE.md` sin versionar que falla la regla local de CLAUDE. La instantánea verificó 183 Markdown, 107 tareas y HANDOFF 22/22. Perfil `APPLICATION`, política `FULL` informativa |
+| HEAD, base y CI de entrada | `git fetch origin main codex/t-112-line-cut`, `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup`, `git rev-parse origin/main origin/codex/t-112-line-cut origin/codex/t-112-line-cut^` y `git show --name-status origin/codex/t-112-line-cut` (0 en cada uno) | [verify-required SUCCESS](https://github.com/MatiasNicolasAcevedo/devnotes/actions/runs/47922320282/job/146988366249) para el HEAD de entrada |
+| Gate diario registrado | [Checkpoint de la corrección](https://github.com/MatiasNicolasAcevedo/devnotes/blob/1d753436153bb4844971624ecc7604af0cd459c1/docs/tasks/T-112-line-cut.md#checkpoint-vigente) y [evidencia de la ronda 2](https://github.com/MatiasNicolasAcevedo/devnotes/blob/df53f69e96287785bba4da22748d15859ecd1023/docs/tasks/T-112-line-cut.md#checkpoint-vigente) | El gate del autor registra 43 pruebas dirigidas, tipos, lint, formato y 5 E2E desktop verdes en las mismas fuentes. La segunda ronda acredita H1, H2 y corte y pegado de viñeta, casilla, bloque de código y fila única |
+| Regresión de H3 | `npx vitest run src/features/notes/editor/NoteEditor.test.tsx -t 'pega en el cursor visible'` en `client/` (0) | Una prueba verde. Con el cursor DOM en A:0 y la selección del editor aún en C, pegó `B` antes de `A` |
+| AC-06 en Chromium | `STARTER_E2E_PROJECT=starter-e2e-t112-h3-review bash scripts/e2e.sh --grep 'line cut: Ctrl[+]X without a selection' --project desktop` (0) | Una prueba verde con teclado y portapapeles reales. Ctrl+Home dejó el cursor al inicio de A. La secuencia `B, A, C` se verificó antes y después de recargar. Cero contenedores, redes y volúmenes del proyecto tras el cleanup |
+| Documentos, diff y perfil | `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` (0 / 0 / 0) | 183 Markdown, 107 tareas y HANDOFF 22/22. Perfil `APPLICATION`, política `FULL` informativa |
+| Conversaciones | Consulta de hilos y comentarios de la PR 117 en GitHub | Cero hilos en línea. H1, H2 y H3 de las dos rondas quedan cubiertos por la evidencia registrada |
 
-FULL/STARTER: DIFERIDO POR EL DUEÑO. El siguiente paso es el cierre acotado a H3 en una sesión revisora independiente. Comprobar `verify-required` sobre el HEAD publicado y, si corresponde, sobre el HEAD de transición a `mergeable` antes del squash.
+H3 satisface L3 y la condición de cierre de AC-06. Esta transición documental deja la tarea `mergeable`. Antes de publicar `APROBADO`, falta verificar `docs-check`, `git diff --check`, `verify-required` y conversaciones sobre el HEAD de esta transición. El squash queda ligado a ese SHA y se confirma con `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit`. FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Hallazgo de la ronda 2
 

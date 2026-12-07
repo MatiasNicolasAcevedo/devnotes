@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-112](tasks/T-112-line-cut.md) · Ctrl+X sin selección corta la línea |
-| Estado | `in_review` |
-| Siguiente acción | Cierre independiente de la [corrección excepcional de H3](tasks/T-112-line-cut.md#checkpoint-vigente). |
+| Estado | `mergeable` |
+| Siguiente acción | Tras confirmar el squash de la PR #117 y su despliegue, aceptación de S-119 por el dueño. |
 | Rama / PR | `codex/t-112-line-cut` · [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117). Corrección `979b936` sobre `main` `5b973ae` |
 
 Modo `FRONTERA_CONTINUA`. [T-111](tasks/T-111-ai-tool-in-toolbar.md#cierre-y-siguiente-tarea) quedó `done` tras el [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116) MERGED. T-112 es la última tarea de [S-119](specs/S-119-editor-ergonomics.md).
@@ -37,11 +37,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera reviewer independiente para el cierre excepcional de H3 de T-112 en MatiasNicolasAcevedo/devnotes. Sesión nueva, distinta de la autora.
+Dueño de DevNotes, aceptación de S-119 (T-111 y T-112) en MatiasNicolasAcevedo/devnotes. Sesión nueva.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md, docs/agents/reviewer.md, el checkpoint de docs/tasks/T-112-line-cut.md, L3 y AC-06 de docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
-PRECONDICIÓN: ejecutá git fetch origin main codex/t-112-line-cut y gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup. Comprobá OPEN, listo, base main en 5b973ae01d73f4a5466d9ab30de7b8aaa1af6455, headRefOid igual a git rev-parse origin/codex/t-112-line-cut y verify-required SUCCESS para ese HEAD. Comprobá que git rev-parse origin/codex/t-112-line-cut^ devuelve 979b9366d99349579af679306fe7d1c679086075 y que el último commit solo toca documentación. Si cambia la base o el código, comprobá el nuevo diff antes de decidir.
-ACCIÓN: 1) Revisá git show 979b9366d99349579af679306fe7d1c679086075 y el gate documentado. Usá la evidencia de la segunda ronda para H1, H2 y las cuatro variantes. 2) Desde client/, corré npx vitest run src/features/notes/editor/NoteEditor.test.tsx -t 'pega en el cursor visible'. Desde la raíz en Git Bash, corré STARTER_E2E_PROJECT=starter-e2e-t112-h3-review bash scripts/e2e.sh --grep 'line cut: Ctrl[+]X without a selection' --project desktop. Comprobá el cursor en A y el orden B, A, C antes y después de recargar. 3) Si aprueba, publicá la transición documental a mergeable con el prompt de aceptación de S-119 para el dueño. Comprobá conversaciones bloqueantes resueltas y verify-required verde del nuevo HEAD. Publicá el veredicto ligado a HEAD y base, hacé squash ligado a ese HEAD sin bypass y verificá MERGED, mergedAt y mergeCommit.oid con gh pr view 117 y --repo explícito. Si un criterio falla, registrá el paso, lo esperado y lo observado para el dueño.
-GATE: comprobá el gate diario registrado, repetí los dos dirigidos de H3 y corré docs-check y diff-check desde un checkout limpio del HEAD a integrar. FULL y STARTER están diferidos.
-SALIDA: veredicto independiente con MERGED confirmado o bloqueo concreto. Terminá con el prompt de la sesión siguiente en STATUS y completo en la respuesta final, según el protocolo de cierre.
+LEER: docs/STATUS.md, docs/specs/S-119-editor-ergonomics.md y docs/tasks/T-112-line-cut.md.
+PRECONDICIÓN: gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit muestra MERGED, con mergedAt y mergeCommit.oid válidos, y Render desplegó ese commit de main.
+ACCIÓN: 1) En escritorio y en el teléfono, seleccionar texto en una nota: nada se mueve y «✦ Consultar con IA» se habilita en la barra. 2) Con el cursor en una fila sin selección, Ctrl+X la quita, Ctrl+V la reinserta y Ctrl+Z deshace. 3) Confirmar la aceptación o describir el ajuste. La próxima rama habilitada concilia T-112 como done.
+SALIDA: aceptación de S-119 o lista de ajustes para frontera planner.
 ```
