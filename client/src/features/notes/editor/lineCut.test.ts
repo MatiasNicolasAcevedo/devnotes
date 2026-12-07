@@ -16,7 +16,7 @@ afterEach(() => editor.destroy())
 
 function block(type: string, text: string) {
   const { schema } = editor
-  return schema.node(type, null, text ? schema.text(text) : null)
+  return schema.node(type, null, text ? schema.text(text) : undefined)
 }
 
 function list(type: string, ...rows: string[]) {
