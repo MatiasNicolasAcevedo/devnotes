@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-111](tasks/T-111-ai-tool-in-toolbar.md) · «✦ Consultar con IA» en la barra, sin mover el editor |
-| Estado | `in_review` |
-| Siguiente acción | El dueño acepta y cierra el PR tras la corrección excepcional de H2. H1 cerrado. [Checkpoint](tasks/T-111-ai-tool-in-toolbar.md#checkpoint-vigente) |
+| Estado | `mergeable` |
+| Siguiente acción | H2 aceptado y H1 cerrado. Confirmar CI de la transición, publicar el veredicto y hacer squash del HEAD aprobado. [Checkpoint](tasks/T-111-ai-tool-in-toolbar.md#checkpoint-vigente) |
 | Rama / PR | `codex/t-111-ai-tool-in-toolbar` · [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116). Corrección `d6c03eb` sobre `main` `d288f72` |
 
 Modo `FRONTERA_CONTINUA`. [T-110](tasks/T-110-refresh-product-videos.md#cierre-y-siguiente-tarea) quedó done tras el [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114) MERGED (squash `5d9d219`). S-119, del 2026-12-05, tiene dos tareas solo de cliente. [T-111](tasks/T-111-ai-tool-in-toolbar.md) evita que el editor salte al seleccionar. [T-112](tasks/T-112-line-cut.md) corta la fila con Ctrl+X sin selección y espera el MERGED de T-111. [Cola](BACKLOG.md#siguientes--editor-sin-saltos-y-corte-de-línea-s-119-i10--m11).
@@ -37,11 +37,11 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como dueño para el cierre de T-111 en MatiasNicolasAcevedo/devnotes. Sesión nueva, distinta de la implementación excepcional.
+Actuá como frontera implementer de T-112 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/AUTONOMY.md, docs/agents/merger.md, el checkpoint de docs/tasks/T-111-ai-tool-in-toolbar.md y R5 de docs/specs/S-119-editor-ergonomics.md.
-PRECONDICIÓN: gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,mergeStateStatus,statusCheckRollup muestra OPEN, listo, base main en d288f72f9802b5e8c548532897a7f2257443512f, HEAD apto para merge y verify-required en SUCCESS. Confirmá HEAD y base con git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar refs/heads/main. Verificá que el HEAD solo agregue documentación al commit probado d6c03eb17b3ee1eb645d8f373e05770fe74f2081. Si GitHub ya muestra MERGED, pasá a la confirmación del punto 3.
-ACCIÓN: 1) Aceptá H2 con la evidencia del mismo aviso al pasar de 260 a 300 px y confirmá que no queden conversaciones bloqueantes. Conservá H1 cerrado. 2) Registrá el veredicto ligado al HEAD y la base, y hacé el squash con gh pr merge 116 --repo MatiasNicolasAcevedo/devnotes --squash --delete-branch --match-head-commit seguido del SHA aprobado. Cualquier transición documental que publiques requiere verify-required verde sobre el nuevo HEAD antes del squash. 3) Confirmá gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit. T-112 espera MERGED con fecha y OID válidos.
-GATE: comprobá el gate diario registrado y la CI del HEAD que integrás. FULL y STARTER quedan DIFERIDOS POR EL DUEÑO.
-SALIDA: MERGED confirmado con fecha y OID, seguido del prompt completo de frontera implementer de T-112 que figura en la tarea. Si el merge queda bloqueado, registrá la causa y el prompt de retoma de este PR.
+LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/tasks/T-112-line-cut.md, docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
+PRECONDICIÓN: gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit muestra MERGED, con mergedAt y mergeCommit.oid válidos. Si no se cumple, informar el estado real y entregar el prompt corregido.
+ACCIÓN: 1) Crear codex/t-112-line-cut desde main actualizado. 2) Primer commit: conciliar T-111 como done con la respuesta de gh, pasar T-112 a in_progress y actualizar BACKLOG y STATUS. 3) Seguir los pasos de T-112: rojo del E2E «line cut:», función pura lineCut con sus unitarios, extensión en noteExtensions y gate diario. 4) Publicar el PR y registrar SHA y comandos con exit en el checkpoint.
+GATE: diario (dirigidos, E2E filtrado, docs-check). FULL y STARTER están diferidos: no ejecutarlos sin orden expresa del dueño.
+SALIDA: PR de T-112 abierto con gate diario verde. Terminar con el prompt del reviewer en STATUS y completo en la respuesta final.
 ```

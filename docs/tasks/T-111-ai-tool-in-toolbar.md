@@ -1,6 +1,6 @@
 ---
 id: T-111
-status: in_review
+status: mergeable
 priority: P1
 size: S
 milestone: M11
@@ -78,6 +78,21 @@ Archivos previstos:
 `demo-tour.spec.ts` busca el botón por el mismo nombre accesible. No se corre: es producción de medios, no parte del gate. Si el E2E de un patrón supera el presupuesto, acotar el patrón y registrar la duración.
 
 ## Checkpoint vigente
+
+**2026-12-07 · Aceptación del dueño.** Sesión distinta de la implementación excepcional, en Codex desktop (GPT-6, variante y esfuerzo no expuestos), con PowerShell, Git y GitHub CLI.
+
+H2 aceptado según R5. A 375 × 812, la regresión verifica que el mismo aviso sigue abierto y por encima de la barra con el teclado simulado de 260 a 300 px. El centro de «Párrafo» recibe el toque y «Cerrar» oculta el aviso. El cierre automático a los 6 s se conserva. H1 sigue cerrado. [Evidencia de la corrección](#evidencia-de-la-corrección-excepcional-de-h2) · [Segunda revisión](#evidencia-de-la-segunda-revisión)
+
+| Verificación | Comando | Exit | Resultado |
+|---|---|---|---|
+| PR, referencias y CI de entrega | `gh pr view 116 --repo MatiasNicolasAcevedo/devnotes`, `git ls-remote origin refs/heads/codex/t-111-ai-tool-in-toolbar refs/heads/main`, `gh run view 47865736006 --repo MatiasNicolasAcevedo/devnotes` | 0 / 0 / 0 | PR abierto, listo y `CLEAN`. HEAD `2eee5730de529c85f3d04e34f1eaf6aed996e84b`, base `main` `d288f72f9802b5e8c548532897a7f2257443512f` y `verify-required` en `SUCCESS` |
+| Alcance | `git merge-base --is-ancestor d6c03eb17b3ee1eb645d8f373e05770fe74f2081 2eee5730de529c85f3d04e34f1eaf6aed996e84b`, `git diff --name-status d6c03eb..2eee573` y `git diff --check d6c03eb..2eee573` | 0 / 0 / 0 | Solo documentación desde las fuentes probadas de `d6c03eb`; esta transición también es documental |
+| Conversaciones | `gh api graphql` para `reviewThreads` y `gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json comments,reviews` | 0 / 0 | Cero hilos de revisión. Los hallazgos de las rondas se cierran con la evidencia de H1 y H2 |
+| Gate diario registrado | Comandos y salidas de la [corrección de H2](#evidencia-de-la-corrección-excepcional-de-h2) | 0 en las pruebas de entrega | 19 de componente, tipos, lint y formato, 6 E2E móvil, 5 desktop, docs-check del árbol publicado y diff |
+
+Pendiente publicar el veredicto `APROBADO` en el [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116) ligado al SHA de esta transición y a la base, después de confirmar su `verify-required`. Sigue el squash ligado a ese HEAD y la confirmación de `MERGED` con fecha y OID. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+
+## Evidencia de la corrección excepcional de H2
 
 **2026-12-07 · Corrección excepcional de H2.** Frontera implementer en Codex desktop (GPT-6, variante y esfuerzo no expuestos), con PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0 y Docker Linux. El dueño autorizó aplicar el arreglo en esta sesión y se reservó la aceptación y el squash en una sesión distinta. [Decisión vigente](../AUTONOMY.md#modo-y-decisiones-vigentes)
 
@@ -201,7 +216,7 @@ En esta entrega se midió la disposición con E2E. La comprobación visual a 128
 | Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
 | 2026-12-07 / `0a81696` | H1. La herramienta de IA hacía saltar las acciones de guardado a una segunda fila a ciertos anchos | Reducir el espacio horizontal entre controles en los tramos del hallazgo y ocultar el divisor en el tramo más angosto de la barra en línea | E2E piloto rojo en `433f408` (exit 1), verde en `0a81696` (exit 0) y confirmado por el reviewer en `e36be67`. [Evidencia](#evidencia-de-la-corrección-de-h1) |
-| 2026-12-07 / `d6c03eb` | H2. El aviso conservaba la posición inicial cuando el teclado movía la barra | Medir la barra con cada cambio de inset mientras el aviso esté abierto | E2E móvil rojo en `e36be67` y verde en `d6c03eb`. [Evidencia](#checkpoint-vigente) |
+| 2026-12-07 / `d6c03eb` | H2. El aviso conservaba la posición inicial cuando el teclado movía la barra | Medir la barra con cada cambio de inset mientras el aviso esté abierto | E2E móvil rojo en `e36be67` y verde en `d6c03eb`. [Evidencia](#evidencia-de-la-corrección-excepcional-de-h2) |
 
 ## Prompts de salida
 
