@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-112](tasks/T-112-line-cut.md) · Ctrl+X sin selección corta la línea |
-| Estado | `in_review` |
-| Siguiente acción | Segunda revisión independiente de T-112, con [H1 y H2 corregidos](tasks/T-112-line-cut.md#checkpoint-vigente). |
-| Rama / PR | `codex/t-112-line-cut` · [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117). Fuentes `0de4be8` sobre `main` `5b973ae` |
+| Estado | `changes_requested` |
+| Siguiente acción | Decisión del dueño sobre [H3 y el cierre de la ronda 2](tasks/T-112-line-cut.md#hallazgo-de-la-ronda-2). |
+| Rama / PR | `codex/t-112-line-cut` · [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117). HEAD revisado `9443f2c` sobre `main` `5b973ae` |
 
 Modo `FRONTERA_CONTINUA`. [T-111](tasks/T-111-ai-tool-in-toolbar.md#cierre-y-siguiente-tarea) quedó `done` tras el [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116) MERGED. T-112 es la última tarea de [S-119](specs/S-119-editor-ergonomics.md).
 
@@ -37,11 +37,11 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera reviewer de la ronda 2 de 2 de T-112 en MatiasNicolasAcevedo/devnotes. Sesión nueva, distinta de las implementadoras y de la primera revisión.
+Dueño de DevNotes o frontera planner designado por el dueño, cierre de la ronda 2 de 2 de T-112 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
 
 LEER: AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/tasks/T-112-line-cut.md, docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
-PRECONDICIÓN: ejecutá git fetch origin main codex/t-112-line-cut y gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup. Comprobá OPEN, listo, base main en 5b973ae01d73f4a5466d9ab30de7b8aaa1af6455 y verify-required en SUCCESS. headRefOid debe coincidir con git rev-parse origin/codex/t-112-line-cut. Su padre directo debe ser 0de4be8c69ea79a03ee36957293efcf9a2846e38 y el diff contra ese padre debe contener solo docs/STATUS.md y docs/tasks/T-112-line-cut.md. Si cambió el estado, informá el dato real y actualizá el prompt.
-ACCIÓN: 1) Revisá el diff publicado contra L1-L6, AC-06 y AC-07, con foco en H1 y H2. 2) Repetí lineCut.test.ts, NoteEditor.test.tsx, el typecheck y el E2E desktop «line cut:». Verificá los dos Ctrl+Z con el cursor original, los saltos mixtos con fila vacía y las guardias de portapapeles y solo lectura. 3) Verificá lista, casilla, bloque de código y única fila con pegado posterior. 4) Si aprobás, seguí el protocolo reviewer: publicá la transición a mergeable con el prompt de aceptación de S-119 para el dueño, esperá CI del nuevo HEAD, hacé squash ligado a ese SHA y confirmá MERGED con state, mergedAt y mergeCommit.oid. Si quedan hallazgos, devolvelos al dueño o frontera con evidencia y condición de cierre.
+PRECONDICIÓN: ejecutá git fetch origin main codex/t-112-line-cut y gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup. Comprobá OPEN, listo, base main en 5b973ae01d73f4a5466d9ab30de7b8aaa1af6455 y headRefOid igual a git rev-parse origin/codex/t-112-line-cut. Comprobá con git show origin/codex/t-112-line-cut:docs/tasks/T-112-line-cut.md que ese HEAD contiene el checkpoint changes_requested con H3. Si cambió el estado, informá el dato real y actualizá el prompt.
+ACCIÓN: 1) Confirmá H3: después del segundo Ctrl+X, Ctrl+Home y Ctrl+V dejaron A, B, C en dos corridas Chromium, cuando AC-06 exige B, A, C antes y después de recargar. H1, H2 y las cuatro variantes de corte y pegado están verificados. 2) Como se agotaron las dos rondas, ¿autorizás una corrección excepcional de H3 en el mismo PR, con cierre independiente designado por el dueño? 3) Si la autorizás, el contrato debe distinguir una falta de sincronización de la prueba de un pegado incorrecto con el cursor ya en A, conservar el teclado y el portapapeles reales y demostrar AC-06 de punta a punta sin bajar assertions, retries ni deadlines. Exigí gate diario y verify-required sobre el HEAD que se vaya a integrar.
 GATE: diario (dirigidos, E2E filtrado, docs-check). FULL y STARTER están diferidos.
-SALIDA: veredicto APROBADO con MERGED confirmado, o hallazgos de la ronda 2. Terminá con el prompt de la sesión siguiente en STATUS y completo en la respuesta final.
+SALIDA: decisión registrada del dueño, con alcance y condición de cierre si autoriza, o PR abierto en changes_requested. Terminá con el prompt de la sesión siguiente en STATUS y completo en la respuesta final.
 ```

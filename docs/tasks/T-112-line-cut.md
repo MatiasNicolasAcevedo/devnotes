@@ -1,6 +1,6 @@
 ---
 id: T-112
-status: in_review
+status: changes_requested
 priority: P2
 size: S
 milestone: M11
@@ -77,22 +77,26 @@ Archivos previstos:
 
 ## Checkpoint vigente
 
-**2026-12-07 · H1 y H2 corregidos. Sigue la ronda 2 de 2.** Frontera implementer en Codex desktop (GPT-6, variante y esfuerzo no expuestos), en una sesión distinta de la revisora. PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0, Docker Desktop y Chromium vía Playwright. Impacto en la edición de notas: historial de corte y conservación de filas en bloques de código con saltos mixtos.
+**2026-12-07 · Ronda 2 de 2. CAMBIOS REQUERIDOS por H3.** Frontera reviewer independiente en Codex Desktop (GPT-6, variante y esfuerzo no expuestos). PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0, Docker Desktop, Vitest y Chromium vía Playwright. Impacto en edición de notas: el flujo de mover una fila con el teclado puede pegar en otra posición.
 
-El [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117) partió de `991e57a4321de590da8e5016e971a92ea2cc6441` sobre `main` `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`. Las regresiones rojas están en `8077b63190731f81b0f5d63434ff61aa26a227f5` y las fuentes verificadas en `0de4be8c69ea79a03ee36957293efcf9a2846e38`. El commit que publica este checkpoint solo cambia esta tarea y STATUS.
+El [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117) estaba OPEN y listo en `9443f2c7f7f78c0fe99e9c1cbe0f679026e0f91c`, sobre `main` `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`. Su HEAD coincidió con la rama remota y su padre directo `0de4be8c69ea79a03ee36957293efcf9a2846e38` solo difiere en STATUS y esta tarea. El diff publicado se revisó contra L1–L6, AC-06 y AC-07 desde un worktree aislado.
 
-| Verificación | Comando | Exit | Resultado |
-|---|---|---|---|
-| Precondición remota | `git fetch origin main codex/t-112-line-cut` y `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,headRefOid,statusCheckRollup` | 0 / 0 | OPEN, listo, base `main`, HEAD remoto y local `991e57a`, descendiente de `0cb46b8`. `verify-required` en SUCCESS. La primera consulta `gh` en el sandbox no accedió a GitHub (exit 1), la consulta autorizada pasó |
-| Unitarios y componente, rojo y verde | `npx vitest run src/features/notes/editor/lineCut.test.ts src/features/notes/editor/NoteEditor.test.tsx` en `client/` | 1 / 0 | 2 regresiones rojas y 40 casos existentes verdes. Con el arreglo, 42 verdes, incluidos cortes consecutivos, selección, solo lectura y fallos de portapapeles |
-| Tipos, lint y formato | `npx tsc -b`, `npm run lint` y `npm run format:check` en `client/` | 0 / 0 / 0 | Verdes, con cero warnings de lint |
-| Chromium desktop, rojo H1 | `STARTER_E2E_PROJECT=starter-e2e-t112-r2-red-64e1 bash scripts/e2e.sh --grep "line cut: typing" --project desktop` | 1 | El primer Ctrl+Z falló en la aserción de `uno\ntres`, tras verificar `uno\nXtres` y el portapapeles `dos\n` |
-| Chromium desktop, verde | `STARTER_E2E_PROJECT=starter-e2e-t112-r2-green-64e1 bash scripts/e2e.sh --grep "line cut:\|multiline clipboard\|notes editor:" --project desktop` | 0 | 5 pruebas verdes, incluida H1 con los dos Ctrl+Z y el cursor original. Verificación por label: cero contenedores, redes y volúmenes en ambos proyectos |
-| Documentos y diff | `node scripts/docs-check.mjs` y `git diff --check origin/main...HEAD` en la raíz del árbol versionado | 0 / 0 | `docs-check` del checkout principal dio exit 1 por `trailer/CLAUDE.md`, ajeno y sin seguimiento. La verificación sobre una copia del árbol versionado pasó (183 Markdown y 107 tareas) |
-| Perfil del diff | `bash scripts/verify.sh --policy origin/main` | 0 | Perfil `APPLICATION`, política `FULL` informativa |
-| CI | `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,headRefOid,statusCheckRollup` | — | Verificar `verify-required` del HEAD que publica este checkpoint antes de entregar la segunda revisión |
+| Verificación | Comando y exit | Resultado |
+|---|---|---|
+| HEAD, base y CI de entrada | `git fetch origin main codex/t-112-line-cut` y `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup` (0 / 0) | OPEN, listo, `verify-required` SUCCESS. Padre directo y diff documental comprobados con `git rev-parse` y `git diff --name-only` (0 / 0) |
+| Unitario, componente y guardias | `npx vitest run src/features/notes/editor/lineCut.test.ts src/features/notes/editor/NoteEditor.test.tsx` (0) | 42 verdes, incluidos H2 con la fila vacía preservada, selección no vacía, solo lectura, portapapeles ausente y error de escritura |
+| Tipos, lint y formato | `npx tsc -b`, `npm run lint` y `npm run format:check` (0 / 0 / 0) | Verdes, lint con cero warnings |
+| Chromium desktop | `bash scripts/e2e.sh --grep 'line cut:\|multiline clipboard\|notes editor:' --project desktop` en `starter-e2e-t112-review-r2-dc83` y `starter-e2e-t112-review-retry-dc83` (1 / 1) | 4 de 5 verdes en ambas corridas. H1 pasó con los dos Ctrl+Z y el cursor original. AC-06 falló en el orden inmediatamente después de pegar. Cero contenedores, redes y volúmenes con los dos labels |
+| Variantes con teclado y portapapeles | `STARTER_E2E_PROJECT=starter-e2e-t112-review-extra-dc83 bash scripts/e2e.sh --grep 'line cut review:' --project desktop` (0) | Prueba temporal de revisión en Chromium: corte y pegado de viñeta, casilla marcada, línea de código y única fila. La casilla vecina conservó su marca y cortar la única fila dejó un párrafo vacío editable. Cleanup por label confirmado |
+| Diagnóstico de cursor | `STARTER_E2E_PROJECT=starter-e2e-t112-review-cursor-dc83 bash scripts/e2e.sh --grep 'line cut review: observes selection' --project desktop` (0) | Con instrumentación adicional tras el segundo corte, los 12 intentos pegaron al comienzo de A. Al evento `paste`, tanto el cursor DOM como el del editor estaban en A en la columna 0. Cuatro de esos intentos comprobaron explícitamente esa posición antes de pegar |
+| Posición al pegar en una copia instrumentada de AC-06 | `bash scripts/e2e.sh --grep 'line cut check: exact AC-06' --project desktop` en `starter-e2e-t112-review-ac06-dc83` y `starter-e2e-t112-review-ac06b-dc83` (1 / 1) | En la segunda corrida, el evento `selectionchange` vio el cursor DOM en A y el del editor todavía en C. Para `paste`, ambos estaban al inicio de A y la aserción `B, A, C` pasó. La primera corrida perdió la observación con la recarga y la segunda no pudo comprobarla por un error de alcance del script temporal. Estos diagnósticos no identifican el cursor de las dos corridas publicadas que dieron rojo |
+| Documentos, diff y perfil | `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` (0 / 0 / 0) | 183 Markdown, 107 tareas. Perfil `APPLICATION`, política `FULL` informativa |
 
-FULL/STARTER: DIFERIDO POR EL DUEÑO. Pendiente la revisión independiente del PR #117.
+FULL/STARTER: DIFERIDO POR EL DUEÑO. Pendiente la decisión del dueño sobre la corrección excepcional de H3 y su cierre.
+
+## Hallazgo de la ronda 2
+
+- **H3 · P2 · L3 / AC-06.** En Chromium, con `A, B, C`, el primer Ctrl+X quitó B y copió `B\n`. Ctrl+Z restauró el documento y el cursor en B. El segundo Ctrl+X volvió a dejar `A, C`. Después de Ctrl+Home y Ctrl+V, ambas corridas obtuvieron `A, B, C` en lugar de `B, A, C` en [la aserción previa al guardado](../../e2e/tests/editor-ergonomics.spec.ts#L137). El E2E publicado pulsa Ctrl+V inmediatamente después de Ctrl+Home y no registra la posición en ese punto. **Cierre:** comprobar la posición al inicio de A antes de pegar, corregir el producto si el pegado usa otra posición y dejar verde el recorrido completo, con `B, A, C` antes y después de recargar. Conservar teclado y portapapeles reales, assertions, retries y deadlines.
 
 ## Hallazgos de la ronda 1
 
