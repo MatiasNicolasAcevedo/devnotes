@@ -1,10 +1,12 @@
 import { Extension, type Editor } from '@tiptap/core'
+import { closeHistory } from '@tiptap/pm/history'
 import { Plugin, TextSelection } from '@tiptap/pm/state'
 import { Link } from './link'
 import { Reference } from './reference'
 import { Separator } from './separator'
 import { freeNoteExtensions } from './freeNoteContent'
 import { applyFormat } from './freeNoteFormatting'
+import { lineCut } from './lineCut'
 
 const blockShortcuts = Extension.create({
   name: 'noteBlockShortcuts',
@@ -44,6 +46,41 @@ const unmarkedReferences = Extension.create({
   },
 })
 
+const lineCutMeta = 'noteLineCut'
+
+const lineCutExtension = Extension.create({
+  name: lineCutMeta,
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        appendTransaction(transactions, _previous, state) {
+          // Separa también la edición siguiente, sin otro cambio de documento.
+          return transactions.some((transaction) => transaction.getMeta(lineCutMeta))
+            ? closeHistory(state.tr)
+            : null
+        },
+        props: {
+          handleDOMEvents: {
+            cut(view, event) {
+              if (!view.editable || !event.clipboardData) return false
+              const cut = lineCut(view.state)
+              if (!cut) return false
+              try {
+                event.clipboardData.setData('text/plain', cut.text)
+              } catch {
+                return false
+              }
+              event.preventDefault()
+              view.dispatch(cut.tr.setMeta(lineCutMeta, true))
+              return true
+            },
+          },
+        },
+      }),
+    ]
+  },
+})
+
 export const noteExtensions = [
   ...freeNoteExtensions,
   Separator.extend({ group: 'block' }),
@@ -51,6 +88,7 @@ export const noteExtensions = [
   Link,
   blockShortcuts,
   unmarkedReferences,
+  lineCutExtension,
 ]
 
 export function insertSeparator(editor: Editor) {

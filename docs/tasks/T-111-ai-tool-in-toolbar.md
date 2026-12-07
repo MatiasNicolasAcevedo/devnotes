@@ -1,6 +1,6 @@
 ---
 id: T-111
-status: mergeable
+status: done
 priority: P1
 size: S
 milestone: M11
@@ -90,7 +90,7 @@ H2 aceptado según R5. A 375 × 812, la regresión verifica que el mismo aviso s
 | Conversaciones | `gh api graphql` para `reviewThreads` y `gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json comments,reviews` | 0 / 0 | Cero hilos de revisión. Los hallazgos de las rondas se cierran con la evidencia de H1 y H2 |
 | Gate diario registrado | Comandos y salidas de la [corrección de H2](#evidencia-de-la-corrección-excepcional-de-h2) | 0 en las pruebas de entrega | 19 de componente, tipos, lint y formato, 6 E2E móvil, 5 desktop, docs-check del árbol publicado y diff |
 
-Pendiente publicar el veredicto `APROBADO` en el [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116) ligado al SHA de esta transición y a la base, después de confirmar su `verify-required`. Sigue el squash ligado a ese HEAD y la confirmación de `MERGED` con fecha y OID. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+El [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116) quedó `MERGED`. [Consulta de conciliación y siguiente tarea](#cierre-y-siguiente-tarea). FULL/STARTER: DIFERIDO POR EL DUEÑO.
 
 ## Evidencia de la corrección excepcional de H2
 
@@ -246,4 +246,4 @@ SALIDA: PR de T-112 abierto con gate diario verde. Terminar con el prompt del re
 
 ## Cierre y siguiente tarea
 
-No pasa a done hasta comprobar el MERGED. El implementer de T-112 concilia esta tarea en el primer commit de su rama y la pasa de `draft` a en curso.
+Conciliación del 2026-12-07. `gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` (exit 0) devolvió `MERGED`, `mergedAt` `2026-12-07T20:02:59Z` y `mergeCommit.oid` `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`. El squash está en `origin/main`. [T-112](T-112-line-cut.md) pasa a `in_progress` en este commit.

@@ -99,6 +99,84 @@ test('compact writing header: keeps the editor visible under the note tabs', asy
   }
 });
 
+test('line cut: Ctrl+X without a selection cuts the current line', async ({ page, context, identity, isMobile }) => {
+  test.skip(isMobile, 'Exercises desktop keyboard and clipboard');
+  await login(page, identity);
+  const editor = await createTab(page, 'Nota para cortar una línea');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate(() => navigator.clipboard.writeText('Texto anterior'));
+  await editor.click();
+  await page.keyboard.type('A');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('B');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('C');
+  const paragraphs = editor.locator(':scope > p');
+  await expect(paragraphs).toHaveText(['A', 'B', 'C']);
+  await page.keyboard.press('ArrowUp');
+  expect(await caret(editor)).toEqual(['B', 1]);
+  await editor.evaluate(element => {
+    element.addEventListener('cut', event => {
+      element.setAttribute('data-test-cut', String(event.isTrusted));
+    }, { capture: true, once: true });
+  });
+
+  await page.keyboard.press('Control+X');
+  await expect(editor).toHaveAttribute('data-test-cut', 'true');
+  await expect(paragraphs).toHaveText(['A', 'C']);
+  expect(await caret(editor)).toEqual(['C', 0]);
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe('B\n');
+
+  await page.keyboard.press('Control+Z');
+  await expect(paragraphs).toHaveText(['A', 'B', 'C']);
+  expect(await caret(editor)).toEqual(['B', 1]);
+  await page.keyboard.press('Control+X');
+  await expect(paragraphs).toHaveText(['A', 'C']);
+  await page.keyboard.press('Control+Home');
+  await expect.poll(() => paragraphs.first().evaluate(paragraph => {
+    const selection = window.getSelection();
+    return Boolean(selection?.isCollapsed && selection.anchorOffset === 0 &&
+      selection.anchorNode && paragraph.contains(selection.anchorNode));
+  }), { message: 'Ctrl+Home placed the caret at the start of A' }).toBe(true);
+  await page.keyboard.press('Control+V');
+  await expect(paragraphs).toHaveText(['B', 'A', 'C']);
+  await expect(savedIndicator(page)).toBeVisible();
+  await page.reload();
+  await expect(paragraphs).toHaveText(['B', 'A', 'C']);
+});
+
+test('line cut: typing immediately after cutting code undoes separately', async ({ page, context, identity, isMobile }) => {
+  test.skip(isMobile, 'Exercises desktop keyboard and clipboard');
+  await login(page, identity);
+  const editor = await createTab(page, 'Nota para deshacer un corte de código');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await editor.click();
+  await page.getByRole('button', { name: 'Bloque de código', exact: true }).click();
+  await page.keyboard.type('uno');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('dos');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('tres');
+  const code = editor.locator('code');
+  await expect.poll(() => code.textContent()).toBe('uno\ndos\ntres');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => caret(editor)).toEqual(['uno\ndos\ntres', 5]);
+
+  await page.keyboard.press('Control+X');
+  await page.keyboard.type('X');
+  await expect.poll(() => code.textContent()).toBe('uno\nXtres');
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe('dos\n');
+
+  await page.keyboard.press('Control+Z');
+  await expect.poll(() => code.textContent()).toBe('uno\ntres');
+  expect(await caret(editor)).toEqual(['uno\ntres', 4]);
+  await page.keyboard.press('Control+Z');
+  await expect.poll(() => code.textContent()).toBe('uno\ndos\ntres');
+  expect(await caret(editor)).toEqual(['uno\ndos\ntres', 5]);
+});
+
 test('multiline clipboard, persistence, scroll focus and compact layout', async ({ page, context, identity, isMobile }) => {
   await login(page, identity);
   const editor = await createTab(page, 'Nota de ergonomía');

@@ -152,6 +152,44 @@ it.each([
   },
 )
 
+it('pega en el cursor visible aunque el editor todavía conserve la posición anterior', async () => {
+  const onEditorReady = vi.fn<(editor: Editor | null) => void>()
+  renderEditor({
+    onEditorReady,
+    initialContent: {
+      type: 'doc',
+      content: ['A', 'C'].map((text) => ({
+        type: 'paragraph',
+        content: [{ type: 'text', text }],
+      })),
+    },
+  })
+  const textbox = await screen.findByRole('textbox', { name: 'Contenido' })
+  const editor = await waitFor(() => {
+    const instance = onEditorReady.mock.lastCall?.[0]
+    if (!instance) throw new Error('Editor no disponible')
+    return instance
+  })
+  const firstText = within(textbox).getByText('A').firstChild
+  act(() => {
+    textbox.focus()
+    editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 1)
+  })
+
+  // Move the browser caret before ProseMirror receives selectionchange.
+  document.getSelection()?.collapse(firstText, 0)
+  expect(document.getSelection()?.anchorNode).toBe(firstText)
+  expect(document.getSelection()?.anchorOffset).toBe(0)
+  expect(editor.state.selection.$from.parent.textContent).toBe('C')
+  fireEvent.paste(textbox, { clipboardData: { getData: () => 'B\n' } })
+
+  expect([...textbox.querySelectorAll(':scope > p')].map((row) => row.textContent)).toEqual([
+    'B',
+    'A',
+    'C',
+  ])
+})
+
 it('normaliza un enlace e inserta una referencia desde la barra', async () => {
   const text = 'Guía'
   server.use(

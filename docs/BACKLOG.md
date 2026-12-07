@@ -6,7 +6,7 @@ Acción actual en [STATUS](STATUS.md); estado y evidencia en cada tarea. Este í
 
 | Tarea | Resultado | Entrada |
 |---|---|---|
-| [T-111](tasks/T-111-ai-tool-in-toolbar.md) | «✦ Consultar con IA» en la barra; seleccionar no mueve el editor | [T-110](tasks/T-110-refresh-product-videos.md#cierre-y-siguiente-tarea) done tras [PR #114](https://github.com/MatiasNicolasAcevedo/devnotes/pull/114) MERGED (squash `5d9d219`) |
+| [T-112](tasks/T-112-line-cut.md) | Ctrl+X sin selección corta la línea | [T-111](tasks/T-111-ai-tool-in-toolbar.md#cierre-y-siguiente-tarea) done tras el [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116) MERGED (squash `5b973ae`) |
 
 ## Siguientes · Notas en pestañas (S-118, I9 / M10)
 
@@ -27,7 +27,7 @@ Plan del 2026-11-28 sobre `bfd76c2`, aprobado por el dueño en la sesión. [Spec
 
 ## Siguientes · Editor sin saltos y corte de línea (S-119, I10 / M11)
 
-Pedido del dueño del 2026-12-05 sobre `5d9d219`. [Spec](specs/S-119-editor-ergonomics.md). WIP1: T-112 espera el MERGED de T-111.
+Pedido del dueño del 2026-12-05 sobre `5d9d219`. [Spec](specs/S-119-editor-ergonomics.md). T-111 quedó `done` y T-112 está en curso.
 
 | Orden | Tarea / resultado | Espera |
 |---|---|---|
