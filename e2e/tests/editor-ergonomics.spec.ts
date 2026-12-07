@@ -133,6 +133,11 @@ test('line cut: Ctrl+X without a selection cuts the current line', async ({ page
   await page.keyboard.press('Control+X');
   await expect(paragraphs).toHaveText(['A', 'C']);
   await page.keyboard.press('Control+Home');
+  await expect.poll(() => paragraphs.first().evaluate(paragraph => {
+    const selection = window.getSelection();
+    return Boolean(selection?.isCollapsed && selection.anchorOffset === 0 &&
+      selection.anchorNode && paragraph.contains(selection.anchorNode));
+  }), { message: 'Ctrl+Home placed the caret at the start of A' }).toBe(true);
   await page.keyboard.press('Control+V');
   await expect(paragraphs).toHaveText(['B', 'A', 'C']);
   await expect(savedIndicator(page)).toBeVisible();

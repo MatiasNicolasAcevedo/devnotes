@@ -8,6 +8,7 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import TextField from '@mui/material/TextField'
 import { Fragment, Slice } from '@tiptap/pm/model'
+import { TextSelection } from '@tiptap/pm/state'
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react'
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { ConsultAiButton, type SavedExcerptSource } from '../../ai/ConsultAiButton'
@@ -102,7 +103,25 @@ export function NoteEditor({
       handlePaste(view, event) {
         const text = event.clipboardData?.getData('text/plain')
         if (!text) return true
-        const { schema, selection, tr } = view.state
+        const { schema, tr } = view.state
+        const nativeSelection = view.dom.ownerDocument.getSelection()
+        const anchor = nativeSelection?.anchorNode
+        // Native navigation can move the caret before selectionchange updates ProseMirror.
+        if (
+          tr.selection instanceof TextSelection &&
+          tr.selection.empty &&
+          nativeSelection?.isCollapsed &&
+          anchor &&
+          view.dom.contains(anchor) &&
+          view.hasFocus()
+        ) {
+          const position = view.posAtDOM(anchor, nativeSelection.anchorOffset)
+          if (position !== tr.selection.from) {
+            const $caret = tr.doc.resolve(position)
+            if ($caret.parent.inlineContent) tr.setSelection(new TextSelection($caret))
+          }
+        }
+        const { selection } = tr
         if (
           selection.$from.parent.type === schema.nodes.codeBlock &&
           selection.$from.sameParent(selection.$to)
