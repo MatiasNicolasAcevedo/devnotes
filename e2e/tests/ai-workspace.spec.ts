@@ -298,6 +298,52 @@ test('ai workspace: previews saved note fragments before explicit sending', asyn
   expect(turns).toHaveLength(2);
 });
 
+async function expectInlineToolbarHeight(page: Page, pointer: 'fine' | 'coarse', widths: number[]) {
+  const toolbar = page.getByRole('toolbar', { name: 'Herramientas del editor' });
+  await expect(toolbar.getByRole('button', { name: 'Consultar con IA', exact: true })).toBeVisible();
+  expect(await page.evaluate(value => matchMedia(`(pointer: ${value})`).matches, pointer)).toBe(true);
+
+  await page.setViewportSize({ width: 1280, height: 559 });
+  const baseline = (await toolbar.boundingBox())!.height;
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 559 });
+    const height = (await toolbar.boundingBox())!.height;
+    expect.soft(Math.abs(height - baseline), `${pointer} pointer at ${width}px: toolbar height ${height}px vs ${baseline}px`).toBeLessThanOrEqual(0.5);
+
+    if (pointer === 'fine') {
+      const paragraph = (await toolbar.getByRole('button', { name: 'Párrafo', exact: true }).boundingBox())!;
+      for (const name of ['Consultar con IA', 'Más herramientas', 'Copiar nota']) {
+        const button = (await toolbar.getByRole('button', { name, exact: true }).boundingBox())!;
+        expect.soft(Math.abs(button.y - paragraph.y), `${name} shares the Párrafo row at ${width}px`).toBeLessThanOrEqual(0.5);
+      }
+    }
+  }
+}
+
+test('ai workspace: consult tool keeps the inline toolbar on one row', async ({ page, browser, baseURL, identity, isMobile }) => {
+  test.skip(isMobile, 'Checks the inline toolbar in the desktop project');
+  const id = await createFixtureNote(page, identity);
+  const note = `/notes/${id}?space=work`;
+  await page.goto(note);
+  await expectInlineToolbarHeight(page, 'fine', [600, 608, 624, 632, 767, 768, 792, 800, 1280]);
+
+  await page.setViewportSize({ width: 768, height: 559 });
+  const editor = page.getByRole('textbox', { name: 'Contenido' });
+  const lineTop = (await editor.locator('p').first().boundingBox())!.y;
+  const tabsHeight = (await page.getByRole('tablist', { name: 'Notas abiertas' }).boundingBox())!.height;
+  expect.soft(lineTop - tabsHeight, 'first line offset without tabs at 768×559').toBeLessThanOrEqual(110);
+
+  const touchContext = await browser.newContext({ baseURL, hasTouch: true, viewport: { width: 1280, height: 559 } });
+  try {
+    const touchPage = await touchContext.newPage();
+    await interactiveLogin(touchPage, `ai-${identity}`);
+    await touchPage.goto(note);
+    await expectInlineToolbarHeight(touchPage, 'coarse', [936, 960, 983]);
+  } finally {
+    await touchContext.close();
+  }
+});
+
 test('ai workspace: consult tool keeps the editor still', async ({ page, identity, isMobile }) => {
   const turns = aiRequests(page);
   const id = await createFixtureNote(page, identity);
