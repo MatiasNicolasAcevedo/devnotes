@@ -112,6 +112,9 @@ describe('lineCut', () => {
     { code: 'uno\ndos\ntres', offset: 12, cut: 'tres\n', remaining: 'uno\ndos', cursor: 4 },
     { code: '\nuno', offset: 0, cut: '\n', remaining: 'uno', cursor: 0 },
     { code: 'uno\n', offset: 4, cut: '\n', remaining: 'uno', cursor: 0 },
+    { code: 'uno\r\ndos\r\ntres', offset: 6, cut: 'dos\n', remaining: 'uno\r\ntres', cursor: 5 },
+    { code: 'uno\r\ndos', offset: 8, cut: 'dos\n', remaining: 'uno', cursor: 0 },
+    { code: 'uno\rdos', offset: 4, cut: 'dos\n', remaining: 'uno', cursor: 0 },
   ])('cuts a code line at offset $offset in $code', ({ code, offset, cut, remaining, cursor }) => {
     const initial = stateAt([block('codeBlock', code)], 0, offset)
     const { text, tr } = cutAt(initial)

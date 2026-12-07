@@ -5,24 +5,35 @@ import { noteClipboardText } from './noteEditorText'
 
 type LineCut = { text: string; tr: Transaction }
 
+function codeLineAt(code: string, offset: number) {
+  let start = 0
+  let precedingBreak = 0
+  for (const lineBreak of code.matchAll(/\r\n|[\r\n]/g)) {
+    const { index } = lineBreak
+    const after = index + lineBreak[0].length
+    if (offset < after) return { start, end: index, after, precedingBreak }
+    precedingBreak = index
+    start = after
+  }
+  return { start, end: code.length, after: code.length, precedingBreak }
+}
+
 function lineStart($cursor: ResolvedPos) {
   if (!$cursor.parent.type.spec.code) return $cursor.start()
-  const preceding = $cursor.parent.textContent.slice(0, $cursor.parentOffset)
-  return $cursor.start() + preceding.lastIndexOf('\n') + 1
+  return $cursor.start() + codeLineAt($cursor.parent.textContent, $cursor.parentOffset).start
 }
 
 function cutWithinCode(state: EditorState, $cursor: ResolvedPos): LineCut | null {
   const code = $cursor.parent.textContent
-  const start = lineStart($cursor)
-  const lineBreak = code.indexOf('\n', $cursor.parentOffset)
-  if (start === $cursor.start() && lineBreak === -1) return null
+  const { start, end, after, precedingBreak } = codeLineAt(code, $cursor.parentOffset)
+  const hasFollowingBreak = end !== after
+  if (start === 0 && !hasFollowingBreak) return null
 
-  const end = lineBreak === -1 ? $cursor.end() : $cursor.start() + lineBreak
-  const text = code.slice(start - $cursor.start(), end - $cursor.start())
   // Use the following break when there is one, otherwise remove the preceding break.
-  const tr = lineBreak === -1 ? state.tr.delete(start - 1, end) : state.tr.delete(start, end + 1)
-  const cursor = lineBreak === -1 ? lineStart(tr.doc.resolve(start - 1)) : start
-  return { text, tr: tr.setSelection(TextSelection.create(tr.doc, cursor)) }
+  const from = $cursor.start() + (hasFollowingBreak ? start : precedingBreak)
+  const tr = state.tr.delete(from, $cursor.start() + after)
+  const cursor = lineStart(tr.doc.resolve(from))
+  return { text: code.slice(start, end), tr: tr.setSelection(TextSelection.create(tr.doc, cursor)) }
 }
 
 function cutWholeRow(state: EditorState, $cursor: ResolvedPos): LineCut | null {
