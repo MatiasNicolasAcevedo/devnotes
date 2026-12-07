@@ -1,6 +1,6 @@
 ---
 id: T-112
-status: changes_requested
+status: in_review
 priority: P2
 size: S
 milestone: M11
@@ -28,7 +28,7 @@ Habilitada al comprobar el [MERGED de T-111](T-111-ai-tool-in-toolbar.md#cierre-
   - bloque de código: la línea de texto del cursor con un salto adyacente; si es la única, el bloque entero;
   - si el documento quedara vacío, un párrafo vacío.
 - **Portapapeles.** Solo `text/plain`: el texto de la fila según `clipboardTextSerializer`, más `\n`. En un bloque de código, la línea de código más `\n`. Si `event.clipboardData` no existe, no se borra nada y se devuelve `false`.
-- **Transacción.** Una sola, con `setMeta('uiEvent', 'cut')`, `scrollIntoView()` y `closeHistory`, para que cada corte sea su propio paso de deshacer. El cursor queda al comienzo de la fila que ocupó el lugar, o de la nueva última fila si se cortó la última (L4).
+- **Transacción.** Un solo despacho de una transacción de corte con `setMeta('uiEvent', 'cut')` y `scrollIntoView()`. `closeHistory` separa el corte de la edición anterior y una transacción anexada de solo metadatos lo separa de la siguiente. El cursor queda al comienzo de la fila que ocupó el lugar, o de la nueva última fila si se cortó la última (L4).
 - **Condiciones.** Solo actúa con selección vacía (`TextSelection` colapsada) y `view.editable`. Con selección no vacía devuelve `false` y deja actuar a ProseMirror. Los editores de solo lectura no cambian.
 - **Alternativa preautorizada (L6).** Si el rojo demuestra que Chromium no emite `cut` con la selección colapsada, interceptar `Mod-x` en `handleKeyDown`, seleccionar el rango de la fila y dejar que el navegador emita `cut`. Después el mismo plugin aplica el resultado de `lineCut`. Registrar la evidencia en «Correcciones significativas».
 - **Excluye.** El pegado «de fila completa» al estilo VS Code, otros atajos de línea, `navigator.clipboard`, `text/html`, el backend y el aviso visual del atajo.
@@ -77,22 +77,22 @@ Archivos previstos:
 
 ## Checkpoint vigente
 
-**2026-12-07 · Revisión independiente, ronda 1 de 2. CAMBIOS REQUERIDOS.** Frontera reviewer en Codex desktop (GPT-6, variante y esfuerzo no expuestos), en sesión distinta de la autora. PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0, Docker Desktop y Chromium vía Playwright. Impacto revisado: editor y persistencia del contenido editado. La API, los permisos y el formato de datos se conservan.
+**2026-12-07 · H1 y H2 corregidos. Sigue la ronda 2 de 2.** Frontera implementer en Codex desktop (GPT-6, variante y esfuerzo no expuestos), en una sesión distinta de la revisora. PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0, Docker Desktop y Chromium vía Playwright. Impacto en la edición de notas: historial de corte y conservación de filas en bloques de código con saltos mixtos.
 
-HEAD revisado `0cb46b8d9250347e2e6756e95c05097a41ad88e3`, base `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`. Su padre directo es `0a8617bb0fd60f9b0284b9e88ab5f3f5d585725f`. El HEAD modifica solo STATUS y esta tarea respecto del padre. [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117).
+El [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117) partió de `991e57a4321de590da8e5016e971a92ea2cc6441` sobre `main` `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`. Las regresiones rojas están en `8077b63190731f81b0f5d63434ff61aa26a227f5` y las fuentes verificadas en `0de4be8c69ea79a03ee36957293efcf9a2846e38`. El commit que publica este checkpoint solo cambia esta tarea y STATUS.
 
 | Verificación | Comando | Exit | Resultado |
 |---|---|---|---|
-| Precondición remota | `git fetch origin main codex/t-112-line-cut` y `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup` | 0 / 0 | OPEN, listo, base y HEAD publicados coincidentes, `verify-required` en SUCCESS. La primera ejecución en el sandbox falló por escritura en `.git/FETCH_HEAD` (255) y acceso a GitHub (1). La repetición con acceso autorizado pasó |
-| Unitarios y componente | `npx vitest run src/features/notes/editor/lineCut.test.ts src/features/notes/editor/NoteEditor.test.tsx` en `client/` | 0 | 40 pruebas verdes. Incluye selección, solo lectura, ausencia y excepción de escritura en el portapapeles |
+| Precondición remota | `git fetch origin main codex/t-112-line-cut` y `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,headRefOid,statusCheckRollup` | 0 / 0 | OPEN, listo, base `main`, HEAD remoto y local `991e57a`, descendiente de `0cb46b8`. `verify-required` en SUCCESS. La primera consulta `gh` en el sandbox no accedió a GitHub (exit 1), la consulta autorizada pasó |
+| Unitarios y componente, rojo y verde | `npx vitest run src/features/notes/editor/lineCut.test.ts src/features/notes/editor/NoteEditor.test.tsx` en `client/` | 1 / 0 | 2 regresiones rojas y 40 casos existentes verdes. Con el arreglo, 42 verdes, incluidos cortes consecutivos, selección, solo lectura y fallos de portapapeles |
 | Tipos, lint y formato | `npx tsc -b`, `npm run lint` y `npm run format:check` en `client/` | 0 / 0 / 0 | Verdes, con cero warnings de lint |
-| E2E AC-06 | `STARTER_E2E_PROJECT=starter-e2e-t112-review-52eb8 bash scripts/e2e.sh --grep "line cut:" --project desktop` | 0 | Corte real, portapapeles, cursor, deshacer, pegado y recarga |
-| Variantes en Chromium | `STARTER_E2E_PROJECT=starter-e2e-t112-browser-52eb8 bash scripts/e2e.sh --grep "line cut browser:" --project desktop` | 1 | Sonda temporal de revisión. Verdes el corte y pegado de viñeta, casilla marcada y fila única. En código se verificaron el corte y el portapapeles. Falló el aislamiento de deshacer (H1). Ctrl+Home no llevó la sonda al destino esperado |
-| Pegado en código | `STARTER_E2E_PROJECT=starter-e2e-t112-code-52eb8 bash scripts/e2e.sh --grep "line cut browser: middle code line" --project desktop` | 0 | Sonda temporal. Flecha arriba y Home llevaron el cursor al comienzo de `uno`. Ctrl+V produjo `dos\nuno\ntres`. Los tres proyectos quedaron sin contenedores, redes ni volúmenes propios |
-| Regresiones de revisión | `npx vitest run src/features/notes/editor/t112-review-history.test.ts` y `npx vitest run src/features/notes/editor/t112-review-mixed-breaks.test.ts` en `client/` | 1 / 1 | Sondas temporales. H1 agrupó corte y escritura. H2 perdió la fila vecina aun con documento válido para el editor |
-| Documentos, diff y perfil | `node scripts/docs-check.mjs`, `git diff --check origin/main...HEAD`, `bash scripts/verify.sh --policy origin/main` | 0 / 0 / 0 | Checkout aislado del SHA publicado. Perfil `APPLICATION`, política `FULL` informativa |
+| Chromium desktop, rojo H1 | `STARTER_E2E_PROJECT=starter-e2e-t112-r2-red-64e1 bash scripts/e2e.sh --grep "line cut: typing" --project desktop` | 1 | El primer Ctrl+Z falló en la aserción de `uno\ntres`, tras verificar `uno\nXtres` y el portapapeles `dos\n` |
+| Chromium desktop, verde | `STARTER_E2E_PROJECT=starter-e2e-t112-r2-green-64e1 bash scripts/e2e.sh --grep "line cut:\|multiline clipboard\|notes editor:" --project desktop` | 0 | 5 pruebas verdes, incluida H1 con los dos Ctrl+Z y el cursor original. Verificación por label: cero contenedores, redes y volúmenes en ambos proyectos |
+| Documentos y diff | `node scripts/docs-check.mjs` y `git diff --check origin/main...HEAD` en la raíz del árbol versionado | 0 / 0 | `docs-check` del checkout principal dio exit 1 por `trailer/CLAUDE.md`, ajeno y sin seguimiento. La verificación sobre una copia del árbol versionado pasó (183 Markdown y 107 tareas) |
+| Perfil del diff | `bash scripts/verify.sh --policy origin/main` | 0 | Perfil `APPLICATION`, política `FULL` informativa |
+| CI | `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,headRefOid,statusCheckRollup` | — | Verificar `verify-required` del HEAD que publica este checkpoint antes de entregar la segunda revisión |
 
-FULL/STARTER: DIFERIDO POR EL DUEÑO. Sigue la corrección en el mismo PR y una segunda revisión independiente.
+FULL/STARTER: DIFERIDO POR EL DUEÑO. Pendiente la revisión independiente del PR #117.
 
 ## Hallazgos de la ronda 1
 
@@ -106,6 +106,8 @@ FULL/STARTER: DIFERIDO POR EL DUEÑO. Sigue la corrección en el mismo PR y una 
 | 2026-12-07 · `dbb572e` | El E2E rojo observó el evento real y la fila intacta | Manejar `cut` y registrar la extensión. Chromium permitió usar el evento sin seleccionar el texto desde `keydown` | Rojo en `58691d2`, verde de escritorio tras el arreglo |
 | 2026-12-07 · `c624d49` | El fixture llamó a `Schema.node` con `null` como contenido vacío. TypeScript dio exit 2 y el build del E2E se detuvo con exit 1 | Usar `undefined` para el contenido opcional | Tipos y E2E dirigido con exit 0 |
 | 2026-12-07 · `0a8617b` | El pegado en código puede conservar saltos CRLF. El primer cálculo cortaba solo el LF al borrar la última línea | Contar CRLF como un salto y quitarlo completo | Unitarios con LF, CRLF y CR, exit 0 |
+| 2026-12-07 · `0de4be8` (H1) | La escritura adyacente se agrupaba con el corte | Cerrar el grupo justo después del corte con una transacción de solo metadatos anexada al mismo despacho | Vitest y Chromium, rojo en `8077b63`, verde con los dos Ctrl+Z y el cursor original |
+| 2026-12-07 · `0de4be8` (H2) | Al quitar la fila, un CR y un LF que eran saltos separados se juntaban en un CRLF | Completar el CR previo para conservar dos saltos separados y situar el cursor después del primero | Vitest, rojo en `8077b63`, verde con `dos\n` en el portapapeles y `uno\r\n\ntres` en el bloque |
 
 ## Prompts de salida
 

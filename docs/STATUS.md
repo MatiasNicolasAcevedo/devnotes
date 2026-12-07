@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-112](tasks/T-112-line-cut.md) · Ctrl+X sin selección corta la línea |
-| Estado | `changes_requested` |
-| Siguiente acción | Corregir [H1 y H2](tasks/T-112-line-cut.md#hallazgos-de-la-ronda-1) en el mismo PR. |
-| Rama / PR | `codex/t-112-line-cut` · [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117). HEAD revisado `0cb46b8` sobre `main` `5b973ae` |
+| Estado | `in_review` |
+| Siguiente acción | Segunda revisión independiente de T-112, con [H1 y H2 corregidos](tasks/T-112-line-cut.md#checkpoint-vigente). |
+| Rama / PR | `codex/t-112-line-cut` · [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117). Fuentes `0de4be8` sobre `main` `5b973ae` |
 
 Modo `FRONTERA_CONTINUA`. [T-111](tasks/T-111-ai-tool-in-toolbar.md#cierre-y-siguiente-tarea) quedó `done` tras el [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116) MERGED. T-112 es la última tarea de [S-119](specs/S-119-editor-ergonomics.md).
 
@@ -37,11 +37,11 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de corrección de T-112 en MatiasNicolasAcevedo/devnotes. Sesión nueva, distinta de la revisora. Mismo PR #117.
+Actuá como frontera reviewer de la ronda 2 de 2 de T-112 en MatiasNicolasAcevedo/devnotes. Sesión nueva, distinta de las implementadoras y de la primera revisión.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/tasks/T-112-line-cut.md, docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
-PRECONDICIÓN: ejecutá git fetch origin main codex/t-112-line-cut y gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,headRefOid,statusCheckRollup. Comprobá que el PR está OPEN, listo y contra main, y que headRefOid coincide con git rev-parse origin/codex/t-112-line-cut. El HEAD debe publicar este checkpoint y descender de 0cb46b8d9250347e2e6756e95c05097a41ad88e3. Si cambió el estado o ya se corrigieron los hallazgos, informá el estado real y actualizá el prompt.
-ACCIÓN: 1) H1: agregá la regresión roja de cortar «dos» en código «uno\ndos\ntres» y escribir X inmediatamente. Corregí el historial para que el primer Ctrl+Z quite solo X y el segundo restaure «dos» y el cursor original. 2) H2: agregá la regresión roja con «uno\rdos\n\ntres». Corregí el corte para copiar «dos\n», conservar las filas «uno», vacía y «tres», y dejar el cursor al comienzo de la vacía. Conservá las pruebas existentes, el orden de copia antes de borrar y solo lectura. 3) Publicá las correcciones en el mismo PR, verificá CI del HEAD y dejá el prompt de la segunda revisión independiente.
-GATE: diario (dirigidos, E2E filtrado, docs-check). FULL y STARTER están diferidos. Corré lineCut.test.ts y NoteEditor.test.tsx, el typecheck y el E2E desktop filtrado «line cut:» con la regresión de H1 en Chromium.
-SALIDA: corrección de H1 y H2 con evidencia roja y verde, PR #117 abierto con verify-required en SUCCESS y prompt de la segunda revisión en STATUS y completo en la respuesta final.
+LEER: AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/tasks/T-112-line-cut.md, docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
+PRECONDICIÓN: ejecutá git fetch origin main codex/t-112-line-cut y gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup. Comprobá OPEN, listo, base main en 5b973ae01d73f4a5466d9ab30de7b8aaa1af6455 y verify-required en SUCCESS. headRefOid debe coincidir con git rev-parse origin/codex/t-112-line-cut. Su padre directo debe ser 0de4be8c69ea79a03ee36957293efcf9a2846e38 y el diff contra ese padre debe contener solo docs/STATUS.md y docs/tasks/T-112-line-cut.md. Si cambió el estado, informá el dato real y actualizá el prompt.
+ACCIÓN: 1) Revisá el diff publicado contra L1-L6, AC-06 y AC-07, con foco en H1 y H2. 2) Repetí lineCut.test.ts, NoteEditor.test.tsx, el typecheck y el E2E desktop «line cut:». Verificá los dos Ctrl+Z con el cursor original, los saltos mixtos con fila vacía y las guardias de portapapeles y solo lectura. 3) Verificá lista, casilla, bloque de código y única fila con pegado posterior. 4) Si aprobás, seguí el protocolo reviewer: publicá la transición a mergeable con el prompt de aceptación de S-119 para el dueño, esperá CI del nuevo HEAD, hacé squash ligado a ese SHA y confirmá MERGED con state, mergedAt y mergeCommit.oid. Si quedan hallazgos, devolvelos al dueño o frontera con evidencia y condición de cierre.
+GATE: diario (dirigidos, E2E filtrado, docs-check). FULL y STARTER están diferidos.
+SALIDA: veredicto APROBADO con MERGED confirmado, o hallazgos de la ronda 2. Terminá con el prompt de la sesión siguiente en STATUS y completo en la respuesta final.
 ```
