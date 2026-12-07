@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-112](tasks/T-112-line-cut.md) · Ctrl+X sin selección corta la línea |
-| Estado | `in_progress` |
-| Siguiente acción | Comprobar el rojo E2E y completar el corte de línea. [Checkpoint](tasks/T-112-line-cut.md#checkpoint-vigente) |
-| Rama / PR | `codex/t-112-line-cut` desde `main` `5b973ae`. PR pendiente |
+| Estado | `in_review` |
+| Siguiente acción | Revisión independiente de L1-L6, AC-06 y AC-07. [Checkpoint](tasks/T-112-line-cut.md#checkpoint-vigente) |
+| Rama / PR | `codex/t-112-line-cut` · [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117). Fuentes `0a8617b` sobre `main` `5b973ae` |
 
 Modo `FRONTERA_CONTINUA`. [T-111](tasks/T-111-ai-tool-in-toolbar.md#cierre-y-siguiente-tarea) quedó `done` tras el [PR #116](https://github.com/MatiasNicolasAcevedo/devnotes/pull/116) MERGED. T-112 es la última tarea de [S-119](specs/S-119-editor-ergonomics.md).
 
@@ -37,11 +37,11 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de T-112 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
+Actuá como frontera reviewer de T-112 en MatiasNicolasAcevedo/devnotes. Sesión nueva, distinta de la autora.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/tasks/T-112-line-cut.md, docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
-PRECONDICIÓN: git branch --show-current muestra codex/t-112-line-cut y el checkpoint registra el MERGED de T-111 en 5b973ae.
-ACCIÓN: 1) Comprobar el rojo del E2E «line cut:». 2) Implementar lineCut con sus unitarios e integrar la extensión. 3) Correr el gate diario, publicar el PR y registrar SHA y comandos con exit en el checkpoint.
+LEER: AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/tasks/T-112-line-cut.md, docs/specs/S-119-editor-ergonomics.md y client/AGENTS.md.
+PRECONDICIÓN: git fetch origin main codex/t-112-line-cut y gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,headRefOid,statusCheckRollup. El PR debe estar OPEN, listo y contra main, con verify-required en SUCCESS y headRefOid igual a git rev-parse origin/codex/t-112-line-cut. Confirmá que git rev-parse origin/codex/t-112-line-cut^ devuelve 0a8617bb0fd60f9b0284b9e88ab5f3f5d585725f y que el HEAD solo agrega la documentación de entrega. Si no se cumple, informá el estado real y entregá el prompt corregido.
+ACCIÓN: 1) Revisá el diff contra L1-L6, AC-06 y AC-07: definición de línea por bloque, que nunca borre sin copiar, cada corte como paso de deshacer y solo lectura. 2) Repetí lineCut.test.ts y el E2E desktop «line cut:». 3) Probá en el navegador lista, casilla, bloque de código y única fila, con pegado posterior. 4) Si aprobás, registrá la transición a mergeable con el prompt del dueño en STATUS, esperá CI del nuevo HEAD, hacé squash ligado a ese HEAD y confirmá MERGED con state, mergedAt y mergeCommit.oid. Si pedís cambios, indicá cada hallazgo y su condición de cierre.
 GATE: diario (dirigidos, E2E filtrado, docs-check). FULL y STARTER están diferidos: no ejecutarlos sin orden expresa del dueño.
-SALIDA: PR de T-112 abierto con gate diario verde. Terminar con el prompt del reviewer en STATUS y completo en la respuesta final.
+SALIDA: veredicto APROBADO con MERGED confirmado, o hallazgos. Terminá con el prompt de la sesión siguiente en STATUS y completo en la respuesta final.
 ```

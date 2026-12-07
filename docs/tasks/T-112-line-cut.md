@@ -1,6 +1,6 @@
 ---
 id: T-112
-status: in_progress
+status: in_review
 priority: P2
 size: S
 milestone: M11
@@ -9,7 +9,7 @@ depends_on: [T-111]
 branch: codex/t-112-line-cut
 role: implementer
 executor: frontier
-pr: null
+pr: 117
 ---
 # T-112 · Ctrl+X sin selección corta la línea
 
@@ -77,16 +77,33 @@ Archivos previstos:
 
 ## Checkpoint vigente
 
-**2026-12-07 · Inicio.** Frontera implementer en Codex desktop (GPT-6, variante y esfuerzo no expuestos), con PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0 y Docker Desktop Linux.
+**2026-12-07 · Entrega para revisión.** Frontera implementer en Codex desktop (GPT-6, variante y esfuerzo no expuestos), con PowerShell, Git, GitHub CLI, Git Bash, Node 24.21.0 y Docker Desktop Linux.
 
-`gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` (exit 0) confirmó el [merge de T-111](T-111-ai-tool-in-toolbar.md#cierre-y-siguiente-tarea). `git fetch origin main` y `git switch --no-track -c codex/t-112-line-cut origin/main` (exit 0) dejaron la rama sobre `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`.
+`gh pr view 116 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit` (exit 0) confirmó el [merge de T-111](T-111-ai-tool-in-toolbar.md#cierre-y-siguiente-tarea). `git fetch origin main` y `git switch --no-track -c codex/t-112-line-cut origin/main` (exit 0) dejaron la rama sobre `5b973ae01d73f4a5466d9ab30de7b8aaa1af6455`. La conciliación y el inicio quedaron en `3cf2f83`.
 
-Impacto previsto en el gesto de corte y el cursor del editor de Notas, con el autoguardado existente. Pendientes el rojo E2E, la función pura, la extensión y el gate diario. FULL/STARTER: DIFERIDO POR EL DUEÑO.
+El corte de línea, la posición del cursor y el deshacer funcionan en Notas con el autoguardado existente. `lineCut` calcula el corte y el plugin de `noteExtensions` escribe el portapapeles antes de despachar la transacción. `NoteEditor` y `lineCut` comparten el serializador de texto. Impacto en el comportamiento del editor y la persistencia de ese gesto, sin cambios de API, permisos ni formato de datos.
+
+Fuentes probadas en `0a8617bb0fd60f9b0284b9e88ab5f3f5d585725f`, sobre la base indicada. El commit documental de entrega lo tiene como padre directo. [PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117) · [Checks del HEAD](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117/checks).
+
+| Verificación | Comando | Exit | Resultado |
+|---|---|---|---|
+| Rojo anterior al arreglo | `STARTER_E2E_PROJECT=starter-e2e-t112 bash scripts/e2e.sh --grep "line cut:" --project desktop` | 1 | Árbol reproducible en `58691d2`. Chromium emitió un `cut` real con el cursor en B. Falló la comparación de filas porque B seguía presente |
+| Unitarios y componente | `npx vitest run src/features/notes/editor/lineCut.test.ts src/features/notes/editor/NoteEditor.test.tsx` en `client/` | 0 | 40 pruebas en dos archivos, incluidos selección, solo lectura y portapapeles ausente o con escritura fallida |
+| Tipos, lint y formato | `npx tsc -b && npm run lint && npm run format:check` en `client/` | 0 | Verdes, con cero warnings de lint |
+| E2E diario | `STARTER_E2E_PROJECT=starter-e2e-t112 bash scripts/e2e.sh --grep "line cut:\|multiline clipboard\|notes editor:" --project desktop` | 0 | Cuatro casos en el SHA técnico de entrega. Corte, portapapeles, cursor, deshacer, pegado y recarga. Cleanup verificado: cero contenedores, volúmenes y redes bajo la etiqueta exacta |
+| Documentos | `node scripts/docs-check.mjs` | 0 en el árbol versionado | `git archive` del commit en un directorio limpio. La ejecución directa en el checkout local da exit 1 por `trailer/CLAUDE.md`, un archivo preexistente sin versionar |
+| Diff y perfil | `git diff --check origin/main...HEAD` y `bash scripts/verify.sh --policy origin/main` | 0 / 0 | Perfil `APPLICATION`, política `FULL` informativa. FULL/STARTER: DIFERIDO POR EL DUEÑO |
+| Publicación | `git push -u origin codex/t-112-line-cut`, `gh pr create --repo MatiasNicolasAcevedo/devnotes --base main --head codex/t-112-line-cut --draft` y `gh pr view 117 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,headRefOid` | 0 / 0 / 0 | Borrador inicial abierto en `58691d2` contra `main`. `verify-required` del HEAD de entrega figura en los checks del PR |
+
+Pendiente la revisión independiente, con el HEAD y el estado de CI que devuelve `gh pr view 117`.
 
 ## Correcciones significativas
 
 | Fecha / SHA o pendiente de commit | Problema y causa comprobada | Corrección | Prueba y resultado |
 |---|---|---|---|
+| 2026-12-07 · `dbb572e` | El E2E rojo observó el evento real y la fila intacta | Manejar `cut` y registrar la extensión. Chromium permitió usar el evento sin seleccionar el texto desde `keydown` | Rojo en `58691d2`, verde de escritorio tras el arreglo |
+| 2026-12-07 · `c624d49` | El fixture llamó a `Schema.node` con `null` como contenido vacío. TypeScript dio exit 2 y el build del E2E se detuvo con exit 1 | Usar `undefined` para el contenido opcional | Tipos y E2E dirigido con exit 0 |
+| 2026-12-07 · `0a8617b` | El pegado en código puede conservar saltos CRLF. El primer cálculo cortaba solo el LF al borrar la última línea | Contar CRLF como un salto y quitarlo completo | Unitarios con LF, CRLF y CR, exit 0 |
 
 ## Prompts de salida
 
