@@ -1,4 +1,5 @@
 import { Extension, type Editor } from '@tiptap/core'
+import { closeHistory } from '@tiptap/pm/history'
 import { Plugin, TextSelection } from '@tiptap/pm/state'
 import { Link } from './link'
 import { Reference } from './reference'
@@ -45,11 +46,19 @@ const unmarkedReferences = Extension.create({
   },
 })
 
+const lineCutMeta = 'noteLineCut'
+
 const lineCutExtension = Extension.create({
-  name: 'noteLineCut',
+  name: lineCutMeta,
   addProseMirrorPlugins() {
     return [
       new Plugin({
+        appendTransaction(transactions, _previous, state) {
+          // Separa también la edición siguiente, sin otro cambio de documento.
+          return transactions.some((transaction) => transaction.getMeta(lineCutMeta))
+            ? closeHistory(state.tr)
+            : null
+        },
         props: {
           handleDOMEvents: {
             cut(view, event) {
@@ -62,7 +71,7 @@ const lineCutExtension = Extension.create({
                 return false
               }
               event.preventDefault()
-              view.dispatch(cut.tr)
+              view.dispatch(cut.tr.setMeta(lineCutMeta, true))
               return true
             },
           },

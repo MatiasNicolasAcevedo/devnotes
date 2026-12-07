@@ -30,9 +30,13 @@ function cutWithinCode(state: EditorState, $cursor: ResolvedPos): LineCut | null
   if (start === 0 && !hasFollowingBreak) return null
 
   // Use the following break when there is one, otherwise remove the preceding break.
-  const from = $cursor.start() + (hasFollowingBreak ? start : precedingBreak)
-  const tr = state.tr.delete(from, $cursor.start() + after)
-  const cursor = lineStart(tr.doc.resolve(from))
+  const codeStart = $cursor.start()
+  const from = codeStart + (hasFollowingBreak ? start : precedingBreak)
+  const to = codeStart + after
+  // Complete the preceding CR so the next row's LF still counts as a separate break.
+  const extraLF = code[start - 1] === '\r' && code[after] === '\n' ? '\n' : ''
+  const tr = extraLF ? state.tr.insertText(extraLF, from, to) : state.tr.delete(from, to)
+  const cursor = lineStart(tr.doc.resolve(from + extraLF.length))
   return { text: code.slice(start, end), tr: tr.setSelection(TextSelection.create(tr.doc, cursor)) }
 }
 
