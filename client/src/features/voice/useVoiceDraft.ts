@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { z } from 'zod'
-import { ApiError } from '../../services/http'
+import { ApiError, isHostingBlock } from '../../services/http'
 import { type CaptureResult, type CaptureState } from './recorder'
 import type { VoiceNoteDetail, VoiceScope } from './api'
 import {
@@ -45,9 +45,10 @@ export type VoiceConflict = 'update' | 'delete'
 
 /**
  * Resultado de un guardado: solo 'saved' significa ACK aplicado al borrador vigente.
+ * 'blocked': el firewall del hosting rechazó el texto antes de que llegara al server.
  * 'stale': la respuesta llegó cuando el borrador ya era otro documento y se ignoró.
  */
-export type SaveOutcome = 'saved' | 'conflict' | 'gone' | 'error' | 'skipped' | 'stale'
+export type SaveOutcome = 'saved' | 'conflict' | 'gone' | 'blocked' | 'error' | 'skipped' | 'stale'
 
 /** Resultado de un borrado: solo 'deleted' significa 204 aplicado; 'stale' como en SaveOutcome. */
 export type DeleteOutcome = 'deleted' | 'conflict' | 'gone' | 'error' | 'skipped' | 'stale'
@@ -377,7 +378,8 @@ export function useVoiceDraft(scope: VoiceScope | null, sessionIsCurrent?: () =>
         documentState: 'dirty',
         conflict: conflict ? 'update' : prev.conflict,
       }))
-      return conflict ? 'conflict' : 'error'
+      if (conflict) return 'conflict'
+      return isHostingBlock(error) ? 'blocked' : 'error'
     }
   }, [state, isTextEmpty, createMutation, updateMutation, sessionIsCurrent, isCurrentGeneration])
 

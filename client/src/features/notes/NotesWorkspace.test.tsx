@@ -239,7 +239,7 @@ describe('Espacio de pestañas', () => {
     expect(bodies).toHaveLength(1)
     expect(auth.calls.csrf).toBe(csrf)
 
-    await user.click(editor)
+    act(() => editor.focus())
     await user.keyboard('{Control>}a{/Control}')
     fireEvent.paste(editor, { clipboardData: { getData: () => 'Sin el fragmento' } })
     await user.click(within(alert).getByRole('button', { name: 'Reintentar' }))

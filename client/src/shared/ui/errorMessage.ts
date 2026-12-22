@@ -1,5 +1,13 @@
 import { CsrfRenewalRequiredError } from '../../features/auth/api'
-import { ApiError, NetworkError, UnexpectedResponseError } from '../../services/http'
+import {
+  ApiError,
+  isHostingBlock,
+  NetworkError,
+  UnexpectedResponseError,
+} from '../../services/http'
+
+export const HOSTING_BLOCK_MESSAGE =
+  'El firewall del hosting bloqueó la solicitud antes de que llegara a DevNotes. Suele pasar con código como «${env:…}». Quitá o cambiá ese fragmento y volvé a intentar.'
 
 /** Mensaje comprensible para el usuario a partir de cualquier error de una petición. Nunca muestra detalles técnicos. */
 export function errorMessage(error: unknown): string {
@@ -12,6 +20,7 @@ export function errorMessage(error: unknown): string {
   }
   if (error instanceof ApiError) {
     if (error.status === 401) return 'Tu sesión no está activa. Iniciá sesión para continuar.'
+    if (isHostingBlock(error)) return HOSTING_BLOCK_MESSAGE
     if (error.status === 403) return 'No tenés permiso para realizar esta acción.'
     if (error.status >= 500) {
       return 'El servidor no está disponible en este momento. Intentá de nuevo en unos minutos.'

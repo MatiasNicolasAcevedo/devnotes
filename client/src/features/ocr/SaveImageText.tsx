@@ -2,7 +2,8 @@ import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import { useRef, useState } from 'react'
-import { ApiError } from '../../services/http'
+import { ApiError, isHostingBlock } from '../../services/http'
+import { HOSTING_BLOCK_MESSAGE } from '../../shared/ui/errorMessage'
 import { newImageTextAttempt, saveImageText, type ImageTextAttempt } from './imageTextsApi'
 import { ocrActionSx } from './styles'
 import { useImageTextScope, type ImageTextScope } from './useImageTextScope'
@@ -20,7 +21,7 @@ export function SaveImageText({
   const pending = useRef(false)
   const attempt = useRef<ImageTextAttempt | null>(null)
   const [status, setStatus] = useState<
-    { kind: 'pending' } | { kind: 'saved' | 'error'; text: string } | null
+    { kind: 'pending' } | { kind: 'saved' | 'error' | 'blocked'; text: string } | null
   >(null)
   const tooLong = [...text].length > 60_000
   const valid = /\P{White_Space}/u.test(text) && !tooLong
@@ -41,7 +42,7 @@ export function SaveImageText({
       }
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) attempt.current = null
-      if (isCurrent()) setStatus({ kind: 'error', text })
+      if (isCurrent()) setStatus({ kind: isHostingBlock(error) ? 'blocked' : 'error', text })
     } finally {
       pending.current = false
     }
@@ -66,6 +67,9 @@ export function SaveImageText({
       )}
       {status?.kind === 'error' && status.text === text && (
         <Alert severity="error">No se pudo guardar el texto. Volvé a intentarlo.</Alert>
+      )}
+      {status?.kind === 'blocked' && status.text === text && (
+        <Alert severity="error">No se pudo guardar el texto. {HOSTING_BLOCK_MESSAGE}</Alert>
       )}
     </div>
   )

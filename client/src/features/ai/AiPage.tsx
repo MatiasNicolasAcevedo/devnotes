@@ -1,7 +1,8 @@
 import { Alert, Box, Button, Divider, Paper, Stack, TextField, Typography } from '@mui/material'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
-import { ApiError, NetworkError } from '../../services/http'
+import { ApiError, isHostingBlock, NetworkError } from '../../services/http'
+import { HOSTING_BLOCK_MESSAGE } from '../../shared/ui/errorMessage'
 import { CopyButton } from '../../shared/ui/CopyButton'
 import { useSession } from '../auth/sessionContext'
 import { useOptionalActiveSpace } from '../spaces/spaceContext'
@@ -159,7 +160,9 @@ function Composer() {
       setNotice(
         issue
           ? ''
-          : (error instanceof ApiError && error.problem?.detail) ||
+          : isHostingBlock(error)
+            ? HOSTING_BLOCK_MESSAGE
+            : (error instanceof ApiError && error.problem?.detail) ||
               'No se pudo completar la consulta. El borrador sigue disponible.',
       )
     } finally {

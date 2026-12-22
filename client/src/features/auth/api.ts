@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ApiError, http } from '../../services/http'
+import { ApiError, http, isHostingBlock } from '../../services/http'
 
 export const AUTH_ME_PATH = '/api/v1/auth/me'
 export const AUTH_CSRF_PATH = '/api/v1/auth/csrf'
@@ -61,7 +61,8 @@ export class CsrfRenewalRequiredError extends Error {
 
 /**
  * Ejecuta `mutation` una sola vez. Ante 403 obtiene un token nuevo y rechaza con `CsrfRenewalRequiredError` para pedir
- * un reintento explícito; si la renovación falla, conserva el 403 original. 401, red, 5xx y demás pasan sin cambios.
+ * un reintento explícito; si la renovación falla, conserva el 403 original. 401, red, 5xx, el bloqueo del hosting y
+ * demás pasan sin cambios.
  */
 export async function withCsrfRenewal<T>(
   mutation: () => Promise<T>,
@@ -70,7 +71,7 @@ export async function withCsrfRenewal<T>(
   try {
     return await mutation()
   } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 403) throw error
+    if (!(error instanceof ApiError) || error.status !== 403 || isHostingBlock(error)) throw error
     try {
       await renew()
     } catch {
