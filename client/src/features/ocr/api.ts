@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ApiError, http, NetworkError } from '../../services/http'
+import { fitScreenshot, ScreenshotPreparationError } from './fitScreenshot'
 import { spaceApiPath, type Space } from '../spaces/space'
 
 const CAPABILITIES = '/api/v1/ocr/capabilities'
@@ -7,7 +8,7 @@ const EXTRACTIONS = '/api/v1/ocr/extractions'
 const capabilitiesSchema = z.object({ available: z.boolean() })
 const extractionSchema = z.object({ text: z.string().refine((text) => text.trim().length > 0) })
 
-export const MAX_SCREENSHOT_BYTES = 1_000_000
+export const MAX_SCREENSHOT_BYTES = 10_000_000
 
 export function getOcrCapabilities(space: Space, signal: AbortSignal) {
   return http.request(spaceApiPath(CAPABILITIES, space), capabilitiesSchema, {
@@ -16,7 +17,9 @@ export function getOcrCapabilities(space: Space, signal: AbortSignal) {
   })
 }
 
-export function extractScreenshot(space: Space, file: File, signal: AbortSignal) {
+export async function extractScreenshot(space: Space, screenshot: File, signal: AbortSignal) {
+  const file = await fitScreenshot(screenshot)
+  signal.throwIfAborted()
   const formData = new FormData()
   formData.set('file', file, file.type === 'image/png' ? 'captura.png' : 'captura.jpg')
   return http.request(spaceApiPath(EXTRACTIONS, space), extractionSchema, {
@@ -33,11 +36,13 @@ export function validateScreenshot(file: File): string | null {
     (file.type === 'image/jpeg' && /\.jpe?g$/i.test(file.name))
   if (!validType) return 'Elegí una imagen PNG o JPG.'
   if (file.size === 0) return 'La imagen está vacía. Elegí otra.'
-  if (file.size > MAX_SCREENSHOT_BYTES) return 'Elegí una imagen de hasta 1 MB.'
+  if (file.size > MAX_SCREENSHOT_BYTES) return 'Elegí una imagen de hasta 10 MB.'
   return null
 }
 
 export function extractionErrorMessage(error: unknown): string {
+  if (error instanceof ScreenshotPreparationError)
+    return 'No se pudo preparar la imagen. Elegí otra captura.'
   if (error instanceof NetworkError) return 'No se pudo contactar al servidor. Probá de nuevo.'
   if (error instanceof ApiError) {
     switch (error.problem?.code) {

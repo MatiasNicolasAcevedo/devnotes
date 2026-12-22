@@ -155,7 +155,7 @@ async function dispatchDrop(
     if (kind === 'url') dataTransfer.setData('text/uri-list', 'https://fixture.invalid/demo.png');
     else if (kind === 'text') dataTransfer.setData('text/plain', 'Texto ficticio');
     else if (kind === 'invalid') dataTransfer.items.add(new File(['fixture'], 'captura.gif', { type: 'image/gif' }));
-    else if (kind === 'large') dataTransfer.items.add(new File([new Uint8Array(1_000_001)], 'grande.png', { type: 'image/png' }));
+    else if (kind === 'large') dataTransfer.items.add(new File([new Uint8Array(10_000_001)], 'grande.png', { type: 'image/png' }));
     else {
       dataTransfer.items.add(new File([new Uint8Array(bytes)], 'terminal.png', { type: 'image/png' }));
       if (kind === 'multiple') dataTransfer.items.add(new File(['fixture'], 'otra.png', { type: 'image/png' }));
@@ -178,7 +178,7 @@ async function checkDrops(zone: Locator, image: Locator) {
     ['url', 'Soltá un solo archivo PNG o JPG.'],
     ['text', 'Soltá un solo archivo PNG o JPG.'],
     ['invalid', 'Elegí una imagen PNG o JPG.'],
-    ['large', 'Elegí una imagen de hasta 1 MB.'],
+    ['large', 'Elegí una imagen de hasta 10 MB.'],
     ['valid', null],
   ] as const) {
     const prevented = await dispatchDrop(zone, kind, bytes);
@@ -367,6 +367,36 @@ test('screenshot OCR: extract through the proxy, edit and return to the note', a
   page, context, identity, isMobile,
 }) => {
   await (isMobile ? mobileJourney : desktopJourney)(page, context, identity);
+});
+
+test('screenshot OCR: compress a capture over 1 MB before sending it', async ({ page, identity }) => {
+  await login(page, identity);
+  const image = await openImage(page, false, 'work');
+  // Noise barely compresses as PNG, so the capture exceeds the provider's limit for real.
+  const size = await image.getByLabel('Archivo de la captura').evaluate(async (input: HTMLInputElement) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1600;
+    canvas.height = 1000;
+    const context = canvas.getContext('2d')!;
+    const pixels = context.createImageData(canvas.width, canvas.height);
+    for (let index = 0; index < pixels.data.length; index += 4) {
+      pixels.data.set([Math.random() * 256, Math.random() * 256, Math.random() * 256, 255], index);
+    }
+    context.putImageData(pixels, 0, 0);
+    const blob = await new Promise<Blob>(resolve => canvas.toBlob(value => resolve(value!), 'image/png'));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([blob], 'grande.png', { type: 'image/png' }));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    return blob.size;
+  });
+  expect(size).toBeGreaterThan(4_000_000);
+  expect(size).toBeLessThan(10_000_000);
+  await expect(image.getByText('comprimida a menos de 1 MB')).toBeVisible();
+  const extraction = extractionResponse(page, 'work');
+  await image.getByRole('button', { name: 'Extraer texto', exact: true }).click();
+  expect((await extraction).status()).toBe(200);
+  await expect(result(image)).toHaveValue('T-115 captura comprimida');
 });
 
 test('image-text-library: save two texts, copy a saved text, delete and reload', async ({

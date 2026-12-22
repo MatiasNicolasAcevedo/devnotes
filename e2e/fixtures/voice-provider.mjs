@@ -12,6 +12,8 @@ const TRANSCRIPTION_PATH = '/openai/v1/audio/transcriptions';
 const OCR_PATH = '/parse/image';
 const OCR_KEY = 'fictitious-e2e-ocr-key';
 const OCR_TEXT = 'T-070\nERR_CONNECTION_RESET\n/src/api/fixture.ts';
+// Distinct text for a JPEG the browser compressed: its bytes are not known in advance.
+const OCR_COMPRESSED_TEXT = 'T-115 captura comprimida';
 const ocrFixtures = [
   ['terminal.png', 'image/png', 200],
   ['terminal.jpg', 'image/jpeg', 200],
@@ -42,18 +44,20 @@ async function respondToOcr(req, res) {
     }
     const bytes = Buffer.from(await file.arrayBuffer());
     const fixture = ocrFixtures.find(candidate => candidate.type === file.type && candidate.bytes.equals(bytes));
-    if (!fixture || file.name !== (file.type === 'image/png' ? 'screenshot.png' : 'screenshot.jpg')) {
+    const compressed = !fixture && file.type === 'image/jpeg' && bytes.length > 100_000
+      && bytes.length <= 1_000_000;
+    if ((!fixture && !compressed) || file.name !== (file.type === 'image/png' ? 'screenshot.png' : 'screenshot.jpg')) {
       res.writeHead(400).end();
       return;
     }
-    if (fixture.status === 429) {
+    if (fixture?.status === 429) {
       res.writeHead(429, { 'Retry-After': '30' }).end();
       return;
     }
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
       OCRExitCode: 1,
       IsErroredOnProcessing: false,
-      ParsedResults: [{ FileParseExitCode: 1, ParsedText: OCR_TEXT }],
+      ParsedResults: [{ FileParseExitCode: 1, ParsedText: compressed ? OCR_COMPRESSED_TEXT : OCR_TEXT }],
     }));
   } catch {
     res.writeHead(400).end();

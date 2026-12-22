@@ -151,6 +151,7 @@ restoreTest('free-notes: lists support editing, clipboard, reload and XLSX v5 re
   const second = body.getByRole('checkbox', { name: 'Casilla: Comprobar' });
   if (isMobile) await first.tap();
   else {
+    await body.press('Escape');
     await body.press('Tab');
     await expect(first).toBeFocused();
     await page.keyboard.press('Space');

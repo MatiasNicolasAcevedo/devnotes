@@ -18,6 +18,7 @@ import {
 import { useCopyToClipboard } from '../../shared/ui/useCopyToClipboard'
 import { extractScreenshot, extractionErrorMessage, validateScreenshot } from './api'
 import { DiscardImageChanges } from './DiscardImageChanges'
+import { MAX_UPLOAD_BYTES } from './fitScreenshot'
 import { ImageDraftContext } from './imageDraftContext'
 import { ImageTextLibrary } from './ImageTextLibrary'
 import { SaveImageText } from './SaveImageText'
@@ -401,7 +402,7 @@ export function ImageWorkspace({
               />
             </div>
             <Typography id={pasteHelpId} color="text.secondary" variant="body2">
-              PNG o JPG, hasta 1 MB{!mobile && ' · Ctrl+V para pegar'}
+              PNG o JPG, hasta 10 MB{!mobile && ' · Ctrl+V para pegar'}
             </Typography>
             {selectionFeedback?.kind === 'error' && (
               <Alert severity="error">{selectionFeedback.message}</Alert>
@@ -414,7 +415,9 @@ export function ImageWorkspace({
             {!hasResult && (
               <>
                 <Typography id={warningId} variant="body2" color="text.secondary">
-                  Se enviará la imagen completa a OCR.space.
+                  {screenshot && screenshot.file.size > MAX_UPLOAD_BYTES
+                    ? 'Se enviará la imagen completa a OCR.space, comprimida a menos de 1 MB.'
+                    : 'Se enviará la imagen completa a OCR.space.'}
                 </Typography>
                 <Button
                   ref={extractButton}

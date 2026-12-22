@@ -322,8 +322,8 @@ describe('Imagen a texto', () => {
     expect(preview).toHaveAttribute('src', 'blob:captura')
     chooseFile(new File(['demo'], 'captura.gif', { type: 'image/gif' }))
     expect(screen.getByRole('alert')).toHaveTextContent(/PNG o JPG/)
-    chooseFile(new File([new Uint8Array(1_000_001)], 'captura.png', { type: 'image/png' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/hasta 1 MB/)
+    chooseFile(new File([new Uint8Array(10_000_001)], 'captura.png', { type: 'image/png' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/hasta 10 MB/)
     expect(preview).toHaveAttribute('src', 'blob:captura')
     chooseFile(jpeg)
     expect(preview).toHaveAttribute('src', 'blob:otra')
@@ -394,8 +394,8 @@ describe('Imagen a texto', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/no hay una imagen/i)
     paste([new File(['fixture'], 'captura.gif', { type: 'image/gif' })])
     expect(screen.getByRole('alert')).toHaveTextContent(/PNG o JPG/)
-    paste([new File([new Uint8Array(1_000_001)], 'image', { type: 'image/png' })])
-    expect(screen.getByRole('alert')).toHaveTextContent(/hasta 1 MB/)
+    paste([new File([new Uint8Array(10_000_001)], 'image', { type: 'image/png' })])
+    expect(screen.getByRole('alert')).toHaveTextContent(/hasta 10 MB/)
     expect(fireEvent.paste(view.trigger, { clipboardData: { files: [jpeg], items: [] } })).toBe(
       true,
     )

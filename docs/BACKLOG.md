@@ -6,7 +6,7 @@ Acción actual en [STATUS](STATUS.md); estado y evidencia en cada tarea. Este í
 
 | Tarea | Resultado | Entrada |
 |---|---|---|
-| Ninguna | A la espera del próximo pedido del dueño | [T-114](tasks/T-114-hosting-block-notice.md#cierre-y-siguiente-tarea) done tras PR #119 MERGED |
+| [T-115](tasks/T-115-tab-and-large-images.md) | Tab con dos espacios e imágenes de hasta 10 MB | [T-114](tasks/T-114-hosting-block-notice.md#cierre-y-siguiente-tarea) done tras PR #119 MERGED |
 
 ## Siguientes · Notas en pestañas (S-118, I9 / M10)
 
