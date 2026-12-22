@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http as mock, HttpResponse } from 'msw'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { AppRoutes } from '../../app/AppRoutes'
-import { buildAuthUser, problemResponse } from '../../test/factories'
+import { buildAuthUser, hostingBlockResponse, problemResponse } from '../../test/factories'
 import { installAuthBackend } from '../../test/msw/authBackend'
 import { server } from '../../test/msw/server'
 import { renderWithProviders } from '../../test/render'
@@ -213,6 +213,38 @@ describe('Espacio de pestañas', () => {
     await user.click(within(guard).getByRole('button', { name: 'Descartar' }))
     await waitFor(() => expect(auth.calls.logout).toBe(1))
     expect(auth.state.user).toBeNull()
+  })
+
+  it('explica el bloqueo del hosting, conserva el texto y guarda al quitar el fragmento', async () => {
+    const { auth, rows } = installNotes()
+    const code = "$edge = Join-Path ${env:ProgramFiles(x86)} 'Edge'"
+    const bodies: string[] = []
+    server.use(
+      mock.put(`${collection}/:id`, async ({ request }) => {
+        const body = await request.clone().text()
+        bodies.push(body)
+        return body.includes('${env:') ? hostingBlockResponse() : undefined
+      }),
+    )
+    const { user } = renderWithProviders(<AppRoutes />, { route: `/notes/${first}?space=work` })
+    const editor = await screen.findByRole('textbox', { name: 'Contenido' })
+    const csrf = auth.calls.csrf
+    fireEvent.paste(editor, { clipboardData: { getData: () => code } })
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('No se pudo guardar la nota')
+    expect(alert).toHaveTextContent('El firewall del hosting bloqueó la solicitud')
+    expect(alert).toHaveTextContent('${env:…}')
+    expect(editor).toHaveTextContent(code)
+    expect(bodies).toHaveLength(1)
+    expect(auth.calls.csrf).toBe(csrf)
+
+    act(() => editor.focus())
+    await user.keyboard('{Control>}a{/Control}')
+    fireEvent.paste(editor, { clipboardData: { getData: () => 'Sin el fragmento' } })
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }))
+    await waitFor(() => expect(JSON.stringify(rows.get(first))).toContain('Sin el fragmento'))
+    expect(screen.queryByText(/firewall del hosting/)).not.toBeInTheDocument()
   })
 
   it('crea, renombra, guarda antes de versionar, cierra, recupera tras recarga y elimina con confirmación', async () => {

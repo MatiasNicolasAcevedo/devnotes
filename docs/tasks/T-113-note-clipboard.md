@@ -1,6 +1,6 @@
 ---
 id: T-113
-status: mergeable
+status: done
 priority: P1
 size: S
 milestone: M11
@@ -71,6 +71,10 @@ CI verify-required SUCCESS sobre `fed33e7`. En PowerShell, el parser detectó un
 |---|---|---|
 | Aviso de pegado ambiguo | Mostrar el código y posición en el portapapeles o el límite de la nota resultante, sin insertar parcialmente | AC-02 verde en `6970b13` |
 | Docker agotó el pool automático de redes al crear el stack, exit 1 | Asignar solo al proyecto de prueba la subred privada temporal `10.253.113.0/27` en networks.default.ipam.config de docker-compose.e2e.yml del worktree aislado. Restaurar al finalizar. Sin cambios en el repositorio ni en Docker global | AC-01 |
+
+## Cierre y siguiente tarea
+
+[PR #118](https://github.com/MatiasNicolasAcevedo/devnotes/pull/118) MERGED el 2026-12-22T01:36:55Z, squash `7bad8638dbb7fbbea3e7860a09c6d17ae277b03e`, confirmado con gh pr view en [T-114](T-114-hosting-block-notice.md). Esa tarea encontró la causa del error que el dueño veía en Render.
 
 ## Prompts de salida
 

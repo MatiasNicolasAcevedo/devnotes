@@ -71,6 +71,27 @@ En **Render Dashboard → devnotes-pilot → Environment**, el dueño guarda `OC
 
 La voz usa por separado `GROQ_API_KEY` y `DEVNOTES_VOICE_ENABLED=true` si ya está habilitada. En un cambio de base normalmente se conservan la configuración de voz, los flags de OCR, `APP_PUBLIC_URL`, el perfil `google` y las dos variables `GOOGLE_CLIENT_*`. El cambio de destino PostgreSQL consiste en actualizar las tres variables `SPRING_DATASOURCE_*` juntas.
 
+### Firewall de Render
+
+Render pone delante del servicio un firewall de Cloudflare que rechaza peticiones por su contenido. Responde 403 con una página HTML «Blocked» y la petición no llega a DevNotes. El 2026-12-22 bloqueó una nota con `${env:ProgramFiles(x86)}` ([medición](tasks/T-114-hosting-block-notice.md#causa)). El stack local no tiene ese firewall. En la documentación de Render no se encontró una opción para ajustarlo, y hay un [pedido público](https://feedback.render.com/features/p/let-us-disable-the-cloudflare-waf) para poder hacerlo.
+
+Desde T-114 la aplicación explica el bloqueo. El dueño decidió pedir una excepción y no codificar el cuerpo para esquivar el control. Pedido para enviar a support@render.com desde la cuenta de Render:
+
+```text
+Subject: WAF false positive on my web service (request for a scoped exception)
+
+Hi, my web service devnotes-v2dx.onrender.com is a private note-taking app. Render's WAF blocks authenticated users from saving notes that contain PowerShell code.
+
+The trigger is the PowerShell variable syntax ${env:ProgramFiles(x86)} inside a JSON body. It looks like a Log4Shell signature. The request gets a 403 "Blocked" HTML page and never reaches my service.
+
+Ray IDs: a6df120d781952c9-EZE (2026-12-22 12:18:41 UTC) and a6df12833cd31a7a.
+To reproduce: POST /api/spaces/work/free-notes, Content-Type application/json, with that string in the body. Without it, the request reaches my app, which returns its own JSON 403 because the call is anonymous.
+
+Could you add an exception for that rule, limited to this hostname and to POST and PUT requests under /api/? I would like to keep the rest of the WAF active.
+
+Is this available on the Free plan? Thanks.
+```
+
 ### Respaldo y reemplazo de PostgreSQL Free
 
 El `.xlsx` v5 es un respaldo manual por cuenta. Incluye el contenido guardado de cada nota, las notas de voz como texto, las referencias y los textos guardados de Imagen de **Trabajo y Personal**. La restauración requiere una cuenta vacía en ambos espacios y un archivo v5. Conservá el archivo tal como se descargó. El historial de versiones, el audio, las capturas, las ediciones sin guardar, los recibos de creación, la identidad, las sesiones y la configuración de Render quedan fuera. La descarga completa tiene los límites de S-107, entre ellos 10 MiB comprimidos y 10.000 registros por colección. Si excede un límite, DevNotes informa el error de exportación. [Formato v5](specs/S-118-notes-tabs.md#xlsx-v5-t-108).

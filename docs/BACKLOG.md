@@ -6,7 +6,7 @@ Acción actual en [STATUS](STATUS.md); estado y evidencia en cada tarea. Este í
 
 | Tarea | Resultado | Entrada |
 |---|---|---|
-| [T-113](tasks/T-113-note-clipboard.md) | Diagnóstico del pegado en Notas | [T-112](tasks/T-112-line-cut.md#cierre-y-siguiente-tarea) done tras PR #117 MERGED |
+| [T-114](tasks/T-114-hosting-block-notice.md) | Aviso cuando el firewall del hosting bloquea un guardado | [T-113](tasks/T-113-note-clipboard.md#cierre-y-siguiente-tarea) done tras PR #118 MERGED |
 
 ## Siguientes · Notas en pestañas (S-118, I9 / M10)
 

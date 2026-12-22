@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider, createTheme } from '@mui/material/styles'
 import { useState, type ReactNode } from 'react'
 import { server } from '../../test/msw/server'
-import { problemResponse } from '../../test/factories'
+import { hostingBlockResponse, problemResponse } from '../../test/factories'
 import { AuthSessionContext, type AuthSession } from '../auth/sessionContext'
 import { voiceQueryKeys, type VoiceNoteDetail } from './api'
 import { VoicePage } from './VoicePage'
@@ -455,6 +455,17 @@ describe('VoicePage', () => {
 
       expect(await screen.findByText(/No se pudieron guardar los cambios/)).toBeVisible()
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(textbox()).toHaveValue('Texto 1 editado')
+    })
+
+    it('un bloqueo del hosting se explica y conserva el borrador', async () => {
+      server.use(mock.put(NOTE_PATH, () => hostingBlockResponse()))
+      const { user } = renderPage()
+      await editNote1(user)
+
+      await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+      expect(await screen.findByText(/El firewall del hosting bloqueó la solicitud/)).toBeVisible()
       expect(textbox()).toHaveValue('Texto 1 editado')
     })
   })

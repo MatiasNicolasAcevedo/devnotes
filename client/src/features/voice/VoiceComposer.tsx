@@ -22,6 +22,7 @@ import { keyframes } from '@mui/material/styles'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { ApiError } from '../../services/http'
+import { HOSTING_BLOCK_MESSAGE } from '../../shared/ui/errorMessage'
 import { MicIcon, StopIcon } from '../../shared/ui/icons'
 import { fetchVoiceNote, voiceQueryKeys, type VoiceNoteDetail } from './api'
 import { useSession } from '../auth/sessionContext'
@@ -133,7 +134,7 @@ export const VoiceComposer = React.forwardRef<VoiceComposerHandle, VoiceComposer
     const textAreaRef = useRef<HTMLTextAreaElement>(null)
 
     // Errores de operación, fijados por el resultado de save()/deleteNote()
-    const [saveError, setSaveError] = useState<'error' | 'gone' | null>(null)
+    const [saveError, setSaveError] = useState<'error' | 'blocked' | 'gone' | null>(null)
     const [deleteError, setDeleteError] = useState<'error' | 'gone' | null>(null)
 
     // Enfocar el textarea tras transcripción exitosa
@@ -212,7 +213,9 @@ export const VoiceComposer = React.forwardRef<VoiceComposerHandle, VoiceComposer
       setDeleteError(null)
       const generation = draft.state.generation
       const outcome = await draft.save()
-      setSaveError(outcome === 'error' || outcome === 'gone' ? outcome : null)
+      setSaveError(
+        outcome === 'error' || outcome === 'blocked' || outcome === 'gone' ? outcome : null,
+      )
       if (outcome === 'saved') setSavedGeneration(generation)
       if (outcome === 'gone') onDetached?.()
       return outcome
@@ -546,9 +549,10 @@ export const VoiceComposer = React.forwardRef<VoiceComposerHandle, VoiceComposer
         )}
 
         {/* Error de guardado (no 409: el conflicto tiene su diálogo) */}
-        {saveError === 'error' && (
+        {(saveError === 'error' || saveError === 'blocked') && (
           <Alert severity="error" sx={{ mb: 2 }}>
             No se pudieron guardar los cambios. Tu borrador se conserva.
+            {saveError === 'blocked' && ` ${HOSTING_BLOCK_MESSAGE}`}
           </Alert>
         )}
 

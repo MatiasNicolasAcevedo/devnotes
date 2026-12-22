@@ -41,6 +41,14 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * El server siempre explica sus 403 con ProblemDetail (SecurityExceptionHandler). Uno sin ese cuerpo lo respondió el
+ * firewall del hosting, que en Render rechaza por contenido: la petición no llegó y repetirla igual vuelve a fallar.
+ */
+export function isHostingBlock(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 403 && error.problem === null
+}
+
 /** No hubo respuesta: red caída o servidor inalcanzable. */
 export class NetworkError extends Error {
   constructor(cause: unknown) {

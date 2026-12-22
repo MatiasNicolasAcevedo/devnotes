@@ -384,7 +384,7 @@ describe('portabilityErrorMessage', () => {
     expect(portabilityErrorMessage(api(401, null))).toBe(
       'Tu sesión no está activa. Iniciá sesión para continuar.',
     )
-    expect(portabilityErrorMessage(api(403, null))).toBe(
+    expect(portabilityErrorMessage(api(403, { status: 403 }))).toBe(
       'No tenés permiso para realizar esta acción.',
     )
     expect(portabilityErrorMessage(api(502, null))).toMatch(/servidor no está disponible/)

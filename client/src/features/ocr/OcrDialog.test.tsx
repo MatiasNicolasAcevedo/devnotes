@@ -4,7 +4,7 @@ import { useLayoutEffect } from 'react'
 import { useNavigate, type NavigateFunction } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/AppRoutes'
-import { buildAuthUser, problemResponse } from '../../test/factories'
+import { buildAuthUser, hostingBlockResponse, problemResponse } from '../../test/factories'
 import { installAuthBackend } from '../../test/msw/authBackend'
 import { server } from '../../test/msw/server'
 import { renderWithProviders } from '../../test/render'
@@ -98,6 +98,23 @@ const extractedText = () => screen.findByRole('textbox', { name: 'Texto extraíd
 describe('Textos guardados', () => {
   const id = '01900000-0000-7000-8000-000000000004'
   const createdAt = '2026-11-21T23:10:00Z'
+
+  it('explica el bloqueo del hosting al guardar y conserva el texto', async () => {
+    const view = await notes()
+    server.use(
+      mock.post(EXTRACTIONS, () => HttpResponse.json({ text: TEXT })),
+      mock.post(IMAGE_TEXTS, () => hostingBlockResponse()),
+    )
+    await openImage(view)
+    chooseFile(png)
+    await view.user.click(extractButton())
+    const result = await extractedText()
+    await view.user.click(screen.getByRole('button', { name: /^Guardar$/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'El firewall del hosting bloqueó la solicitud',
+    )
+    expect(result).toHaveValue(TEXT)
+  })
 
   it('protege el doble clic y reintenta el mismo guardado tras perder la respuesta', async () => {
     const view = await notes()

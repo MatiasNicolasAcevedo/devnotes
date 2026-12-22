@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { AppRoutes } from '../../app/AppRoutes'
-import { buildAuthUser } from '../../test/factories'
+import { buildAuthUser, hostingBlockResponse } from '../../test/factories'
 import { installAuthBackend } from '../../test/msw/authBackend'
 import { server } from '../../test/msw/server'
 import { renderWithProviders } from '../../test/render'
@@ -120,6 +120,16 @@ describe('IA', () => {
     expect(turns).toEqual([
       { provider: 'gemini', model: 'gemini-3.1-flash-lite', message: 'Prueba ficticia 🧪' },
     ])
+  })
+
+  it('explica el bloqueo del hosting y conserva el borrador', async () => {
+    server.use(http.post('/api/spaces/work/ai/messages', () => hostingBlockResponse()))
+    const { user } = initial()
+    const draft = await screen.findByRole('textbox', { name: 'Mensaje' })
+    await user.type(draft, 'Consulta ficticia')
+    await user.click(await screen.findByRole('button', { name: /^Enviar$/ }))
+    expect(await screen.findByText(/El firewall del hosting bloqueó la solicitud/)).toBeVisible()
+    expect(draft).toHaveValue('Consulta ficticia')
   })
 
   it.each([
