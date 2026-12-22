@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-114](tasks/T-114-hosting-block-notice.md) · Aviso cuando el firewall del hosting bloquea un guardado |
-| Estado | `in_review` |
-| Siguiente acción | Revisión independiente de la PR #119 y merge, pedido por el dueño en la sesión del 2026-12-22. |
+| Estado | `mergeable` |
+| Siguiente acción | Tras confirmar el squash de la PR #119 y su despliegue, el dueño envía el pedido a Render y acepta T-114, T-113 y S-119. |
 | Rama / PR | `codex/t-114-hosting-block-notice` · [PR #119](https://github.com/MatiasNicolasAcevedo/devnotes/pull/119) · Fuentes `323c04d` sobre `7bad863`. |
 
 Modo `FRONTERA_CONTINUA`. [T-113](tasks/T-113-note-clipboard.md#cierre-y-siguiente-tarea) quedó `done` tras PR #118 MERGED. Aceptación de T-113 y S-119 pendiente del dueño.
@@ -38,11 +38,10 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera reviewer de T-114 en MatiasNicolasAcevedo/devnotes. Sesión nueva, independiente de la autora.
+Dueño de DevNotes, pedido a Render y aceptación de T-114, T-113 y S-119 en MatiasNicolasAcevedo/devnotes. Sesión nueva.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/tasks/T-114-hosting-block-notice.md y client/AGENTS.md.
-PRECONDICIÓN: gh pr view 119 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefOid,headRefOid,statusCheckRollup muestra OPEN, lista, base 7bad863, fuentes 323c04d con solo documentación posterior y verify-required SUCCESS.
-ACCIÓN: 1) Auditar el diff, en especial que un 403 del servidor conserve la renovación de CSRF. 2) Repetir las pruebas dirigidas según riesgo. 3) Si aprueba, publicar la transición a mergeable, esperar la CI del HEAD final, comentar APROBADO con ambos SHA, hacer squash ligado al HEAD y confirmar MERGED. Si hay hallazgos, devolverlos al implementer.
-GATE: diario. FULL y STARTER diferidos por el dueño.
-SALIDA: veredicto y estado verificado del PR. Terminar con el prompt siguiente de STATUS completo.
+LEER: docs/STATUS.md, docs/DEPLOYMENT.md#firewall-de-render, docs/tasks/T-114-hosting-block-notice.md, docs/tasks/T-113-note-clipboard.md y docs/specs/S-119-editor-ergonomics.md.
+PRECONDICIÓN: gh pr view 119 --repo MatiasNicolasAcevedo/devnotes --json state,mergedAt,mergeCommit muestra MERGED con fecha y SHA válidos. Confirmar el despliegue antes de probar en Render.
+ACCIÓN: 1) Enviar a support@render.com el pedido de docs/DEPLOYMENT.md#firewall-de-render. 2) En Render, pegar en una nota un texto con ${env:...}: debe aparecer el aviso del firewall del hosting con el texto intacto. Quitar ese fragmento y pulsar Reintentar: debe guardar. 3) Pegar desde Sublime Text una copia sin secretos ni ${env:...} en una nota abierta, recargar y comprobar la copia. Si se rechaza, registrar solo el aviso. 4) Verificar en escritorio y móvil la selección y la herramienta de IA. 5) Comprobar Ctrl+X sin selección, Ctrl+V y Ctrl+Z.
+SALIDA: respuesta de Render y aceptación o ajustes para frontera planner, que decide también la observación de Voz registrada en T-114. La próxima rama habilitada concilia T-114 como done.
 ```

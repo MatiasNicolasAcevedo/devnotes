@@ -1,6 +1,6 @@
 ---
 id: T-114
-status: in_review
+status: mergeable
 priority: P1
 size: S
 milestone: M11
@@ -50,6 +50,20 @@ El bloqueo no se reproduce en E2E: el stack no tiene ese firewall y la API propi
 
 ## Checkpoint vigente
 
+Frontera reviewer independiente, Claude Code con Opus 5.6. Aprobado sin hallazgos bloqueantes sobre `c2c6f21` contra `main` `7bad863`.
+
+| Verificación independiente | Resultado |
+|---|---|
+| 403 del servidor | Siempre con ProblemDetail: CSRF y permisos pasan por `SecurityExceptionHandler`, IA y OCR usan el suyo. Sin `sendError`, y `nginx.conf` no responde 403 en las rutas de API. `SecurityConfigTest` ya exige ese formato sin CSRF. Se conserva la renovación |
+| Pruebas nuevas con las fuentes de `main` | Exit 1, los seis casos en rojo |
+| AC-01 y AC-02 | 690/690 en dos corridas (465 y 225), exit 0 en ambas |
+| `npx tsc -b`, ESLint, Prettier, docs-check, `git diff --check` y clasificación del diff | Exit 0. FULL/STARTER: DIFERIDO POR EL DUEÑO |
+| AC-03 | Evidencia del implementer, sin repetir |
+
+Observación no bloqueante. Al salir de Voz con cambios pendientes, **Guardar y continuar** (`VoiceDraftNavigation`) avisa que no se guardó y conserva el borrador, pero no explica el bloqueo. El mensaje es el mismo que antes de esta tarea y la causa aparece al volver a Voz y pulsar **Guardar**. Corrección suficiente: mostrar allí `HOSTING_BLOCK_MESSAGE` cuando el resultado sea `blocked`, con su prueba.
+
+## Evidencia del implementer
+
 Frontera implementer, Claude Code con Opus 5.6, esfuerzo no expuesto. Base `7bad863`, pruebas en `4efc4f5`, fuentes en `323c04d`, [PR #119](https://github.com/MatiasNicolasAcevedo/devnotes/pull/119).
 
 | Comprobación | Resultado |
@@ -60,9 +74,7 @@ Frontera implementer, Claude Code con Opus 5.6, esfuerzo no expuesto. Base `7bad
 | `node scripts/docs-check.mjs`, `git diff --check` y `bash scripts/verify.sh --policy origin/main` | Exit 0. APPLICATION, política FULL. FULL/STARTER: DIFERIDO POR EL DUEÑO |
 | `npx tsc -b`, ESLint con cero warnings y Prettier sobre lo tocado | Exit 0 |
 
-Dos aserciones existentes usaban un 403 sin cuerpo para representar un rechazo del servidor. Ahora usan ProblemDetail, que es lo que el servidor envía, y conservan el mensaje esperado.
-
-Pendiente: revisión independiente, merge y el envío del pedido a Render por el dueño.
+Cuatro casos existentes en tres archivos usaban un 403 sin cuerpo para representar un rechazo del servidor. Ahora usan ProblemDetail, que es lo que el servidor envía, y conservan el resultado esperado.
 
 ## Correcciones significativas
 
