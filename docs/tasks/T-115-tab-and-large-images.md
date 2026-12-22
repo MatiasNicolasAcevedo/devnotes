@@ -1,6 +1,6 @@
 ---
 id: T-115
-status: in_review
+status: mergeable
 priority: P1
 size: S
 milestone: M11
@@ -9,7 +9,7 @@ depends_on: [T-114]
 branch: claude/project-thread-pyblh8
 role: implementer
 executor: frontier
-pr: null
+pr: 121
 ---
 # T-115 · Tab con dos espacios e imágenes de hasta 10 MB
 

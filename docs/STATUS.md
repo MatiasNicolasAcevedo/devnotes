@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-115](tasks/T-115-tab-and-large-images.md) · Tab con dos espacios e imágenes de hasta 10 MB |
-| Estado | `in_review` |
+| Estado | `mergeable` |
 | Siguiente acción | Merge de T-115 en la misma sesión. Después, el próximo pedido del dueño abre una sesión de frontera planner. |
-| Rama / PR | `claude/project-thread-pyblh8`. Anterior: [PR #119](https://github.com/MatiasNicolasAcevedo/devnotes/pull/119) MERGED, squash `4d91dd3`. |
+| Rama / PR | `claude/project-thread-pyblh8`, [PR #121](https://github.com/MatiasNicolasAcevedo/devnotes/pull/121). Anterior: [PR #119](https://github.com/MatiasNicolasAcevedo/devnotes/pull/119) MERGED, squash `4d91dd3`. |
 
 Modo `FRONTERA_CONTINUA`. El dueño aceptó el [límite del firewall de Render](DEPLOYMENT.md#firewall-de-render) con el aviso de T-114. Deuda menor sin programar: al salir de Voz, «Guardar y continuar» no explica ese bloqueo ([observación](tasks/T-114-hosting-block-notice.md#checkpoint-vigente)). Nada de la lista siguiente bloquea un pedido nuevo.
 
@@ -43,7 +43,7 @@ Actuá como frontera planner de un pedido nuevo en MatiasNicolasAcevedo/devnotes
 PEDIDO: el que el dueño escriba junto a este prompt, con el aviso exacto si algo falló. Si no lo escribió, preguntarlo.
 
 LEER: AGENTS.md, docs/STATUS.md, docs/agents/planner.md y lo que el pedido toque.
-PRECONDICIÓN: la PR de T-115 está MERGED, gh pr list --repo MatiasNicolasAcevedo/devnotes --state open no muestra PR de tarea y main local coincide con origin/main. Si hay uno abierto, informar su estado y retomarlo.
+PRECONDICIÓN: la PR 121 de T-115 está MERGED, gh pr list --repo MatiasNicolasAcevedo/devnotes --state open no muestra PR de tarea y main local coincide con origin/main. Si hay uno abierto, informar su estado y retomarlo.
 ACCIÓN: 1) Si es un error, reproducirlo y ubicar la causa antes de proponer. 2) Preguntar solo lo que cambie alcance, datos, permisos o aceptación. 3) Conciliar T-115 como done y escribir la tarea T-116 con su contrato y sus prompts de salida, y actualizar BACKLOG y STATUS.
 GATE: diario. FULL y STARTER diferidos por el dueño.
 SALIDA: T-116 ready y el prompt de implementer en STATUS y completo en la respuesta final.
