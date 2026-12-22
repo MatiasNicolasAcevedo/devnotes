@@ -1,6 +1,6 @@
 ---
 id: T-114
-status: mergeable
+status: done
 priority: P1
 size: S
 milestone: M11
@@ -35,9 +35,11 @@ El cliente agravaba el problema. `withCsrfRenewal` tomaba el 403 por un token ve
 
 En la sesión del 2026-12-22 el dueño eligió aviso claro y pedido de excepción a Render. Descartó codificar el cuerpo al enviarlo, porque dejaría al firewall sin ver el contenido. En la misma sesión pidió llegar a `main` con el merge.
 
+Después del merge, ese mismo día, el dueño descartó el pedido a Render. La limitación queda aceptada.
+
 ## Alcance
 
-Un 403 sin ProblemDetail es un bloqueo del hosting. No renueva CSRF y se explica en Notas, Referencias, Imagen, Voz e IA, con el texto intacto en pantalla. Sin cambios de API, datos, permisos ni dependencias. Queda fuera la extracción de OCR, que envía una imagen y conserva su mensaje. El texto bloqueado sigue sin poder guardarse en Render hasta que acepten el [pedido](../DEPLOYMENT.md#firewall-de-render).
+Un 403 sin ProblemDetail es un bloqueo del hosting. No renueva CSRF y se explica en Notas, Referencias, Imagen, Voz e IA, con el texto intacto en pantalla. Sin cambios de API, datos, permisos ni dependencias. Queda fuera la extracción de OCR, que envía una imagen y conserva su mensaje. El texto bloqueado sigue sin poder guardarse en Render, [limitación aceptada](../DEPLOYMENT.md#firewall-de-render).
 
 ## Aceptación y pruebas
 
@@ -84,6 +86,10 @@ Cuatro casos existentes en tres archivos usaban un 403 sin cuerpo para represent
 | La prueba nueva de Notas hacía clic en ProseMirror y jsdom no tiene `elementFromPoint`: 686/686 con exit 1 | Foco directo en el editor | Exit 0 en `323c04d` |
 | Docker agotó el pool de redes al crear el stack E2E, como en T-113 | Subred temporal `10.253.113.0/27` en `docker-compose.e2e.yml` del worktree, restaurada al terminar. Sin cambios en el repositorio ni en redes ajenas | AC-03 |
 
+## Cierre y siguiente tarea
+
+[PR #119](https://github.com/MatiasNicolasAcevedo/devnotes/pull/119) MERGED el 2026-12-22T12:40:47Z, squash `4d91dd33aa88fe4e2bbbdffca8ee2bc10913e719`, confirmado con gh pr view. A las 12:43 UTC Render servía el bundle con el aviso y readiness `UP`. El aviso no se probó con una sesión real en Render. Sin tarea siguiente: [STATUS](../STATUS.md) espera el próximo pedido del dueño.
+
 ## Prompts de salida
 
 Revisión.
@@ -97,5 +103,3 @@ ACCIÓN: 1) Auditar el diff, en especial que un 403 del servidor conserve la ren
 GATE: diario. FULL y STARTER diferidos por el dueño.
 SALIDA: veredicto y estado verificado del PR. Terminar con el prompt siguiente de STATUS completo.
 ```
-
-Tras el merge, el prompt del dueño está en [STATUS](../STATUS.md).
