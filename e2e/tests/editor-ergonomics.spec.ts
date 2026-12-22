@@ -212,8 +212,14 @@ test('technical clipboard preserves plain text in an existing note and explains 
   await expect(savedIndicator(page)).toBeVisible();
   await page.reload();
   await expect(editor).toHaveAttribute('contenteditable', 'true');
-  await page.getByRole('button', { name: 'Copiar nota', exact: true }).click();
-  await expect(page.getByText('Copiado', { exact: true })).toBeVisible();
+  if (await isPhoneNotes(page)) {
+    await page.getByRole('button', { name: 'Acciones de la nota', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Copiar nota', exact: true }).click();
+    await expect(page.getByText('Nota copiada', { exact: true })).toBeVisible();
+  } else {
+    await page.getByRole('button', { name: 'Copiar nota', exact: true }).click();
+    await expect(page.getByText('Copiado', { exact: true })).toBeVisible();
+  }
   expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe(expected);
 
   await editor.focus();
