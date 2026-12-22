@@ -69,7 +69,7 @@ describe('cliente OCR', () => {
     const png = (size: number) =>
       new File([new Uint8Array(size)], 'demo.PNG', { type: 'image/png' })
     expect(validateScreenshot(png(MAX_SCREENSHOT_BYTES))).toBeNull()
-    expect(validateScreenshot(png(MAX_SCREENSHOT_BYTES + 1))).toMatch(/hasta 1 MB/)
+    expect(validateScreenshot(png(MAX_SCREENSHOT_BYTES + 1))).toMatch(/hasta 10 MB/)
     expect(validateScreenshot(png(0))).toMatch(/vacía/)
     expect(validateScreenshot(new File(['demo'], 'demo.png', { type: 'image/jpeg' }))).toMatch(
       /PNG o JPG/,

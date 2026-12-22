@@ -8,7 +8,8 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import TextField from '@mui/material/TextField'
 import { Fragment, Slice } from '@tiptap/pm/model'
-import { TextSelection } from '@tiptap/pm/state'
+import { NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state'
+import type { EditorView } from '@tiptap/pm/view'
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react'
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { ConsultAiButton, type SavedExcerptSource } from '../../ai/ConsultAiButton'
@@ -26,6 +27,25 @@ type LinkEdit = { range: SelectionRange; text: string; href?: string }
 
 const documentSchema = freeNoteInput.shape.document
 const openLink = (href: string) => window.open(href, '_blank', 'noopener,noreferrer')
+
+// Native navigation can move the caret before selectionchange updates ProseMirror.
+function syncNativeCaret(view: EditorView, tr: Transaction) {
+  const nativeSelection = view.dom.ownerDocument.getSelection()
+  const anchor = nativeSelection?.anchorNode
+  if (
+    !(tr.selection instanceof TextSelection) ||
+    !tr.selection.empty ||
+    !nativeSelection?.isCollapsed ||
+    !anchor ||
+    !view.dom.contains(anchor) ||
+    !view.hasFocus()
+  )
+    return
+  const position = view.posAtDOM(anchor, nativeSelection.anchorOffset)
+  if (position === tr.selection.from) return
+  const $caret = tr.doc.resolve(position)
+  if ($caret.parent.inlineContent) tr.setSelection(new TextSelection($caret))
+}
 
 interface NoteEditorProps extends Pick<
   ComponentProps<typeof NoteToolbar>,
@@ -63,6 +83,9 @@ export function NoteEditor({
   const [linkOpen, setLinkOpen] = useState(false)
   const [reference, setReference] = useState<ReferenceSearch | null>(null)
   const referenceTitle = useId()
+  const referenceResults = useRef<HTMLDivElement>(null)
+  // Escape seguido de Tab sale del editor, para no atrapar el foco del teclado.
+  const tabLeavesEditor = useRef(false)
   const pointerStart = useRef<{ x: number; y: number } | null>(null)
 
   const editLink = (editor: Editor) => {
@@ -92,6 +115,17 @@ export function NoteEditor({
         role: 'textbox',
         'aria-label': label,
         'aria-multiline': 'true',
+        ...(!readOnly && {
+          'aria-description': 'Tab agrega dos espacios. Para salir, presioná Escape y después Tab.',
+        }),
+      },
+      handleDOMEvents: {
+        focus: () => {
+          tabLeavesEditor.current = false
+        },
+        mousedown: () => {
+          tabLeavesEditor.current = false
+        },
       },
       transformCopied(slice) {
         // Conservar la envoltura de lista al copiar parte de un solo ítem.
@@ -114,23 +148,7 @@ export function NoteEditor({
           return true
         }
         const { schema, tr } = view.state
-        const nativeSelection = view.dom.ownerDocument.getSelection()
-        const anchor = nativeSelection?.anchorNode
-        // Native navigation can move the caret before selectionchange updates ProseMirror.
-        if (
-          tr.selection instanceof TextSelection &&
-          tr.selection.empty &&
-          nativeSelection?.isCollapsed &&
-          anchor &&
-          view.dom.contains(anchor) &&
-          view.hasFocus()
-        ) {
-          const position = view.posAtDOM(anchor, nativeSelection.anchorOffset)
-          if (position !== tr.selection.from) {
-            const $caret = tr.doc.resolve(position)
-            if ($caret.parent.inlineContent) tr.setSelection(new TextSelection($caret))
-          }
-        }
+        syncNativeCaret(view, tr)
         const { selection } = tr
         if (
           selection.$from.parent.type === schema.nodes.codeBlock &&
@@ -157,10 +175,28 @@ export function NoteEditor({
         view.dispatch(tr.scrollIntoView())
         return true
       },
-      handleKeyDown(_view, event) {
+      handleKeyDown(view, event) {
         if (!editor?.isEditable) return false
         if (reference && !reference.dialog && event.key === 'Escape') {
           setReference(null)
+          return true
+        }
+        const leaving = tabLeavesEditor.current
+        if (event.key !== 'Shift') tabLeavesEditor.current = event.key === 'Escape'
+        if (
+          event.key === 'Tab' &&
+          !event.shiftKey &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey
+        ) {
+          // Con sugerencias de referencias abiertas, Tab sigue llevando a la lista.
+          if (leaving || referenceResults.current?.querySelector('button, [role="button"]'))
+            return false
+          const { tr } = view.state
+          syncNativeCaret(view, tr)
+          if (tr.selection instanceof NodeSelection) return false
+          view.dispatch(tr.insertText('  ').scrollIntoView())
           return true
         }
         if (!event.ctrlKey && !event.metaKey) return false
@@ -333,7 +369,9 @@ export function NoteEditor({
           </DialogContent>
         </Dialog>
       ) : (
-        <div className="note-reference-results">{picker}</div>
+        <div ref={referenceResults} className="note-reference-results">
+          {picker}
+        </div>
       )}
     </Box>
   )

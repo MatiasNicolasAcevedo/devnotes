@@ -3,7 +3,7 @@ id: S-112
 status: draft
 version: 1
 milestone: M6
-tasks: [T-068, T-069, T-070, T-071, T-073, T-074, T-075]
+tasks: [T-068, T-069, T-070, T-071, T-073, T-074, T-075, T-115]
 ---
 
 # S-112 · Copiar texto de una captura
@@ -55,7 +55,7 @@ Con resultado      [Ver captura] · Texto extraído [campo editable]
 ```text
 Android, diálogo de pantalla completa con áreas seguras
 Copiar texto de una captura     [Cerrar]
-[Elegir imagen]  PNG o JPG, hasta 1 MB
+[Elegir imagen]  PNG o JPG, hasta 10 MB
 [Previsualización ajustada al ancho]
 Se enviará esta imagen completa a OCR.space.
 [Extraer texto]
@@ -90,13 +90,13 @@ Pedido del dueño del 2026-11-16 después del cierre inicial. **Imagen** abre un
 
 La caja de captura recibe `Ctrl+V` y permite abrir el selector local con **Elegir imagen**. **Pegar** lee imágenes del portapapeles por gesto explícito cuando el navegador lo permite. Ante permiso denegado o API ausente, orientar a `Ctrl+V` en la caja o al selector. Pegado y selección muestran la vista previa. **Extraer texto** inicia el envío tras mostrar el aviso de OCR.space. La caja de resultado conserva edición de texto normal y **Copiar texto**. Apertura, pegado, vista previa, copia, selección y guardado no envían una nueva captura.
 
-**Estado vacío de la caja.** Mostrar **«Pegá tu imagen acá»** como indicación visual tenue, sin texto seleccionable ni valor que pueda copiarse desde la caja. Al hacer clic o llegar por teclado, mostrar el foco y recibir `Ctrl+V`. Quitar la indicación solo cuando haya una captura válida y restaurarla al quedar vacía. Mantener nombre accesible para la caja y presentar «PNG o JPG, hasta 1 MB» como ayuda separada. En el estado inicial tampoco hay texto extraído y las acciones que requieren imagen o resultado se habilitan al tener ese contenido.
+**Estado vacío de la caja.** Mostrar **«Pegá tu imagen acá»** como indicación visual tenue, sin texto seleccionable ni valor que pueda copiarse desde la caja. Al hacer clic o llegar por teclado, mostrar el foco y recibir `Ctrl+V`. Quitar la indicación solo cuando haya una captura válida y restaurarla al quedar vacía. Mantener nombre accesible para la caja y presentar «PNG o JPG, hasta 10 MB» como ayuda separada. En el estado inicial tampoco hay texto extraído y las acciones que requieren imagen o resultado se habilitan al tener ese contenido.
 
 **Guardar** conserva el texto editado en una lista de **Textos guardados** dentro de Imagen, con fecha, extracto, apertura y eliminación cómoda, siguiendo la interacción de Voz. Colección privada por cuenta y espacio. La captura permanece transitoria. El dueño puede volver a consultar y eliminar cada texto cuando deje de necesitarlo. La decisión de persistencia no cambia el contrato de extracción. Definir recuperación y portabilidad antes de publicar el guardado.
 
 [T-073](../tasks/T-073-ocr-windows-paste.md) corrige el pegado desde Recortes. [T-074](../tasks/T-074-image-navigation.md) mueve el flujo a Imagen y agrega arrastre local.
 
-**Arrastre en escritorio.** Soltar un único archivo PNG/JPEG desde el explorador sobre Captura sigue la misma validación que Elegir imagen. Señalar el objetivo al arrastrar un archivo. Rechazar varios archivos, texto, enlaces, formato inválido o más de 1 MB y conservar la selección. Evitar navegación al archivo dentro de esa zona. Pegar y Elegir imagen siguen disponibles por teclado y en pantallas táctiles. La vista previa solo sube al pulsar Extraer texto. [DataTransfer.files](https://developer.mozilla.org/en-US/docs/Web/API/DataTransfer/files).
+**Arrastre en escritorio.** Soltar un único archivo PNG/JPEG desde el explorador sobre Captura sigue la misma validación que Elegir imagen. Señalar el objetivo al arrastrar un archivo. Rechazar varios archivos, texto, enlaces, formato inválido o más de 10 MB y conservar la selección. Evitar navegación al archivo dentro de esa zona. Pegar y Elegir imagen siguen disponibles por teclado y en pantallas táctiles. La vista previa solo sube al pulsar Extraer texto. [DataTransfer.files](https://developer.mozilla.org/en-US/docs/Web/API/DataTransfer/files).
 
 ### Biblioteca de Imagen
 
@@ -118,3 +118,7 @@ Extender vista previa/import/export a v3/v4. Agregar `imageTexts` y, en v4, `fre
 ## Ajuste del dueño del 2026-11-24
 
 Orden de navegación principal. Reemplaza el orden por ancho del seguimiento de Imagen y los de [S-109](S-109-private-spaces.md). En todos los anchos el orden es **Notas · Referencias · Voz · Imagen · Historial**. En escritorio va en la barra y en móvil en la navegación inferior. Se conservan iconos, texto visible, cinco celdas móviles de igual ancho, 48 CSS px táctiles, foco, estado activo, enlaces con espacio y Demo fuera de la navegación. La demo narrada y el tráiler publicados no se regraban por este cambio. Tarea: [T-100](../tasks/T-100-flexible-links-nav-order.md).
+
+## Ajuste del dueño del 2026-12-22
+
+La pantalla acepta imágenes de hasta **10 MB** (10.000.000 bytes). OCR.space Free sigue admitiendo 1 MB por archivo, así que el límite del servidor y del envío no cambia. Al pulsar **Extraer texto**, el navegador convierte a JPEG las imágenes de más de 1.000.000 bytes hasta que entran: primero baja la calidad (0,92, 0,85 y 0,75) y después las dimensiones, de a 20 %. Las de hasta 1 MB viajan con sus bytes originales. El aviso previo al envío dice cuándo la imagen va comprimida. La vista previa muestra siempre la original. Si el navegador no puede prepararla, no se envía nada y se pide otra captura. Tarea: [T-115](../tasks/T-115-tab-and-large-images.md).

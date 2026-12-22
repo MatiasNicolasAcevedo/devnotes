@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Tarea y contrato | Ninguna activa. Última: [T-114](tasks/T-114-hosting-block-notice.md#cierre-y-siguiente-tarea) · Aviso cuando el firewall del hosting bloquea un guardado |
-| Estado | `done` |
-| Siguiente acción | El próximo pedido del dueño abre una sesión de frontera planner. |
-| Rama / PR | Sin rama ni PR de tarea abiertos. Última: [PR #119](https://github.com/MatiasNicolasAcevedo/devnotes/pull/119) MERGED, squash `4d91dd3`. |
+| Tarea y contrato | [T-115](tasks/T-115-tab-and-large-images.md) · Tab con dos espacios e imágenes de hasta 10 MB |
+| Estado | `mergeable` |
+| Siguiente acción | Merge de T-115 en la misma sesión. Después, el próximo pedido del dueño abre una sesión de frontera planner. |
+| Rama / PR | `claude/project-thread-pyblh8`, [PR #121](https://github.com/MatiasNicolasAcevedo/devnotes/pull/121). Anterior: [PR #119](https://github.com/MatiasNicolasAcevedo/devnotes/pull/119) MERGED, squash `4d91dd3`. |
 
 Modo `FRONTERA_CONTINUA`. El dueño aceptó el [límite del firewall de Render](DEPLOYMENT.md#firewall-de-render) con el aviso de T-114. Deuda menor sin programar: al salir de Voz, «Guardar y continuar» no explica ese bloqueo ([observación](tasks/T-114-hosting-block-notice.md#checkpoint-vigente)). Nada de la lista siguiente bloquea un pedido nuevo.
 
@@ -17,7 +17,7 @@ Piloto de IA aprobado con cinco destinos: Groq 20B/120B, Workers AI 20B/120B y G
 |---|---|
 | Base productiva en Render | La base actual no tiene datos productivos y se descarta ([decisión del 2026-11-28](AUTONOMY.md#modo-y-decisiones-vigentes)). [T-109 MERGED](tasks/T-109-s118-integrated-gate.md#cierre-y-siguiente-tarea). El dueño ya puede recrear PostgreSQL 18 Free vacío en Virginia y actualizar `SPRING_DATASOURCE_*`. Después registra el SHA desplegado, el vencimiento del panel, readiness `UP` y login. Desde ahí rige el [procedimiento de respaldo y reemplazo](DEPLOYMENT.md#respaldo-y-reemplazo-de-postgresql-free) |
 | Sonda interna en Render | Ensayo pendiente de autorización expresa sobre SHA y ventana. [Receta](DEPLOYMENT.md#ensayo-de-la-sonda-interna-en-render-free) |
-| Aceptación en uso (T-111 a T-114) | En escritorio y móvil: selección y herramienta de IA, Ctrl+X sin selección, Ctrl+V y Ctrl+Z, pegado desde Sublime Text con recarga, y el aviso del firewall en Render. Basta con avisar si algo falla |
+| Aceptación en uso (T-111 a T-115) | Tab en una nota y extracción de una captura de más de 1 MB en Render. En escritorio y móvil: selección y herramienta de IA, Ctrl+X sin selección, Ctrl+V y Ctrl+Z, pegado desde Sublime Text con recarga, y el aviso del firewall en Render. Basta con avisar si algo falla |
 | Vídeos de T-110 | Revisar el tráiler compacto, el tráiler v3 y la demo narrada en las rutas locales de [T-110](tasks/T-110-refresh-product-videos.md). Decidir su publicación y, si cambian, los enlaces de `/demo` |
 | Sesión persistente (T-099) | Verificar en sus dispositivos, con Google real, que la sesión se conserva tras cerrar el navegador y tras un despliegue |
 | SP-06 | Prueba en Android físico con teclado real y zoom nativo; en S-118 incluye la barra pegada al teclado de T-107 |
@@ -30,7 +30,7 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 | Dato | Valor |
 |---|---|
 | Último integrado válido | FULL local del 2026-11-15 sobre `398801f` ([T-069](tasks/T-069-ocr-workspace.md#evidencia-del-full-de-cierre)); STARTER de T-068 conservado |
-| Mergeado desde entonces | T-070 (recorrido E2E de OCR), T-074 (navegación de Imagen), T-071 y T-092 (documentales), la adopción documental del flujo, el encadenamiento del lote hasta T-085 y T-093 a T-096 (IA Free, tráiler y demo narrada), T-101 a T-108 (Notas, versiones, Historial, móvil y XLSX v5), T-109 (cierre del integrado), T-110 (vídeos y tour de demo), T-111 (herramienta de IA), T-112 (corte de línea), T-113 (aviso de pegado) y T-114 (aviso del firewall) |
+| Mergeado desde entonces | T-070 (recorrido E2E de OCR), T-074 (navegación de Imagen), T-071 y T-092 (documentales), la adopción documental del flujo, el encadenamiento del lote hasta T-085 y T-093 a T-096 (IA Free, tráiler y demo narrada), T-101 a T-108 (Notas, versiones, Historial, móvil y XLSX v5), T-109 (cierre del integrado), T-110 (vídeos y tour de demo), T-111 (herramienta de IA), T-112 (corte de línea), T-113 (aviso de pegado), T-114 (aviso del firewall) y T-115 (Tab e imágenes de 10 MB) |
 | Corte acumulado | Desde `7aa8946` hasta el HEAD de `main` que indique el dueño ([TESTING](TESTING.md#corte-acumulado-vigente)). El FULL/STARTER de I5 sigue diferido |
 | Cierre S-118 | STARTER ejecutado una sola vez el 2026-11-30 sobre `868ab94` (fuentes de `16bf7b4`), exit 1 en backend. El 2026-12-01 cerraron por etapa backend y cliente completos, tooling y los 49 fallos del Playwright completo. Candidato técnico `35a5044`. [Evidencia y SHA de cada suite](tasks/T-109-s118-integrated-gate.md#checkpoint-vigente) |
 | Orden del dueño | El 2026-11-28 el dueño ordenó correr el integrado STARTER (incluye FULL) **una sola vez, al terminar T-108**, sobre el corte acumulado de `main`, y corregir sus fallos en T-109 ([AUTONOMY](AUTONOMY.md#modo-y-decisiones-vigentes)). Cubre V8 a V12, Compose, Spring Session JDBC y el corte de Notas, incluidos el retiro de rutas y el permiso de fragmentos de IA de T-106. Ninguna tarea anterior lo ejecuta |
@@ -43,8 +43,8 @@ Actuá como frontera planner de un pedido nuevo en MatiasNicolasAcevedo/devnotes
 PEDIDO: el que el dueño escriba junto a este prompt, con el aviso exacto si algo falló. Si no lo escribió, preguntarlo.
 
 LEER: AGENTS.md, docs/STATUS.md, docs/agents/planner.md y lo que el pedido toque.
-PRECONDICIÓN: T-114 está done y gh pr list --repo MatiasNicolasAcevedo/devnotes --state open no muestra PR de tarea y main local coincide con origin/main. Si hay uno abierto, informar su estado y retomarlo.
-ACCIÓN: 1) Si es un error, reproducirlo y ubicar la causa antes de proponer. 2) Preguntar solo lo que cambie alcance, datos, permisos o aceptación. 3) Escribir la tarea T-115 con su contrato y sus prompts de salida, y actualizar BACKLOG y STATUS.
+PRECONDICIÓN: la PR 121 de T-115 está MERGED, gh pr list --repo MatiasNicolasAcevedo/devnotes --state open no muestra PR de tarea y main local coincide con origin/main. Si hay uno abierto, informar su estado y retomarlo.
+ACCIÓN: 1) Si es un error, reproducirlo y ubicar la causa antes de proponer. 2) Preguntar solo lo que cambie alcance, datos, permisos o aceptación. 3) Conciliar T-115 como done y escribir la tarea T-116 con su contrato y sus prompts de salida, y actualizar BACKLOG y STATUS.
 GATE: diario. FULL y STARTER diferidos por el dueño.
-SALIDA: T-115 ready y el prompt de implementer en STATUS y completo en la respuesta final.
+SALIDA: T-116 ready y el prompt de implementer en STATUS y completo en la respuesta final.
 ```

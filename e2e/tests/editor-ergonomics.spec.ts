@@ -410,3 +410,27 @@ test('remove a link only from the selected fragment and type beyond its end', as
   await expect(editor.locator('a').last()).toHaveText('XYZ');
   await expect(editor).toHaveText('ABC / XYZ siguiente');
 });
+
+test('tab spaces: Tab writes two spaces that persist and Escape releases the focus', async ({ page, identity, isMobile }) => {
+  test.skip(isMobile, 'Exercises the desktop keyboard');
+  await login(page, identity);
+  const editor = await createTab(page, 'Nota para usar Tab');
+  await editor.click();
+  await page.keyboard.type('A');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('B');
+  const rows = () => editor.locator(':scope > p').evaluateAll(items => items.map(item => item.textContent));
+  await expect.poll(rows).toEqual(['A', '    B']);
+  await expect(editor).toBeFocused();
+  await expect(savedIndicator(page)).toBeVisible();
+  await page.reload();
+  await expect.poll(rows).toEqual(['A', '    B']);
+
+  await editor.click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  await expect(editor).not.toBeFocused();
+  expect(await rows()).toEqual(['A', '    B']);
+});

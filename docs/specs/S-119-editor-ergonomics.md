@@ -3,7 +3,7 @@ id: S-119
 status: approved
 version: 1
 milestone: M11
-tasks: [T-111, T-112]
+tasks: [T-111, T-112, T-115]
 ---
 # S-119 · Editor sin saltos y corte de línea
 
@@ -102,3 +102,7 @@ Sin migraciones. El XLSX, las versiones y el autoguardado no cambian. El tráile
 ## Validación de planificación
 
 Frontera planner en Claude Code desktop (Opus 5.5), 2026-12-05, sobre `main` `5d9d219`. Pedido del dueño en la sesión con dos capturas. La forma deshabilitada y visible sin selección, la ubicación en el teléfono y la definición de línea en bloques de código son decisiones del planner, alineadas con el criterio del dueño de «nunca mover la disposición». Si el dueño prefiere otra variante, se cambia esta spec antes de implementar.
+
+## Ajuste del dueño del 2026-12-22 · Tab
+
+En el contenido de una nota editable, Tab escribe dos espacios, igual que dos pulsaciones de la barra espaciadora. Vale en párrafos, títulos, listas y bloques de código, y reemplaza la selección si la hay. Tab deja de mover el foco, por eso hay dos salidas con teclado: Mayús+Tab, y Escape seguido de Tab. Esa segunda salida conserva el acceso a las casillas y a los controles del bloque de código. Con sugerencias de referencias a la vista, Tab sigue llevando a la lista. Tarea: [T-115](../tasks/T-115-tab-and-large-images.md).

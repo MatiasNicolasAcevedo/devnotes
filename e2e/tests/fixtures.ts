@@ -71,6 +71,10 @@ export async function keyboardActivate(page: Page, role: 'link' | 'button', name
   const target = page.getByRole(role, { name, exact: true });
   await expect(target).toBeEnabled();
   // Reach the actual control through tab order, without focus() bypassing keyboard navigation.
+  // In the note editor Tab writes spaces; Escape releases the next one.
+  if (await page.evaluate(() => (document.activeElement as HTMLElement | null)?.isContentEditable)) {
+    await page.keyboard.press('Escape');
+  }
   for (let index = 0; index < 24; index++) {
     await page.keyboard.press('Tab');
     if (await target.evaluate(element => element === document.activeElement)) break;

@@ -53,7 +53,7 @@ Imagen a texto
 │                             │   │                             │
 └─────────────────────────────┘   └─────────────────────────────┘
 Pegar   Elegir imagen              Copiar texto   Guardar
-PNG o JPG, hasta 1 MB              Textos guardados
+PNG o JPG, hasta 10 MB             Textos guardados
 [Extraer texto]                    [16/11  Revisar deploy…   ⋯]
 ```
 

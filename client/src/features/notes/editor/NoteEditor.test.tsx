@@ -217,6 +217,127 @@ it('pega en el cursor visible aunque el editor todavía conserve la posición an
   ])
 })
 
+async function readyEditor(
+  content: JSONContent[],
+  props?: React.ComponentProps<typeof NoteEditor>,
+) {
+  const onEditorReady = vi.fn<(editor: Editor | null) => void>()
+  const view = renderEditor({
+    ...props,
+    onEditorReady,
+    initialContent: { type: 'doc', content },
+  })
+  const textbox = await screen.findByRole('textbox', { name: 'Contenido' })
+  const editor = await waitFor(() => {
+    const instance = onEditorReady.mock.lastCall?.[0]
+    if (!instance) throw new Error('Editor no disponible')
+    return instance
+  })
+  return { ...view, textbox, editor }
+}
+
+const text = (value: string) => [{ type: 'text', text: value }]
+// fireEvent devuelve false cuando el editor retiene la tecla.
+const tab = (textbox: HTMLElement, init = {}) => fireEvent.keyDown(textbox, { key: 'Tab', ...init })
+
+it.each([
+  { place: 'un párrafo', content: [{ type: 'paragraph', content: text('ab') }], caret: 2 },
+  {
+    place: 'una lista',
+    content: [
+      {
+        type: 'bulletList',
+        content: [{ type: 'listItem', content: [{ type: 'paragraph', content: text('ab') }] }],
+      },
+    ],
+    caret: 4,
+  },
+  {
+    place: 'un bloque de código',
+    content: [{ type: 'codeBlock', attrs: { language: 'text' }, content: text('ab') }],
+    caret: 2,
+  },
+])('agrega dos espacios por cada Tab en $place', async ({ content, caret }) => {
+  const { textbox, editor } = await readyEditor(content)
+  act(() => {
+    textbox.focus()
+    editor.commands.setTextSelection(caret)
+  })
+  expect(tab(textbox)).toBe(false)
+  expect(tab(textbox)).toBe(false)
+  expect(editor.state.doc.textContent).toBe('a    b')
+  expect(editor.state.selection.from).toBe(caret + 4)
+})
+
+it('permite Enter y Tab, y conserva los espacios en el documento', async () => {
+  const { textbox, editor } = await readyEditor([{ type: 'paragraph', content: text('ab') }])
+  act(() => {
+    textbox.focus()
+    editor.commands.setTextSelection(3)
+  })
+  fireEvent.keyDown(textbox, { key: 'Enter' })
+  tab(textbox)
+  expect(editor.getJSON().content).toEqual([
+    { type: 'paragraph', content: text('ab') },
+    { type: 'paragraph', content: text('  ') },
+  ])
+})
+
+it('deja salir del editor con Mayús+Tab o con Escape y Tab, una sola vez', async () => {
+  const { textbox, editor } = await readyEditor([{ type: 'paragraph', content: text('ab') }])
+  textbox.focus()
+  expect(tab(textbox, { shiftKey: true })).toBe(true)
+  expect(tab(textbox, { ctrlKey: true })).toBe(true)
+  fireEvent.keyDown(textbox, { key: 'Escape' })
+  expect(tab(textbox)).toBe(true)
+  expect(editor.state.doc.textContent).toBe('ab')
+  expect(tab(textbox)).toBe(false)
+  fireEvent.keyDown(textbox, { key: 'Escape' })
+  act(() => {
+    textbox.blur()
+    textbox.focus()
+  })
+  expect(tab(textbox)).toBe(false)
+  expect(editor.state.doc.textContent).toBe('    ab')
+})
+
+it('no retiene Tab en una nota de solo lectura', async () => {
+  const { textbox, editor } = await readyEditor([{ type: 'paragraph', content: text('ab') }], {
+    readOnly: true,
+  })
+  expect(tab(textbox)).toBe(true)
+  expect(editor.state.doc.textContent).toBe('ab')
+})
+
+it('lleva a las referencias sugeridas con Tab y agrega espacios si no hay ninguna', async () => {
+  let found = true
+  server.use(
+    http.get('/api/v1/reference-items', () =>
+      HttpResponse.json({
+        content: found ? [reference] : [],
+        page: 0,
+        size: 20,
+        totalElements: found ? 1 : 0,
+        totalPages: found ? 1 : 0,
+      }),
+    ),
+  )
+  const { textbox, editor } = await readyEditor([{ type: 'paragraph' }])
+  act(() => {
+    editor.chain().setTextSelection(1).insertContent('@fic').run()
+  })
+  await screen.findByText(reference.title)
+  expect(tab(textbox)).toBe(true)
+  expect(editor.state.doc.textContent).toBe('@fic')
+  found = false
+  act(() => {
+    editor.commands.insertContent('x')
+  })
+  await screen.findByText('Sin resultados')
+  expect(tab(textbox)).toBe(false)
+  expect(editor.state.doc.textContent).toBe('@ficx  ')
+})
+
 it('normaliza un enlace e inserta una referencia desde la barra', async () => {
   const text = 'Guía'
   server.use(
