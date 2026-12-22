@@ -75,22 +75,7 @@ La voz usa por separado `GROQ_API_KEY` y `DEVNOTES_VOICE_ENABLED=true` si ya est
 
 Render pone delante del servicio un firewall de Cloudflare que rechaza peticiones por su contenido. Responde 403 con una página HTML «Blocked» y la petición no llega a DevNotes. El 2026-12-22 bloqueó una nota con `${env:ProgramFiles(x86)}` ([medición](tasks/T-114-hosting-block-notice.md#causa)). El stack local no tiene ese firewall. En la documentación de Render no se encontró una opción para ajustarlo, y hay un [pedido público](https://feedback.render.com/features/p/let-us-disable-the-cloudflare-waf) para poder hacerlo.
 
-Desde T-114 la aplicación explica el bloqueo. El dueño decidió pedir una excepción y no codificar el cuerpo para esquivar el control. Pedido para enviar a support@render.com desde la cuenta de Render:
-
-```text
-Subject: WAF false positive on my web service (request for a scoped exception)
-
-Hi, my web service devnotes-v2dx.onrender.com is a private note-taking app. Render's WAF blocks authenticated users from saving notes that contain PowerShell code.
-
-The trigger is the PowerShell variable syntax ${env:ProgramFiles(x86)} inside a JSON body. It looks like a Log4Shell signature. The request gets a 403 "Blocked" HTML page and never reaches my service.
-
-Ray IDs: a6df120d781952c9-EZE (2026-12-22 12:18:41 UTC) and a6df12833cd31a7a.
-To reproduce: POST /api/spaces/work/free-notes, Content-Type application/json, with that string in the body. Without it, the request reaches my app, which returns its own JSON 403 because the call is anonymous.
-
-Could you add an exception for that rule, limited to this hostname and to POST and PUT requests under /api/? I would like to keep the rest of the WAF active.
-
-Is this available on the Free plan? Thanks.
-```
+Desde T-114 la aplicación explica el bloqueo y qué fragmento cambiar. El dueño aceptó esta limitación el 2026-12-22: no se pide una excepción a Render ni se codifica el cuerpo para esquivar el control ([decisión](AUTONOMY.md#modo-y-decisiones-vigentes)). Para rutas de PowerShell, `[Environment]::GetEnvironmentVariable('ProgramFiles(x86)')` equivale a `${env:ProgramFiles(x86)}` y ese día llegó al servidor.
 
 ### Respaldo y reemplazo de PostgreSQL Free
 
