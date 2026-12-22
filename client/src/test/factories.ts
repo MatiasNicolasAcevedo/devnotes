@@ -34,6 +34,14 @@ export function validationProblemResponse(errors: FieldError[]) {
   )
 }
 
+/** Rechazo del firewall del hosting: HTML propio del borde, sin ProblemDetail. La petición nunca llegó al server. */
+export function hostingBlockResponse() {
+  return new HttpResponse('<!DOCTYPE html><title>Blocked</title>', {
+    status: 403,
+    headers: { 'Content-Type': 'text/html; charset=UTF-8' },
+  })
+}
+
 export function problemResponse(status: number, overrides: Partial<ProblemDetail> = {}) {
   return HttpResponse.json(buildProblem(status, overrides), {
     status,

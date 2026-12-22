@@ -133,8 +133,18 @@ describe('logout con renovación de CSRF', () => {
 })
 
 describe('withCsrfRenewal', () => {
-  it('si la renovación falla conserva el 403 original', async () => {
+  it('un 403 sin ProblemDetail no es del server: se propaga sin renovar ni pedir reintento', async () => {
     const rejection = new ApiError(403, null)
+    const mutation = vi.fn(() => Promise.reject(rejection))
+    const renew = vi.fn(() => Promise.resolve())
+
+    await expect(withCsrfRenewal(mutation, renew)).rejects.toBe(rejection)
+    expect(mutation).toHaveBeenCalledTimes(1)
+    expect(renew).not.toHaveBeenCalled()
+  })
+
+  it('si la renovación falla conserva el 403 original', async () => {
+    const rejection = new ApiError(403, { status: 403 })
     const mutation = vi.fn(() => Promise.reject(rejection))
     const renew = vi.fn(() => Promise.reject(new NetworkError(new TypeError('failed'))))
 
