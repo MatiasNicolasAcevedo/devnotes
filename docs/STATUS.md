@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Tarea y contrato | [T-113](tasks/T-113-note-clipboard.md) · Diagnóstico del pegado en Notas |
-| Estado | `in_progress` |
-| Siguiente acción | Reproducir y distinguir el motivo del aviso rojo. |
-| Rama / PR | `codex/t-113-note-clipboard` · Base `6efa8ea`. |
+| Estado | `in_review` |
+| Siguiente acción | Auditar la PR #118 y hacer squash si aprueba y la CI está verde. |
+| Rama / PR | `codex/t-113-note-clipboard` · [PR #118](https://github.com/MatiasNicolasAcevedo/devnotes/pull/118) · Fuentes `fed33e7` sobre `6efa8ea`. |
 
 Modo `FRONTERA_CONTINUA`. [T-112](tasks/T-112-line-cut.md#cierre-y-siguiente-tarea) quedó `done` tras PR #117 MERGED. Aceptación de S-119 pendiente del dueño.
 
@@ -37,11 +37,11 @@ Render: Auto-Deploy **On Commit** para `main`; cada merge despliega, también lo
 ### Prompt de la siguiente sesión
 
 ```text
-Actuá como frontera implementer de T-113 en MatiasNicolasAcevedo/devnotes.
+Actuá como frontera reviewer de T-113 en MatiasNicolasAcevedo/devnotes. Sesión nueva, independiente de la autora.
 
-LEER: AGENTS.md, docs/STATUS.md, docs/agents/implementer.md, docs/tasks/T-113-note-clipboard.md y client/AGENTS.md.
-PRECONDICIÓN: git status -sb muestra codex/t-113-note-clipboard.
-ACCIÓN: reproducir el rechazo, corregir el diagnóstico y publicar el PR.
+LEER: AGENTS.md, docs/STATUS.md, docs/agents/reviewer.md, docs/tasks/T-113-note-clipboard.md, client/AGENTS.md y S-118 D-10.
+PRECONDICIÓN: gh pr view 118 --repo MatiasNicolasAcevedo/devnotes --json state,isDraft,baseRefName,baseRefOid,headRefOid,statusCheckRollup muestra OPEN, lista, base main 6efa8ea, HEAD desde fed33e7 con solo documentación posterior y verify-required SUCCESS.
+ACCIÓN: 1) Auditar el diff y la evidencia, incluidos Unicode, límites y preservación de la nota. 2) Repetir las pruebas dirigidas según riesgo. 3) Si aprueba, publicar transición a mergeable, comprobar CI y conversaciones del HEAD final, comentar APROBADO ligado a ambos SHA, hacer squash ligado al HEAD y confirmar MERGED con fecha y SHA. Si hay hallazgos, devolverlos al implementer.
 GATE: diario. FULL y STARTER diferidos por el dueño.
-SALIDA: evidencia y prompt de reviewer independiente.
+SALIDA: veredicto y estado verificado del PR. Terminar con el prompt siguiente de STATUS completo.
 ```

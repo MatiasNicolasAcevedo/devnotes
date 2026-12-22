@@ -1,6 +1,6 @@
 ---
 id: T-113
-status: in_progress
+status: in_review
 priority: P1
 size: S
 milestone: M11
@@ -9,7 +9,7 @@ depends_on: [T-112]
 branch: codex/t-113-note-clipboard
 role: implementer
 executor: frontier
-pr: null
+pr: 118
 ---
 # T-113 · Diagnóstico del pegado en Notas
 
@@ -39,13 +39,25 @@ Mantener el texto plano literal, incluidos espacios, entidades, escapes, URLs y 
 
 ## Checkpoint vigente
 
-Frontera implementer, Codex GPT-6, esfuerzo no expuesto. Base `6efa8ea` tras PR #117 MERGED. Sonda Git Bash, Node 24 y Docker exit 0. Pendiente reproducir y corregir el aviso en el cliente.
+Frontera implementer, Codex GPT-6, esfuerzo no expuesto. Base `6efa8ea` tras PR #117 MERGED. Pruebas en `6f60fae`, fuentes en `6970b13`, [PR #118](https://github.com/MatiasNicolasAcevedo/devnotes/pull/118). Solo cambia el diagnóstico del editor. Se preservan validaciones, privacidad y contenido.
+
+| Comprobación | Resultado |
+|---|---|
+| Sonda Git Bash / Node 24 / Docker y consulta de PR #117 | Exit 0, base y squash coinciden |
+| En client, `npx vitest run src/features/notes/editor/NoteEditor.test.tsx -t "explica el rechazo"` | Exit 1 antes del arreglo. Cinco rechazos distintos con el mismo aviso |
+| Sonda temporal de componente con la secuencia completa anonimizada, texto previo y CRLF sobre `6f60fae` | Exit 0. Se conservaron todas las líneas. La prueba permanente de navegador usa una muestra mínima. La causa original sigue sin determinarse porque se desconoce el documento de destino y el portapapeles original |
+| AC-02 y tipos | Vitest 70/70 y TypeScript exit 0. ESLint con cero warnings y Prettier sobre los tres archivos del cliente, exit 0 |
+| AC-01 | Exit 0, Chromium desktop 3/3 sobre `6970b13`. Ajustado el selector de copia del test para el menú móvil en `fed33e7`. Repetido `STARTER_E2E_PROJECT=starter-e2e-t113-final bash scripts/e2e.sh --grep "technical clipboard" --project desktop`, 1/1 exit 0. Ambos proyectos sin contenedores, redes ni volúmenes residuales por etiqueta exacta. Móvil sin ejecutar |
+| Documentación, diff y perfil | `node scripts/docs-check.mjs` exit 1 en el checkout por el archivo ajeno sin seguimiento `trailer/CLAUDE.md`. Exit 0 en worktree limpio de `6970b13`. `git diff --check origin/main...HEAD` y clasificación exit 0, APPLICATION y policy FULL. FULL/STARTER: DIFERIDO POR EL DUEÑO |
+
+CI verify-required SUCCESS sobre `fed33e7`. Pendiente verificar la CI de esta transición documental y revisión independiente. En PowerShell, el parser detectó una expresión faltante tras el operador & de la entidad literal al inicio de una instrucción. Bash -n devolvió 2 con la entidad y 0 con espacio. Eso afecta la ejecución de comandos y no reproduce el rechazo en Notas.
 
 ## Correcciones significativas
 
 | Causa | Arreglo | Prueba |
 |---|---|---|
-| Aviso de pegado ambiguo | Pendiente | AC-02 |
+| Aviso de pegado ambiguo | Mostrar el código y posición en el portapapeles o el límite de la nota resultante, sin insertar parcialmente | AC-02 verde en `6970b13` |
+| Docker agotó el pool automático de redes al crear el stack, exit 1 | Asignar solo al proyecto de prueba la subred privada temporal `10.253.113.0/27` en networks.default.ipam.config de docker-compose.e2e.yml del worktree aislado. Restaurar al finalizar. Sin cambios en el repositorio ni en Docker global | AC-01 |
 
 ## Prompts de salida
 
