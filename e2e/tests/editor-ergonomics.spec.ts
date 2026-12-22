@@ -177,6 +177,53 @@ test('line cut: typing immediately after cutting code undoes separately', async 
   expect(await caret(editor)).toEqual(['uno\ndos\ntres', 5]);
 });
 
+test('technical clipboard preserves plain text in an existing note and explains a rejected paste', async ({ page, context, identity }) => {
+  await login(page, identity);
+  const editor = await createTab(page, 'Comandos');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await editor.fill('Contenido previo');
+  await expect(savedIndicator(page)).toBeVisible();
+  await editor.focus();
+  await page.keyboard.press('Control+End');
+  const text = [
+    '',
+    '$taskEdge = Join-Path ${env:ProgramFiles(x86)} \'Microsoft\\Edge\\Application\\msedge.exe\'',
+    'if (-not (Test-Path -LiteralPath $taskEdge)) {',
+    '  $taskEdge = Join-Path $env:ProgramFiles \'Microsoft\\Edge\\Application\\msedge.exe\'',
+    '}',
+    '',
+    '--new-window [http://127.0.0.1:15175/login](http://127.0.0.1:15175/login)',
+    '\\---',
+    '(',
+    '&#x20; set +x',
+    "  printf '\\n'",
+    '  echo "Pegá la clave y pulsá Enter"',
+    '  if [ -z "$VALOR" ]; then exit 1; fi',
+    ')',
+    '',
+    '\\--------',
+  ].join('\n');
+  await page.evaluate(value => navigator.clipboard.writeText(value), text);
+  await page.keyboard.press('Control+V');
+  const expected = 'Contenido previo' + text;
+  const paragraphs = editor.locator(':scope > p');
+  await expect(paragraphs).toHaveCount(expected.split('\n').length);
+  expect(await paragraphs.allTextContents()).toEqual(expected.split('\n'));
+  await expect(savedIndicator(page)).toBeVisible();
+  await page.reload();
+  await expect(editor).toHaveAttribute('contenteditable', 'true');
+  await page.getByRole('button', { name: 'Copiar nota', exact: true }).click();
+  await expect(page.getByText('Copiado', { exact: true })).toBeVisible();
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe(expected);
+
+  await editor.focus();
+  await page.keyboard.press('Control+End');
+  await page.evaluate(() => navigator.clipboard.writeText('a'.repeat(100_000)));
+  await page.keyboard.press('Control+V');
+  await expect(page.getByRole('alert')).toContainText('100.000 caracteres');
+  expect(await paragraphs.allTextContents()).toEqual(expected.split('\n'));
+});
+
 test('multiline clipboard, persistence, scroll focus and compact layout', async ({ page, context, identity, isMobile }) => {
   await login(page, identity);
   const editor = await createTab(page, 'Nota de ergonomía');
