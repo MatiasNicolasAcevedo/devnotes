@@ -1,6 +1,6 @@
 ---
 id: T-112
-status: mergeable
+status: done
 priority: P2
 size: S
 milestone: M11
@@ -141,4 +141,4 @@ SALIDA: aceptación de S-119 o lista de ajustes para frontera planner.
 
 ## Cierre y siguiente tarea
 
-No pasa a done hasta comprobar el MERGED. Al ser la última tarea de S-119, el cierre entrega el prompt de aceptación del dueño. La siguiente rama habilitada concilia esta tarea.
+[PR #117](https://github.com/MatiasNicolasAcevedo/devnotes/pull/117) MERGED el 2026-12-07T23:05:36Z, squash `6efa8ea8c04c6722906bf3a353b120fa08fbc9b6`, confirmado con gh pr view en T-113. Aceptación de S-119 pendiente del dueño.

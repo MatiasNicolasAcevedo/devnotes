@@ -14,7 +14,7 @@ import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode
 import { ConsultAiButton, type SavedExcerptSource } from '../../ai/ConsultAiButton'
 import { LinkDialog } from './LinkDialog'
 import { ReferencePicker } from './ReferencePicker'
-import { freeNoteInput } from '../../free-notes/api'
+import { firstInvalidCharacter, freeNoteInput } from '../../free-notes/api'
 import { freeNoteBlockStyles } from './freeNoteContent'
 import { NoteToolbar } from './NoteToolbar'
 import { noteExtensions } from './noteExtensions'
@@ -58,7 +58,7 @@ export function NoteEditor({
   children,
   ...toolbar
 }: NoteEditorProps) {
-  const [pasteError, setPasteError] = useState(false)
+  const [pasteError, setPasteError] = useState<string | null>(null)
   const [link, setLink] = useState<LinkEdit | null>(null)
   const [linkOpen, setLinkOpen] = useState(false)
   const [reference, setReference] = useState<ReferenceSearch | null>(null)
@@ -103,6 +103,16 @@ export function NoteEditor({
       handlePaste(view, event) {
         const text = event.clipboardData?.getData('text/plain')
         if (!text) return true
+        const invalid = firstInvalidCharacter(text)
+        if (invalid) {
+          const lines = text.slice(0, invalid.index).split(/\r\n|\r|\n/)
+          const column = Array.from(lines[lines.length - 1]).length + 1
+          const code = invalid.code.toString(16).toUpperCase().padStart(4, '0')
+          setPasteError(
+            `El carácter U+${code} no se admite (línea ${lines.length}, columna ${column} del texto copiado).`,
+          )
+          return true
+        }
         const { schema, tr } = view.state
         const nativeSelection = view.dom.ownerDocument.getSelection()
         const anchor = nativeSelection?.anchorNode
@@ -133,9 +143,18 @@ export function NoteEditor({
             .map((line) => schema.nodes.paragraph.create(null, line ? schema.text(line) : null))
           tr.replaceSelection(Slice.maxOpen(Fragment.fromArray(paragraphs)))
         }
-        const valid = documentSchema.safeParse(tr.doc.toJSON()).success
-        setPasteError(!valid)
-        if (valid) view.dispatch(tr.scrollIntoView())
+        const result = documentSchema.safeParse(tr.doc.toJSON())
+        if (!result.success) {
+          const limit = result.error.issues.find(
+            (issue) =>
+              (issue.code === 'custom' && issue.path.length === 0) ||
+              (issue.code === 'too_big' && issue.path.length === 1 && issue.path[0] === 'content'),
+          )
+          setPasteError(limit?.message ?? 'Revisá el formato de la nota e intentá de nuevo.')
+          return true
+        }
+        setPasteError(null)
+        view.dispatch(tr.scrollIntoView())
         return true
       },
       handleKeyDown(_view, event) {
@@ -158,6 +177,7 @@ export function NoteEditor({
       },
     },
     onUpdate: ({ editor: ed }) => {
+      setPasteError(null)
       onChange?.(ed.getJSON())
       if (ed.view.composing || !ed.state.selection.empty) return
       const { $from } = ed.state.selection
@@ -253,7 +273,7 @@ export function NoteEditor({
       {!phoneToolbar && tools}
       {pasteError && (
         <div role="alert" className="daily-editor-error">
-          El texto supera los límites de la nota o contiene caracteres inválidos y no se pegó.
+          No se pegó el texto. {pasteError}
         </div>
       )}
       <div

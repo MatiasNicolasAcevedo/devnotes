@@ -152,6 +152,33 @@ it.each([
   },
 )
 
+it.each([
+  ['línea\r\n🔧a\u0000fin', 'U+0000', 'línea 2, columna 3'],
+  ['texto\r\ud800', 'U+D800', 'línea 2, columna 1'],
+  ['\n\udc00', 'U+DC00', 'línea 2, columna 1'],
+  ['a'.repeat(100_000), '100.000', 'caracteres'],
+  ['\n'.repeat(2000), '2.000', 'bloques'],
+])('explica el rechazo de pegado %# y permite reintentar', async (value, cause, detail) => {
+  const onChange = vi.fn()
+  renderEditor({ onChange })
+  const textbox = await screen.findByRole('textbox', { name: 'Contenido' })
+  function paste(text: string) {
+    fireEvent.paste(textbox, { clipboardData: { getData: () => text } })
+  }
+  paste('previo')
+  onChange.mockClear()
+  paste(value)
+  expect(onChange).not.toHaveBeenCalled()
+  expect(textbox.textContent).toBe('previo')
+  const alert = screen.getByRole('alert')
+  expect(alert).toHaveTextContent(cause)
+  expect(alert).toHaveTextContent(detail)
+  expect(alert).not.toHaveTextContent('previo')
+  paste('🔧')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(textbox.textContent).toBe('previo🔧')
+})
+
 it('pega en el cursor visible aunque el editor todavía conserve la posición anterior', async () => {
   const onEditorReady = vi.fn<(editor: Editor | null) => void>()
   renderEditor({

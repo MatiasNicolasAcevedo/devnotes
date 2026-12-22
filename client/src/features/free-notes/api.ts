@@ -10,13 +10,17 @@ const maxHrefLength = 2048
 const maxHrefTotal = 100_000
 const maxJsonBytes = 1024 * 1024
 
-const storableText = z.string().refine((text) => {
+export function firstInvalidCharacter(text: string) {
+  let index = 0
   for (const character of text) {
     const code = character.codePointAt(0) ?? 0
-    if (code === 0 || (code >= 0xd800 && code <= 0xdfff)) return false
+    if (code === 0 || (code >= 0xd800 && code <= 0xdfff)) return { code, index }
+    index += character.length
   }
-  return true
-})
+  return null
+}
+
+const storableText = z.string().refine((text) => !firstInvalidCharacter(text))
 const text = { type: z.literal('text'), text: storableText.min(1) }
 const plainTextContent = z.array(z.strictObject(text))
 
@@ -116,9 +120,9 @@ const block = z.discriminatedUnion('type', [
 const documentSchema = z
   .strictObject({
     type: z.literal('doc'),
-    content: z.array(block).min(1).max(maxBlocks),
+    content: z.array(block).min(1).max(maxBlocks, 'La nota superaría el límite de 2.000 bloques.'),
   })
-  .refine((document) => {
+  .superRefine((document, ctx) => {
     let textPoints = 0
     let references = 0
     let hrefLength = 0
@@ -143,13 +147,17 @@ const documentSchema = z
         }
       }
     }
-    return (
-      textPoints <= maxTextPoints &&
-      references <= maxReferences &&
-      hrefLength <= maxHrefTotal &&
-      new TextEncoder().encode(JSON.stringify(document)).length <= maxJsonBytes
-    )
-  }, 'El contenido supera el tamaño permitido.')
+    const limit = (message: string) => ctx.addIssue({ code: 'custom', message })
+    if (textPoints > maxTextPoints) {
+      limit('La nota superaría el límite de 100.000 caracteres.')
+    } else if (references > maxReferences) {
+      limit('La nota superaría el límite de 100 referencias.')
+    } else if (hrefLength > maxHrefTotal) {
+      limit('Los enlaces de la nota superarían el límite de 100.000 caracteres.')
+    } else if (new TextEncoder().encode(JSON.stringify(document)).length > maxJsonBytes) {
+      limit('La nota superaría el tamaño máximo de 1 MiB.')
+    }
+  })
 
 const titleSchema = storableText
   .transform((title) => title.replace(/^[\p{Z}\t\n\v\f\r\u0085]+|[\p{Z}\t\n\v\f\r\u0085]+$/gu, ''))
